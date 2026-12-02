@@ -18,33 +18,17 @@ export function exportBrand(st) {
 import { getTeamFilteredStats, getMajorityRole } from './admin-api.js';
 
 // ── Export ───────────────────────────────────────────────────────
-export function downloadCSV(filename, rows) {
-  const csv =
-    'sep=;\r\n' +
-    '\uFEFF' +
-    rows
-      .map((r) => r.map((cell) => '"' + String(cell == null ? '' : cell).replace(/"/g, '""') + '"').join(';'))
-      .join('\r\n');
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-export function exportSummary() {
-  const headers = [
-    'Equipo',
-    'Ciclo',
-    'Rol',
-    'Respuestas',
-    'Score Total %',
-    'Nivel',
-    ...DIMS.map((d) => d.label + ' %'),
+export async function exportSummary() {
+  const columns = [
+    { header: 'Equipo', type: 'text' },
+    { header: 'Ciclo', type: 'text' },
+    { header: 'Rol', type: 'text' },
+    { header: 'Respuestas', type: 'int' },
+    { header: 'Score Total %', type: 'pct' },
+    { header: 'Nivel', type: 'text' },
+    ...DIMS.map((d) => ({ header: d.label + ' %', type: 'pct' })),
   ];
-  const rows = [headers];
+  const rows = [];
   Object.values(state.teamStats)
     .filter((s) => s.count > 0)
     .forEach((s) => {
@@ -60,29 +44,34 @@ export function exportSummary() {
         ...DIMS.map((d) => ds.avgDims[d.key].pct),
       ]);
     });
-  downloadCSV(`resumen-assessment-${new Date().toISOString().slice(0, 10)}.csv`, rows);
+  const { downloadWorkbook } = await import('./excel-export.js');
+  await downloadWorkbook(`resumen-assessment-${new Date().toISOString().slice(0, 10)}.xlsx`, {
+    sheetName: 'Resumen',
+    columns,
+    rows,
+    brand: exportBrand(state).name,
+  });
 }
 
-export function exportRaw() {
-  const headers = [
-    'Fecha',
-    'Equipo',
-    'Participante',
-    'Rol',
-    'Ciclo',
-    'Tamaño Equipo',
-    'Tiempo Scrum',
-    'Score Total %',
-    'Nivel',
-    ...DIMS.map((d) => d.label),
+export async function exportRaw() {
+  const columns = [
+    { header: 'Fecha', type: 'date' },
+    { header: 'Equipo', type: 'text' },
+    { header: 'Participante', type: 'text' },
+    { header: 'Rol', type: 'text' },
+    { header: 'Ciclo', type: 'text' },
+    { header: 'Tamaño Equipo', type: 'text' },
+    { header: 'Tiempo Scrum', type: 'text' },
+    { header: 'Score Total %', type: 'pct' },
+    { header: 'Nivel', type: 'text' },
+    ...DIMS.map((d) => ({ header: d.label, type: 'int' })),
   ];
-  const rows = [headers];
-  [...state.responses]
+  const rows = [...state.responses]
     .sort((a, b) => (a.fields.Fecha || '').localeCompare(b.fields.Fecha || ''))
-    .forEach((r) => {
+    .map((r) => {
       const team = state.teams.find((t) => (r.fields.Equipo || []).includes(t.id));
-      rows.push([
-        r.fields.Fecha ? new Date(r.fields.Fecha).toLocaleDateString('es') : '',
+      return [
+        r.fields.Fecha ? new Date(r.fields.Fecha) : null,
         team ? team.name : '',
         r.fields.Participante || '',
         r.fields.Rol || '',
@@ -92,9 +81,15 @@ export function exportRaw() {
         r.fields['Score Total %'] || 0,
         r.fields.Nivel || '',
         ...DIMS.map((d) => r.fields[d.field] || 0),
-      ]);
+      ];
     });
-  downloadCSV(`respuestas-assessment-${new Date().toISOString().slice(0, 10)}.csv`, rows);
+  const { downloadWorkbook } = await import('./excel-export.js');
+  await downloadWorkbook(`respuestas-assessment-${new Date().toISOString().slice(0, 10)}.xlsx`, {
+    sheetName: 'Respuestas',
+    columns,
+    rows,
+    brand: exportBrand(state).name,
+  });
 }
 
 export function exportPDF() {

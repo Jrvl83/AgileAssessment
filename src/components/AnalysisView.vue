@@ -24,8 +24,8 @@
       <!-- Botones de exportación -->
       <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px;">
         <button class="btn sm" @click="exportPDF()">↓ Exportar PDF</button>
-        <button class="btn sm" @click="exportSummary()">↓ Resumen CSV</button>
-        <button class="btn sm" @click="exportRaw()">↓ Datos completos CSV</button>
+        <button class="btn sm" @click="exportSummary()">↓ Resumen Excel</button>
+        <button class="btn sm" @click="exportRaw()">↓ Datos completos Excel</button>
       </div>
 
       <!-- Filtro de ciclos -->
