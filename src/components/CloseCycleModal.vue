@@ -5,8 +5,8 @@
       <div style="font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--al-on-action-soft);margin-bottom:8px;">Cierre de ciclo</div>
       <h3 style="font-family:var(--al-font-display);font-size:20px;color:var(--al-ink);margin-bottom:4px;">{{ cycleName }}</h3>
       <p style="font-size:13px;color:var(--al-ink-2);margin-bottom:18px;line-height:1.6;">
-        El ciclo se marcará como <strong>cerrado</strong>. Los portales del equipo se sincronizarán con los datos finales
-        y se registrará el evento en el webhook si está configurado.
+        El ciclo se marcará como <strong>cerrado</strong>. Publica los resultados a cada equipo después de la Retro.
+        Se registrará el evento en el webhook si está configurado.
       </p>
       <div style="background:var(--al-track);border-radius:8px;padding:0 14px;margin-bottom:16px;">
         <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--al-line);">

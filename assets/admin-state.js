@@ -48,7 +48,7 @@ export const state = reactive({
   configOverrides: {},
   configCustom: {},
   webhookUrl: '',
-  anonymityMode: 'full',
+  anonymityMode: 'nominal',
   aiEnabled: false,
   aiAnalysis: {},
   aiContext: {},

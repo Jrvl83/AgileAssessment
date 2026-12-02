@@ -18,7 +18,7 @@
           <div>
             <div :style="`font-size:13px;font-weight:600;color:${state.anonymityMode === m.key ? 'var(--al-ink)' : 'var(--al-ink)'};`">
               {{ m.label }}
-              <span v-if="m.key === 'full'" style="font-size:10px;font-weight:500;background:var(--al-line);color:var(--al-ink-3);padding:1px 6px;border-radius:99px;">Por defecto</span>
+              <span v-if="m.key === 'nominal'" style="font-size:10px;font-weight:500;background:var(--al-line);color:var(--al-ink-3);padding:1px 6px;border-radius:99px;">Por defecto</span>
             </div>
             <div style="font-size:12px;color:var(--al-ink-2);margin-top:2px;">{{ m.desc }}</div>
           </div>

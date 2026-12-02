@@ -49,21 +49,19 @@
       </div>
     </div>
 
-    <!-- Portales de equipo -->
+    <!-- Links de equipo -->
     <div v-if="portalEntries.length" class="section-card">
-      <div class="section-title">Portales de equipo activos</div>
+      <div class="section-title">Links de equipo</div>
       <p style="font-size:12px;color:var(--al-ink-3);margin-bottom:14px;line-height:1.5;">
-        Links permanentes para que el equipo vea sus resultados, evolución y plan de acción. Sin login ni controles de admin.
+        Un link único por equipo (el mismo del QR). El equipo ve solo lo que publicas, sin login ni controles de admin.
       </p>
       <div class="team-list">
         <div v-for="[tid, p] in portalEntries" :key="tid" class="team-row">
           <template v-if="teamById(tid)">
             <div class="team-row-name" style="font-size:13px;">{{ teamById(tid).name }}</div>
-            <span style="font-size:11px;color:var(--al-ink-3);">Actualizado: {{ formatUpdatedAt(p.updatedAt) }}</span>
             <div style="display:flex;gap:6px;">
-              <button class="btn sm" @click="copyLink(portalUrl(p))">Copiar link</button>
-              <button class="btn sm" @click="syncPortalAndRefresh(tid)">Sincronizar</button>
-              <button class="btn sm danger" @click="revokePortal(tid, teamById(tid).name)">Revocar</button>
+              <button class="btn sm" @click="copyLink(teamUrl(p))">Copiar link</button>
+              <button class="btn sm danger" @click="regenerateTeamLink(tid, teamById(tid).name)">Regenerar link</button>
             </div>
           </template>
         </div>
@@ -156,11 +154,19 @@
             <option value="">Categoría…</option>
             <option v-for="cat in TEAM_CATS" :key="cat" :value="cat">{{ cat }}</option>
           </select>
-          <div style="display:flex;gap:6px;">
+          <span v-if="pubInfo(t)" style="font-size:11px;color:var(--al-ink-3);white-space:nowrap;">
+            {{ pubInfo(t).label }}
+          </span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button class="btn sm" @click="showQR(t.id, t.name)">QR</button>
             <button class="btn sm" title="Abrir modo facilitación para este equipo" @click="openFacilitar(t.id)">Facilitar →</button>
-            <button v-if="state.portals && state.portals[t.id]" class="btn sm" @click="showExistingPortal(t.id, t.name)">Portal ↗</button>
-            <button v-else class="btn sm" @click="createPortal(t.id)">+ Portal</button>
+            <template v-if="pubInfo(t)">
+              <button class="btn sm" @click="publishTeam(t.id, pubInfo(t).cycle.id, pubInfo(t).count)">
+                {{ pubInfo(t).published ? 'Republicar' : 'Publicar al equipo' }}
+              </button>
+              <button v-if="pubInfo(t).published" class="btn sm"
+                @click="unpublishTeam(t.id, pubInfo(t).cycle.id)">Despublicar</button>
+            </template>
             <button class="btn sm" @click="toggleActive(t.id, t.name, t.active)">
               {{ t.active ? 'Desactivar' : 'Activar' }}
             </button>
@@ -181,13 +187,14 @@ import {
   addTeam, deleteTeam, toggleActive, saveTeamCategory,
   addCycle, deleteCycle, toggleCycle,
   generateReport, revokeReport,
-  createPortal, revokePortal, syncPortalAndRefresh,
+  publishTeam, unpublishTeam, regenerateTeamLink, teamCycleCount,
   saveBriefing, saveBranding,
 } from '../../assets/admin-api.js';
 import {
-  showQR, showExistingPortal, openFacilitar,
+  showQR, openFacilitar,
 } from '../../assets/admin-render.js';
 import { toast } from '../../assets/admin-toast.js';
+import { targetCycle, publicationLabel } from '../lib/publicacion-ui.js';
 
 const accentValue = computed(() => resolveAccent(state.colorAcento) ?? tokenColor.light.action);
 
@@ -196,6 +203,16 @@ const TEAM_CATS = ['Software', 'Conocimiento', 'Operaciones', 'Otro'];
 const portalEntries = computed(() =>
   state.portals ? Object.entries(state.portals) : []
 );
+
+// Ciclo objetivo del equipo + estado de publicación para la fila
+function pubInfo(t) {
+  const cycle = targetCycle(state.cycles);
+  if (!cycle) return null;
+  const count = teamCycleCount(t.id, cycle);
+  const pub = ((state.portals[t.id] || {}).publicaciones || {})[cycle.id];
+  return { cycle, count, published: !!pub, label: `${cycle.name} · ${publicationLabel(pub, count)}` };
+}
+function teamUrl(p)      { return location.origin + '/e/' + p.token; }
 
 function teamById(tid)  { return state.teams.find((t) => t.id === tid); }
 function teamCount(t)   { return state.teamStats[t.id] ? state.teamStats[t.id].count : 0; }
@@ -207,19 +224,12 @@ function ownerLabel(t) {
 
 function reportLabel(r)  { return r.equipoNombre + (r.ciclo && r.ciclo !== 'Todos' ? ' · ' + r.ciclo : ''); }
 function reportUrl(r)    { return location.origin + '/reporte.html?t=' + r.id; }
-function portalUrl(p)    { return location.origin + '/equipo.html?t=' + p.token; }
 function isExpired(r)    { return r.expiresAt && r.expiresAt < new Date(); }
 
 function formatDate(val) {
   if (!val) return '—';
   return val.toDate ? val.toDate().toLocaleDateString('es') : val instanceof Date ? val.toLocaleDateString('es') : '—';
 }
-function formatUpdatedAt(val) {
-  if (!val) return '—';
-  const d = val instanceof Date ? val : (val.toDate ? val.toDate() : null);
-  return d ? d.toLocaleDateString('es') : '—';
-}
-
 function copyLink(url) {
   if (navigator.clipboard) {
     navigator.clipboard.writeText(url).then(() => toast('Link copiado'));
