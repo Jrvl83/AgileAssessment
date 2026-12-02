@@ -66,7 +66,8 @@
     <div v-else-if="screen === 'picker'" class="intro">
       <div class="field-group">
         <label>¿A qué equipo perteneces?</label>
-        <div v-if="teams.length === 0" class="teams-loading">Cargando equipos…</div>
+        <div v-if="!teamsLoaded" class="teams-loading">Cargando equipos…</div>
+        <div v-else-if="teams.length === 0" class="teams-loading">No hay equipos disponibles. Pide el link de tu equipo a tu coach.</div>
         <select v-else class="field-input" :value="teamId" @change="onTeamChange">
           <option value="">— Selecciona tu equipo —</option>
           <option v-for="t in teams" :key="t.id" :value="t.id">{{ t.name }}</option>
@@ -104,8 +105,8 @@
         </div>
         <div class="intro-card">
           <div class="intro-card-icon">📊</div>
-          <div class="intro-card-title">Resultado inmediato</div>
-          <div class="intro-card-desc">Score por dimensión + recomendaciones</div>
+          <div class="intro-card-title">Resultados en la Retro</div>
+          <div class="intro-card-desc">Tu coach los comparte con el equipo después de revisarlos juntos.</div>
         </div>
         <div class="intro-card">
           <div class="intro-card-icon">☁️</div>
@@ -324,6 +325,9 @@
         Error al guardar.
         <button class="btn" @click="submitResults" style="padding:3px 10px;font-size:12px;margin-left:6px;">Reintentar</button>
       </p>
+      <div v-if="submitStatus === 'denied' || submitStatus === 'error'" style="margin-top:24px;">
+        <button class="btn" @click="backToStart">← Volver</button>
+      </div>
     </div>
 
     <!-- Footer de anonimato (fixed) -->
@@ -357,6 +361,7 @@ const stage = ref('intro'); // 'briefing' | 'intro' | 'context' | 'section' | 'h
 const showLastResult = ref(false);
 const resolving = ref(false);
 const pickError = ref('');
+const teamsLoaded = ref(false);
 const submitCiclo = ref(null); // ciclo con el que se respondió: {id, nombre}
 const answeredTick = ref(0);
 const answeredLocal = new Set();
@@ -682,6 +687,15 @@ async function submitResults() {
   stage.value = 'intro';
 }
 
+// Sale de la pantalla de envío fallido: limpia la encuesta y deja que la ficha decida la vista.
+function backToStart() {
+  clearSurvey();
+  submitStatus.value = '';
+  submitCiclo.value = null;
+  stage.value = 'intro';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
 // ── Links ──────────────────────────────────────────────────────────────
 function tokenFromPath() {
   const m = (window.location.pathname || '').match(/^\/e\/([^/]+)\/?$/);
@@ -778,8 +792,8 @@ function watchPortal(token) {
       }
     },
     () => {
-      // Error al escuchar: solo se muestra si aún no había ficha (no interrumpe una encuesta en curso).
-      if (!portalLoaded.value) mode.value = 'error';
+      // Error al escuchar: no se muestran datos viejos, pero tampoco se interrumpe una encuesta en curso.
+      if (!IN_PROGRESS.includes(stage.value)) mode.value = 'error';
     },
   );
 }
@@ -829,6 +843,7 @@ onMounted(async () => {
       .map(d => ({ id: d.id, name: d.data().nombre }))
       .sort((a, b) => a.name.localeCompare(b.name));
   } catch { teams.value = []; }
+  teamsLoaded.value = true;
   await loadWorkspace(wsId, { withBranding: true });
   mode.value = 'picker';
 });

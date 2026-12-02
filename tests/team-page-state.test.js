@@ -20,6 +20,13 @@ describe('teamPageView', () => {
   it('ciclo abierto y ya respondió → thanks', () => {
     expect(teamPageView({ portal: ficha({ cicloAbierto: ciclo }), answered: true })).toBe('thanks');
   });
+  it('ciclo abierto ya respondido y publicado ese mismo ciclo → results', () => {
+    const pubC2 = { cicloId: 'c2', avgTotal: 70 };
+    expect(teamPageView({ portal: ficha({ cicloAbierto: ciclo, publicado: pubC2 }), answered: true })).toBe('results');
+  });
+  it('ciclo abierto ya respondido con publicado de otro ciclo → thanks', () => {
+    expect(teamPageView({ portal: ficha({ cicloAbierto: ciclo, publicado: pub }), answered: true })).toBe('thanks');
+  });
   it('sin ciclo abierto y con publicado → results', () => {
     expect(teamPageView({ portal: ficha({ publicado: pub }), answered: false })).toBe('results');
   });

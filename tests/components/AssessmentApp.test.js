@@ -124,6 +124,66 @@ describe('AssessmentApp — página del equipo /e/<token>', () => {
     expect(w.text()).toContain('Equipo Fénix');
   });
 
+  it('la intro ya no promete un resultado inmediato', async () => {
+    const w = await mountTeam(ficha());
+    expect(w.text()).not.toContain('Resultado inmediato');
+    expect(w.text()).toContain('Resultados en la Retro');
+    expect(w.text()).toContain('Tu coach los comparte con el equipo después de revisarlos juntos.');
+  });
+
+  it('error del listener después de cargar → pantalla de error (sin resultados viejos)', async () => {
+    const w = await mountTeam(ficha({ encuesta: { cicloAbierto: null }, publicado }));
+    expect(w.text()).toContain('72%');
+    const [, , onError] = vi.mocked(onSnapshot).mock.calls.at(-1);
+    onError(new Error('permission-denied'));
+    await flushPromises();
+    expect(w.text()).not.toContain('72%');
+    expect(w.text()).toContain('No se pudo cargar');
+  });
+
+  it('error del listener a mitad de la encuesta no la interrumpe', async () => {
+    const w = await mountTeam(ficha());
+    await goToFirstSection(w);
+    const [, , onError] = vi.mocked(onSnapshot).mock.calls.at(-1);
+    onError(new Error('x'));
+    await flushPromises();
+    expect(w.findAll('.question').length).toBeGreaterThan(0);
+  });
+
+  it('"Volver" tras el ciclo cerrado limpia la encuesta y deja que la ficha decida (nuevo ciclo → intro)', async () => {
+    vi.mocked(addDoc).mockRejectedValueOnce(Object.assign(new Error('denied'), { code: 'permission-denied' }));
+    const w = await mountTeam(ficha());
+    await goToFirstSection(w);
+    await answerSectionsUntilLast(w);
+    await primary(w).trigger('click');
+    await flushPromises();
+    fireSnapshot(ficha({ encuesta: { cicloAbierto: { id: 'c3', nombre: 'Q3' } } }));
+    await flushPromises();
+    expect(w.text()).toContain('El ciclo se cerró');
+    await w.findAll('button').find((b) => b.text().includes('Volver')).trigger('click');
+    await flushPromises();
+    expect(w.text()).toContain('Comenzar assessment');
+    expect(w.findAll('button.role-btn').some((b) => b.classes().includes('selected'))).toBe(false);
+  });
+
+  it('"Volver" también aparece en el error genérico', async () => {
+    vi.mocked(addDoc).mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'unavailable' }));
+    const w = await mountTeam(ficha());
+    await goToFirstSection(w);
+    await answerSectionsUntilLast(w);
+    await primary(w).trigger('click');
+    await flushPromises();
+    expect(w.text()).toContain('Reintentar');
+    expect(w.findAll('button').some((b) => b.text().includes('Volver'))).toBe(true);
+  });
+
+  it('ciclo abierto ya respondido y publicado ese ciclo → resultado, no "Gracias"', async () => {
+    localStorage.setItem('assessment_c2_teamA', '1');
+    const w = await mountTeam(ficha({ publicado: { ...publicado, cicloId: 'c2', cicloNombre: 'Q2' } }));
+    expect(w.text()).toContain('72%');
+    expect(w.text()).not.toContain('Gracias');
+  });
+
   it('lee briefing y configuración del workspace dueño de la ficha', async () => {
     vi.mocked(getDoc).mockResolvedValueOnce({ exists: () => true, data: () => ({ briefingTexto: 'Hola equipo' }) });
     const w = await mountTeam(ficha());
@@ -348,6 +408,23 @@ describe('AssessmentApp — links viejos', () => {
     await flushPromises();
     expect(replace).not.toHaveBeenCalled();
     expect(w.text()).toContain('Este link ya no es válido');
+  });
+
+  it('selector sin equipos activos → "No hay equipos disponibles"', async () => {
+    setLocation({ search: '?workspaceId=ws' });
+    vi.mocked(getDocs).mockResolvedValueOnce({ docs: [{ id: 'x', data: () => ({ nombre: 'Viejo', activo: false }) }] });
+    const w = mount(AssessmentApp);
+    await flushPromises();
+    expect(w.text()).toContain('No hay equipos disponibles');
+    expect(w.text()).not.toContain('Cargando equipos');
+  });
+
+  it('selector con fallo al leer equipos → "No hay equipos disponibles"', async () => {
+    setLocation({ search: '?workspaceId=ws' });
+    vi.mocked(getDocs).mockRejectedValueOnce(new Error('x'));
+    const w = mount(AssessmentApp);
+    await flushPromises();
+    expect(w.text()).toContain('No hay equipos disponibles');
   });
 
   it('un fallo de red al resolver no dice que el link es inválido', async () => {
