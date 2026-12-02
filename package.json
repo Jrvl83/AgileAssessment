@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "prepare": "simple-git-hooks",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-assessment \"vitest run --config vitest.rules.config.mjs\""
+    "test:rules": "firebase emulators:exec --only firestore --project demo-assessment \"vitest run --config vitest.rules.config.mjs\"",
+    "tokens": "node scripts/build-tokens.mjs"
   },
   "simple-git-hooks": {
     "pre-commit": "npx lint-staged"
