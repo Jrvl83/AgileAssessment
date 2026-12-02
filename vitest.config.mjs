@@ -7,6 +7,7 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     setupFiles: ['./tests/setup.js'],
+    exclude: ['**/node_modules/**', 'tests/rules/**'],
     environmentMatchGlobs: [['tests/components/**', 'happy-dom']],
   },
 });

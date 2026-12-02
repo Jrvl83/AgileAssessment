@@ -4,3 +4,5 @@ dist/
 *.docx
 .env
 .env.*
+.superpowers/
+firestore-debug.log

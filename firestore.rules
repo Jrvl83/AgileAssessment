@@ -82,12 +82,15 @@ service cloud.firestore {
     }
 
     // ── Reportes compartibles ─────────────────────────────────────
-    // Lectura pública: stakeholders acceden sin login con el token.
+    // Lectura pública SOLO por token (get). Listar: dueño o super_admin.
     // Creación: cualquier admin autenticado.
     // Eliminación: solo el owner o super_admin (para revocar).
     match /reportes/{token} {
-      allow read: if true;
-      allow create: if request.auth != null;
+      allow get: if true;
+      allow list: if isSuperAdmin()
+        || (request.auth != null && resource.data.ownerId == request.auth.uid);
+      allow create: if request.auth != null
+        && request.resource.data.ownerId == request.auth.uid;
       allow delete: if request.auth != null
         && (resource.data.ownerId == request.auth.uid || isSuperAdmin());
       allow update: if false;
@@ -118,11 +121,12 @@ service cloud.firestore {
     }
 
     // ── Portales de equipo ────────────────────────────────────────
-    // Lectura pública: el equipo accede sin login con el token.
+    // Lectura pública SOLO por token (get). Listar: solo el dueño.
     // Creación/actualización: solo el workspace admin dueño.
     // Eliminación: solo el owner (para revocar).
     match /portales/{token} {
-      allow read: if true;
+      allow get: if true;
+      allow list: if request.auth != null && resource.data.ownerId == request.auth.uid;
       allow create: if request.auth != null
         && request.resource.data.ownerId == request.auth.uid;
       allow update: if request.auth != null
