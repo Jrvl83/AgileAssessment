@@ -1,6 +1,7 @@
 const functions = require('firebase-functions/v1');
 const logger = require('firebase-functions/logger');
 const admin = require('firebase-admin');
+const { postWebhook } = require('./lib/safe-webhook');
 
 admin.initializeApp();
 
@@ -130,6 +131,13 @@ exports.deleteWorkspaceAdmin = functions.https.onCall(async (data, context) => {
   return { uid };
 });
 
+// ── getWebhookUrl ───────────────────────────────────────────────
+// La URL vive solo en workspaces_privado/{uid} (migrada el 2026-12-02).
+async function getWebhookUrl(uid) {
+  const priv = await db.collection('workspaces_privado').doc(uid).get();
+  return priv.exists ? priv.data().webhookUrl || null : null;
+}
+
 // ── dispatchWebhook ───────────────────────────────────────────────
 // Lee webhookUrl del workspace del llamador y hace POST con el payload.
 exports.dispatchWebhook = functions.https.onCall(async (data, context) => {
@@ -137,8 +145,7 @@ exports.dispatchWebhook = functions.https.onCall(async (data, context) => {
     throw new functions.https.HttpsError('unauthenticated', 'No autenticado.');
   }
   const uid = context.auth.uid;
-  const wsDoc = await db.collection('workspaces').doc(uid).get();
-  const webhookUrl = wsDoc.exists ? wsDoc.data().webhookUrl : null;
+  const webhookUrl = await getWebhookUrl(uid);
   if (!webhookUrl) return { skipped: true };
 
   const payload = {
@@ -149,12 +156,7 @@ exports.dispatchWebhook = functions.https.onCall(async (data, context) => {
   };
 
   try {
-    const res = await fetch(webhookUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    return { status: res.status };
+    return await postWebhook(webhookUrl, payload);
   } catch (e) {
     logger.error('dispatchWebhook.fetchFailed', { workspaceId: uid, event: data.event, error: e.message });
     throw new functions.https.HttpsError('internal', 'Error al enviar webhook: ' + e.message);
@@ -171,8 +173,7 @@ exports.onPlanUpdatedByTeam = functions.firestore.document('planes/{planId}').on
   const ownerId = after.ownerId;
   if (!ownerId) return null;
 
-  const wsDoc = await db.collection('workspaces').doc(ownerId).get();
-  const webhookUrl = wsDoc.exists ? wsDoc.data().webhookUrl : null;
+  const webhookUrl = await getWebhookUrl(ownerId);
   if (!webhookUrl) return null;
 
   const payload = {
@@ -190,11 +191,7 @@ exports.onPlanUpdatedByTeam = functions.firestore.document('planes/{planId}').on
   };
 
   try {
-    await fetch(webhookUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
+    await postWebhook(webhookUrl, payload);
   } catch (e) {
     logger.error('onPlanUpdatedByTeam.webhookFailed', {
       planId: context.params.planId,
@@ -490,6 +487,9 @@ exports.analyzeTeamWithClaude = functions
 
       // Guardar en caché (admin SDK — sin pasar por reglas)
       if (contextoCoach) parsed.contextoCoach = contextoCoach;
+      // ownerId/teamId: las reglas solo dejan leer el análisis a su dueño
+      parsed.ownerId = ownerId;
+      parsed.teamId = teamId;
       await cacheRef.set(parsed);
 
       logger.info('analyzeTeamWithClaude.generated', {
@@ -522,4 +522,86 @@ exports.analyzeTeamWithClaude = functions
       });
       throw new functions.https.HttpsError('internal', e.message || 'Error inesperado');
     }
+  });
+
+// ── runSecurityMigration ──────────────────────────────────────────
+// Migración única e idempotente (2026-12, plan seguridad urgente). Solo super_admin.
+// - respuestas: añade ownerId (del equipo) y corrige puntajes guardados como `eventos`… → `scoreEventos`…
+// - planes: añade ownerId (del equipo)
+// - analisis_ia: añade ownerId/teamId
+// - workspaces.webhookUrl → workspaces_privado/{uid}.webhookUrl
+// Ejecutar dos veces debe devolver todos los contadores en 0 la segunda vez.
+exports.runSecurityMigration = functions
+  .runWith({ timeoutSeconds: 540, memory: '512MB' })
+  .https.onCall(async (data, context) => {
+    await assertSuperAdmin(context);
+    const { responsePatch, analysisPatch, planPatch, webhookPatch } = require('./lib/migration');
+    const FieldValue = admin.firestore.FieldValue;
+    const counts = { respuestas: 0, planes: 0, analisis: 0, webhooks: 0, huerfanos: 0 };
+
+    let batch = db.batch();
+    let pending = 0;
+    async function queue(fn) {
+      fn(batch);
+      pending++;
+      if (pending >= 400) {
+        await batch.commit();
+        batch = db.batch();
+        pending = 0;
+      }
+    }
+
+    const teamsSnap = await db.collection('equipos').get();
+    const teamOwners = new Map(teamsSnap.docs.map((d) => [d.id, d.data().ownerId]));
+
+    const cfgSnap = await db.collection('configuraciones').get();
+    const overridesByOwner = new Map(cfgSnap.docs.map((d) => [d.id, d.data().questionOverrides || {}]));
+
+    const respSnap = await db.collection('respuestas').get();
+    for (const d of respSnap.docs) {
+      const resp = d.data();
+      const owner = teamOwners.get(resp.equipoId);
+      if (!resp.ownerId && !owner) counts.huerfanos++;
+      const overrides = overridesByOwner.get(resp.ownerId || owner) || {};
+      const patch = responsePatch(resp, owner, { sections: SECTIONS_CFG, dims: DIMS_CFG, overrides });
+      if (!patch) continue;
+      const update = { ...patch.set };
+      patch.remove.forEach((k) => (update[k] = FieldValue.delete()));
+      await queue((b) => b.update(d.ref, update));
+      counts.respuestas++;
+    }
+
+    const planSnap = await db.collection('planes').get();
+    for (const d of planSnap.docs) {
+      const patch = planPatch(d.data(), teamOwners.get(d.data().equipoId));
+      if (!patch) continue;
+      await queue((b) => b.update(d.ref, patch.set));
+      counts.planes++;
+    }
+
+    const aiSnap = await db.collection('analisis_ia').get();
+    for (const d of aiSnap.docs) {
+      const patch = analysisPatch(d.id, d.data(), teamOwners);
+      if (!patch) continue;
+      await queue((b) => b.update(d.ref, patch.set));
+      counts.analisis++;
+    }
+
+    const wsSnap = await db.collection('workspaces').get();
+    for (const d of wsSnap.docs) {
+      const patch = webhookPatch(d.data());
+      if (!patch) continue;
+      if (patch.privateSet) {
+        const privRef = db.collection('workspaces_privado').doc(d.id);
+        await queue((b) => b.set(privRef, patch.privateSet, { merge: true }));
+      }
+      await queue((b) => b.update(d.ref, { webhookUrl: FieldValue.delete() }));
+      counts.webhooks++;
+    }
+
+    if (pending) await batch.commit();
+
+    logger.info('runSecurityMigration.done', counts);
+    await writeAudit({ accion: 'migration.security', realizadoPor: context.auth.uid, detalles: counts });
+    return counts;
   });

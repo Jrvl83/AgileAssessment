@@ -10,7 +10,8 @@
     "format:check": "prettier --check",
     "test": "vitest run",
     "test:watch": "vitest",
-    "prepare": "simple-git-hooks"
+    "prepare": "simple-git-hooks",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-assessment \"vitest run --config vitest.rules.config.mjs\""
   },
   "simple-git-hooks": {
     "pre-commit": "npx lint-staged"
@@ -22,6 +23,7 @@
     "*.{json,yml,yaml}": "prettier --check"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
     "@vitejs/plugin-vue": "^6.0.6",
     "@vue/test-utils": "^2.4.10",
     "eslint": "^8.57.1",
@@ -38,6 +40,8 @@
     "chart.js": "^4.5.1",
     "firebase": "^12.12.1",
     "mammoth": "^1.12.0",
+    "pptxgenjs": "^3.12.0",
+    "qrcode": "^1.5.4",
     "vue": "^3.5.33"
   }
 }

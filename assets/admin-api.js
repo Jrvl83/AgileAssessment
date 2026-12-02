@@ -356,7 +356,10 @@ export async function fetchAllData() {
       .sort((a, b) => a.name.localeCompare(b.name));
 
     const teamIds = new Set(state.teams.map((t) => t.id));
-    const rSnap = await db.collection('respuestas').get();
+    // Admin: solo sus respuestas (las reglas exigen filtrar por ownerId). Super_admin: todas.
+    let rQuery = db.collection('respuestas');
+    if (state.currentRole === 'admin') rQuery = rQuery.where('ownerId', '==', state.currentUser.uid);
+    const rSnap = await rQuery.get();
     state.responses = rSnap.docs
       .map((d) => {
         const r = d.data();
@@ -407,7 +410,13 @@ export async function fetchAllData() {
       state.marca = wsData.marca || '';
       state.logoUrl = wsData.logoUrl || '';
       state.colorAcento = wsData.colorAcento || '';
-      state.webhookUrl = wsData.webhookUrl || '';
+      try {
+        const privSnap = await db.collection('workspaces_privado').doc(state.currentUser.uid).get();
+        state.webhookUrl = (privSnap.exists ? privSnap.data().webhookUrl : '') || '';
+      } catch (e) {
+        console.warn('No se pudo leer la configuración privada del workspace', e);
+        state.webhookUrl = '';
+      }
       state.anonymityMode = wsData.anonymityMode || 'full';
       state.aiEnabled = wsData.aiEnabled || false;
       state.assessmentCadenceWeeks = wsData.assessmentCadenceWeeks || 0;
@@ -588,12 +597,15 @@ export async function deleteCycle(id, name) {
 export async function fetchPlans() {
   try {
     const teamIds = new Set(state.teams.map((t) => t.id));
-    const snap = await db.collection('planes').get();
+    let pQuery = db.collection('planes');
+    if (state.currentRole === 'admin') pQuery = pQuery.where('ownerId', '==', state.currentUser.uid);
+    const snap = await pQuery.get();
     state.plans = snap.docs
       .map((d) => ({ id: d.id, ...d.data(), _ms: d.data().fechaCreacion ? d.data().fechaCreacion.toMillis() : 0 }))
       .filter((p) => teamIds.has(p.equipoId))
       .sort((a, b) => b._ms - a._ms);
   } catch (e) {
+    console.warn('No se pudieron cargar los planes', e);
     state.plans = [];
   }
 }
@@ -607,6 +619,7 @@ export async function addPlan() {
     const planData = {
       equipoId: state.newPlanTeamId,
       equipoNombre: team ? team.name : '',
+      ownerId: (team && team.ownerId) || state.currentUser.uid,
       iniciativa: state.newPlanIniciativa.trim(),
       responsable: state.newPlanResponsable.trim(),
       fechaObjetivo: state.newPlanFecha,
@@ -877,7 +890,7 @@ export function saveWebhookUrl(url) {
   clearTimeout(_webhookTimer.t);
   _webhookTimer.t = setTimeout(async () => {
     try {
-      await db.collection('workspaces').doc(state.currentUser.uid).set({ webhookUrl: url }, { merge: true });
+      await db.collection('workspaces_privado').doc(state.currentUser.uid).set({ webhookUrl: url }, { merge: true });
     } catch (e) {
       toast('Error al guardar la URL del webhook');
     }
@@ -939,7 +952,9 @@ export function startLiveResponseCount() {
   }
   const teamIds = new Set(state.teams.map((t) => t.id));
   if (!teamIds.size) return;
-  _liveCountUnsub = db.collection('respuestas').onSnapshot((snap) => {
+  let liveQuery = db.collection('respuestas');
+  if (state.currentRole === 'admin') liveQuery = liveQuery.where('ownerId', '==', state.currentUser.uid);
+  _liveCountUnsub = liveQuery.onSnapshot((snap) => {
     const updated = snap.docs
       .map((d) => {
         const r = d.data();

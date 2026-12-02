@@ -65,6 +65,7 @@
 
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
+import QRCode from 'qrcode';
 import { state } from '../../assets/admin-state.js';
 import { toast } from '../../assets/admin-toast.js';
 
@@ -74,11 +75,11 @@ const qrDiv = ref(null);
 watch(qrDiv, (div) => {
   if (!div || modal.value?.type !== 'qr') return;
   div.innerHTML = '';
-  if (typeof window.QRCode !== 'undefined') {
-    new window.QRCode(div, { text: modal.value.url, width: 180, height: 180, colorDark: '#0f1117', colorLight: '#ffffff' });
-  } else {
+  const canvas = document.createElement('canvas');
+  div.appendChild(canvas);
+  QRCode.toCanvas(canvas, modal.value.url, { width: 180, margin: 1, color: { dark: '#0f1117', light: '#ffffff' } }).catch(() => {
     div.innerHTML = '<div style="font-size:12px;color:var(--ink-faint);text-align:center;padding:16px;">Copia el link de arriba para compartir.</div>';
-  }
+  });
 }, { flush: 'post' });
 
 function close() { state.qrModal = null; }
