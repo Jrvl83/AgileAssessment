@@ -162,3 +162,11 @@ h3,
   border-radius: 4px;
   background: var(--al-data-line);
 }
+
+/* Al imprimir/exportar a PDF, conservar fondos: barras, medidores de nivel y chips son fondos de color. */
+@media print {
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

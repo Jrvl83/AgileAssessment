@@ -63,3 +63,8 @@ test('printRootCss expone las variables claras', async () => {
   expect(css).toContain('--al-on-action-soft:#9A3417');
   expect(css).toContain('--al-level-4:#0E5E54');
 });
+
+test('al imprimir se conservan fondos (barras, medidores, chips)', () => {
+  const css = readFileSync(resolve(__dirname, '../shared/base.css'), 'utf8');
+  expect(css).toMatch(/@media print\s*\{[^}]*\*\s*\{[^}]*print-color-adjust:\s*exact/);
+});
