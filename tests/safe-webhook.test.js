@@ -26,11 +26,17 @@ describe('isPrivateAddress', () => {
     'fc00::1',
     'fe80::1',
     '::ffff:10.0.0.1',
+    '::ffff:a9fe:a9fe',
+    '::ffff:7f00:1',
+    '::127.0.0.1',
+    '64:ff9b::a9fe:a9fe',
+    '2002:a9fe:a9fe::1',
+    '::ffff:a00:5',
   ])('%s es privada', (ip) => {
     expect(isPrivateAddress(ip)).toBe(true);
   });
 
-  it.each(['8.8.8.8', '172.32.0.1', '93.184.216.34', '2606:4700::1'])('%s es pública', (ip) => {
+  it.each(['8.8.8.8', '172.32.0.1', '93.184.216.34', '2606:4700::1', '::ffff:808:808', '::ffff:8.8.8.8', '2a00:1450:4001::1'])('%s es pública', (ip) => {
     expect(isPrivateAddress(ip)).toBe(false);
   });
 });
@@ -55,6 +61,18 @@ describe('assertSafeWebhookUrl', () => {
     await expect(assertSafeWebhookUrl('https://169.254.169.254/latest', publicLookup)).rejects.toThrow(
       /webhook_url_rejected/,
     );
+  });
+
+  it.each(['https://[::ffff:169.254.169.254]/', 'https://[::ffff:10.0.0.1]/', 'https://[::ffff:7f00:1]/', 'https://[::127.0.0.1]/'])(
+    'rechaza IPv6 con IPv4 privada embebida %s',
+    async (url) => {
+      await expect(assertSafeWebhookUrl(url, publicLookup)).rejects.toThrow(/webhook_url_rejected/);
+    },
+  );
+
+  it('rechaza DNS que devuelve IPv6 mapeada a IPv4 privada', async () => {
+    const lookup = async () => [{ address: '::ffff:a00:5', family: 6 }];
+    await expect(assertSafeWebhookUrl('https://evil.test/x', lookup)).rejects.toThrow(/webhook_url_rejected/);
   });
 
   it('acepta https público', async () => {
