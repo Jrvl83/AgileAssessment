@@ -218,5 +218,10 @@ service cloud.firestore {
       allow list: if request.auth != null && resource.data.ownerId == request.auth.uid;
       allow create, update, delete: if false;
     }
+
+    // Índice interno teamId → token de la ficha. Solo Cloud Functions (admin SDK).
+    match /portalIndex/{id} {
+      allow read, write: if false;
+    }
   }
 }

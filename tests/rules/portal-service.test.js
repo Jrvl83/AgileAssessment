@@ -18,7 +18,7 @@ afterAll(async () => {
 });
 
 async function clear() {
-  for (const c of ['equipos', 'ciclos', 'workspaces', 'respuestas', 'planes', 'portales']) {
+  for (const c of ['equipos', 'ciclos', 'workspaces', 'respuestas', 'planes', 'portales', 'portalIndex']) {
     const snap = await db.collection(c).get();
     await Promise.all(snap.docs.map((d) => d.ref.delete()));
   }
@@ -201,5 +201,30 @@ describe('portal-service', () => {
     expect(Object.keys(f.publicaciones)).toEqual(['c1']);
     expect(f.migradoEn).toBeDefined();
     expect(f.publicado.cicloId).toBe('c1');
+  });
+
+  it('dos ensurePortal en paralelo sin ficha crean una sola ficha', async () => {
+    await db.doc('portales/tok').delete();
+    const [a, b] = await Promise.all([svc.ensurePortal(db, 'teamA'), svc.ensurePortal(db, 'teamA')]);
+    expect(a).toBe(b);
+    const snap = await db.collection('portales').where('teamId', '==', 'teamA').get();
+    expect(snap.size).toBe(1);
+    expect((await get('portalIndex/teamA')).token).toBe(a);
+  });
+
+  it('equipo legado con dos fichas queda con una sola tras ensurePortal', async () => {
+    await db.doc('portales/zzz').set({ teamId: 'teamA', ownerId: 'coachA', data: { x: 1 } });
+    const token = await svc.ensurePortal(db, 'teamA');
+    const snap = await db.collection('portales').where('teamId', '==', 'teamA').get();
+    expect(snap.size).toBe(1);
+    expect(snap.docs[0].id).toBe(token);
+    expect((await get('portalIndex/teamA')).token).toBe(token);
+  });
+
+  it('regenerate actualiza portalIndex', async () => {
+    await svc.ensurePortal(db, 'teamA');
+    const nuevo = await svc.regenerate(db, 'teamA');
+    expect((await get('portalIndex/teamA')).token).toBe(nuevo);
+    expect(await svc.ensurePortal(db, 'teamA')).toBe(nuevo);
   });
 });

@@ -26,7 +26,13 @@ function toMillis(v) {
   return typeof v === 'number' ? v : null;
 }
 
+// Lectura sin transacción: primero el índice determinista, si no la consulta (fichas legadas).
 async function findFicha(db, teamId) {
+  const idx = await db.collection('portalIndex').doc(teamId).get();
+  if (idx.exists && idx.data().token) {
+    const f = await db.collection('portales').doc(idx.data().token).get();
+    if (f.exists) return f;
+  }
   const snap = await db.collection('portales').where('teamId', '==', teamId).limit(1).get();
   return snap.empty ? null : snap.docs[0];
 }
@@ -52,35 +58,76 @@ async function loadResponses(db, teamId, get = plainGet) {
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
-// La ficha nace sin migradoEn/publicaciones: rebuildRef aplica la migración perezosa
-// (ciclos cerrados con respuestas cuentan como publicados) dentro de su transacción.
-async function createFicha(db, team) {
-  const ref = db.collection('portales').doc(crypto.randomBytes(16).toString('hex'));
-  await ref.set({
-    teamId: team.id,
-    ownerId: team.ownerId,
-    teamName: team.nombre,
-    createdAt: FieldValue.serverTimestamp(),
+// Elige entre fichas duplicadas: prefiere la ya migrada, luego el id menor.
+function pickFicha(docs) {
+  const score = (d) => (d.data().migradoEn || d.data().publicaciones ? 0 : 1);
+  return [...docs].sort((a, b) => score(a) - score(b) || (a.id < b.id ? -1 : 1))[0];
+}
+
+// Resuelve (y si hace falta crea) la única ficha del equipo en UNA transacción, apoyada en
+// portalIndex/{teamId}. La ficha nace sin migradoEn/publicaciones: rebuildRef aplica la
+// migración perezosa dentro de su propia transacción. Devuelve { ref, created, data }.
+async function resolveFicha(db, team, { create = true } = {}) {
+  const idxRef = db.collection('portalIndex').doc(team.id);
+  return db.runTransaction(async (tx) => {
+    const idxSnap = await tx.get(idxRef);
+    if (idxSnap.exists && idxSnap.data().token) {
+      const fRef = db.collection('portales').doc(idxSnap.data().token);
+      const f = await tx.get(fRef);
+      if (f.exists) return { ref: fRef, created: false, data: f.data() };
+    }
+    const q = await tx.get(db.collection('portales').where('teamId', '==', team.id));
+    if (!q.empty) {
+      const keep = pickFicha(q.docs);
+      q.docs.forEach((d) => {
+        if (d.id !== keep.id) tx.delete(d.ref);
+      });
+      tx.set(idxRef, { token: keep.id });
+      return { ref: keep.ref, created: false, data: keep.data() };
+    }
+    if (!create) return null;
+    const ref = db.collection('portales').doc(crypto.randomBytes(16).toString('hex'));
+    tx.set(ref, {
+      teamId: team.id,
+      ownerId: team.ownerId,
+      teamName: team.nombre,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    tx.set(idxRef, { token: ref.id });
+    return { ref, created: true, data: null };
   });
-  return ref;
 }
 
 // Reconstruye la ficha dentro de una transacción: si la ficha ya no existe (p. ej. regenerada)
 // no escribe nada. `mutate` permite cambiar publicaciones de forma atómica con la reconstrucción.
 // Devuelve cuántos ciclos marcó la migración perezosa en esta llamada.
 async function rebuildRef(db, ref, team, mutate) {
+  // Reconstrucciones concurrentes de la misma ficha pueden abortarse entre sí; se reintenta.
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await rebuildRefOnce(db, ref, team, mutate);
+    } catch (e) {
+      const retryable = e && (e.code === 10 || e.code === 3 || /Transaction is invalid|ABORTED/.test(e.message || ''));
+      if (!retryable || attempt >= 8) throw e;
+      // espera con jitter para que los competidores dejen de chocar
+      await new Promise((r) => setTimeout(r, Math.random() * 300 * attempt));
+    }
+  }
+}
+
+async function rebuildRefOnce(db, ref, team, mutate) {
   const migrated = await db.runTransaction(async (tx) => {
     const get = (q) => tx.get(q);
     const snap = await tx.get(ref);
     if (!snap.exists) return 0;
     const ficha = snap.data() || {};
     const ownerId = team.ownerId || ficha.ownerId;
-    const [cycles, wsSnap, responses, plansSnap] = await Promise.all([
-      loadCycles(db, ownerId, get),
-      tx.get(db.collection('workspaces').doc(ownerId)),
-      loadResponses(db, team.id, get),
-      tx.get(db.collection('planes').where('equipoId', '==', team.id)),
-    ]);
+    // Lecturas en serie: con transacciones concurrentes, un abort a mitad de un Promise.all
+    // dejaba lecturas huérfanas sobre una transacción ya cerrada.
+    const cycles = await loadCycles(db, ownerId, get);
+    const wsSnap = await tx.get(db.collection('workspaces').doc(ownerId));
+    const responses = await loadResponses(db, team.id, get);
+    const plansSnap = await tx.get(db.collection('planes').where('equipoId', '==', team.id));
     const ws = wsSnap.exists ? wsSnap.data() : {};
     const base = { ...(ficha.publicaciones || {}) };
     // Ficha legada o recién creada: migración perezosa, una sola vez (marca migradoEn).
@@ -129,8 +176,7 @@ async function rebuildRef(db, ref, team, mutate) {
 
 async function ensurePortal(db, teamId) {
   const team = await loadTeam(db, teamId);
-  const existing = await findFicha(db, teamId);
-  const ref = existing ? existing.ref : await createFicha(db, team);
+  const { ref } = await resolveFicha(db, team);
   await rebuildRef(db, ref, team);
   return ref.id;
 }
@@ -152,8 +198,7 @@ async function publish(db, { teamId, cicloId, uid }) {
   if (!participantes) {
     throw Object.assign(new Error('El equipo no tiene respuestas en este ciclo'), { code: 'sin-respuestas' });
   }
-  const existing = await findFicha(db, teamId);
-  const ref = existing ? existing.ref : await createFicha(db, team);
+  const { ref } = await resolveFicha(db, team);
   const entry = { publicadoAt: Timestamp.now(), publicadoPor: uid };
   await rebuildRef(db, ref, team, (pubs) => ({ ...pubs, [cicloId]: entry }));
   return { participantes };
@@ -171,22 +216,27 @@ async function unpublish(db, { teamId, cicloId }) {
 
 async function regenerate(db, teamId) {
   const team = await loadTeam(db, teamId);
-  const old = await findFicha(db, teamId);
-  const oldData = old ? old.data() : {};
+  const idxRef = db.collection('portalIndex').doc(teamId);
   const newRef = db.collection('portales').doc(crypto.randomBytes(16).toString('hex'));
-  const seed = clean({
-    teamId,
-    ownerId: oldData.ownerId || team.ownerId,
-    teamName: team.nombre,
-    createdAt: oldData.createdAt || FieldValue.serverTimestamp(),
-    // sin publicaciones/migradoEn la ficha sigue sin migrar y rebuildRef la migrará
-    publicaciones: oldData.publicaciones,
-    migradoEn: oldData.migradoEn,
+  await db.runTransaction(async (tx) => {
+    const q = await tx.get(db.collection('portales').where('teamId', '==', teamId));
+    const old = q.empty ? null : pickFicha(q.docs);
+    const oldData = old ? old.data() : {};
+    tx.set(
+      newRef,
+      clean({
+        teamId,
+        ownerId: oldData.ownerId || team.ownerId,
+        teamName: team.nombre,
+        createdAt: oldData.createdAt || FieldValue.serverTimestamp(),
+        // sin publicaciones/migradoEn la ficha sigue sin migrar y rebuildRef la migrará
+        publicaciones: oldData.publicaciones,
+        migradoEn: oldData.migradoEn,
+      })
+    );
+    q.docs.forEach((d) => tx.delete(d.ref));
+    tx.set(idxRef, { token: newRef.id });
   });
-  const batch = db.batch();
-  batch.set(newRef, seed);
-  if (old) batch.delete(old.ref);
-  await batch.commit();
 
   const plans = await db.collection('planes').where('equipoId', '==', teamId).get();
   for (let i = 0; i < plans.docs.length; i += BATCH_LIMIT) {
@@ -211,16 +261,9 @@ async function migrateAll(db) {
   for (const t of teams.docs) {
     const team = { id: t.id, ...t.data() };
     if (!team.ownerId) continue;
-    const prev = await findFicha(db, team.id);
-    const prevData = prev ? prev.data() : null;
+    const { ref, created, data: prevData } = await resolveFicha(db, team);
     if (prevData && prevData.data !== undefined) out.limpiadas += 1;
-    let ref;
-    if (prev) {
-      ref = prev.ref;
-    } else {
-      ref = await createFicha(db, team);
-      out.fichas += 1;
-    }
+    if (created) out.fichas += 1;
     out.publicados += await rebuildRef(db, ref, team);
   }
   return out;
@@ -228,6 +271,7 @@ async function migrateAll(db) {
 
 module.exports = {
   ensurePortal,
+  findFicha,
   rebuildPortal,
   publish,
   unpublish,

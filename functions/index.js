@@ -604,18 +604,7 @@ exports.runSecurityMigration = functions
 // ── Publicar al equipo ────────────────────────────────────────────
 // La ficha pública portales/{token} solo la escriben las funciones (lib/portal-service).
 const portalService = require('./lib/portal-service');
-
-function mapPortalError(e, ctx) {
-  if (e instanceof functions.https.HttpsError) return e;
-  if (e && e.code === 'sin-respuestas') {
-    return new functions.https.HttpsError('failed-precondition', 'Este equipo no tiene respuestas en ese ciclo');
-  }
-  if (e && (e.code === 'ciclo-no-existe' || e.code === 'equipo-no-existe')) {
-    return new functions.https.HttpsError('not-found', 'No encontrado.');
-  }
-  logger.error('portal.unexpected', { ...ctx, error: e && e.message });
-  return new functions.https.HttpsError('internal', 'Error interno.');
-}
+const { mapPortalError } = require('./lib/portal-errors');
 
 function validId(v) {
   return typeof v === 'string' && v.length > 0 && v.length <= 128;
@@ -630,13 +619,14 @@ async function assertTeamOwner(context, teamId) {
     throw new functions.https.HttpsError('invalid-argument', 'Equipo inválido.');
   }
   const snap = await db.collection('equipos').doc(teamId).get();
-  if (!snap.exists) throw new functions.https.HttpsError('not-found', 'Equipo no encontrado.');
-  const team = snap.data();
-  if (team.ownerId !== context.auth.uid) {
+  const team = snap.exists ? snap.data() : null;
+  if (!team || team.ownerId !== context.auth.uid) {
     const u = await db.collection('usuarios').doc(context.auth.uid).get();
     if (!u.exists || u.data().role !== 'super_admin') {
+      // Mismo error si el equipo no existe o es ajeno: no revela existencia.
       throw new functions.https.HttpsError('permission-denied', 'No tienes permiso sobre este equipo.');
     }
+    if (!team) throw new functions.https.HttpsError('not-found', 'Equipo no encontrado.');
   }
   return team;
 }
@@ -650,7 +640,9 @@ exports.resolverEnlaceEquipo = functions.https.onCall(async (data) => {
     if (!snap.exists) throw notFound();
     const team = snap.data();
     if (!team.activo || team.ownerId !== workspaceId) throw notFound();
-    const token = await portalService.ensurePortal(db, equipoId);
+    // Si la ficha ya existe se devuelve su token sin reconstruirla (endpoint anónimo).
+    const existing = await portalService.findFicha(db, equipoId);
+    const token = existing ? existing.id : await portalService.ensurePortal(db, equipoId);
     return { token };
   } catch (e) {
     if (e instanceof functions.https.HttpsError) throw e;
@@ -751,6 +743,7 @@ exports.onEquipoWrite = functions.firestore.document('equipos/{id}').onWrite(asy
     try {
       const snap = await db.collection('portales').where('teamId', '==', id).get();
       await Promise.all(snap.docs.map((d) => d.ref.delete()));
+      await db.collection('portalIndex').doc(id).delete();
     } catch (e) {
       logger.error('onEquipoWrite.deleteFailed', { teamId: id, error: e.message });
     }
@@ -796,6 +789,8 @@ exports.onPlanWrite = functions.firestore.document('planes/{id}').onWrite(async 
   const ids = new Set();
   if (after && after.equipoId) ids.add(after.equipoId);
   if (before && before.equipoId) ids.add(before.equipoId);
+  // Primero se asegura la ficha (si faltaba) y luego se sincroniza el token del plan.
+  await ensureTeams([...ids], 'onPlanWrite');
   if (after) {
     try {
       // Solo escribe en planes si el token difiere, así no entra en bucle.
@@ -804,6 +799,5 @@ exports.onPlanWrite = functions.firestore.document('planes/{id}').onWrite(async 
       logger.error('onPlanWrite.syncFailed', { planId, error: e.message });
     }
   }
-  await ensureTeams([...ids], 'onPlanWrite');
   return null;
 });

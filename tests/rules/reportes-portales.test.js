@@ -91,3 +91,12 @@ describe('planes desde el portal (regresión)', () => {
     );
   });
 });
+
+describe('portalIndex', () => {
+  it('nadie lee ni escribe el índice desde el cliente', async () => {
+    await seed(env, 'portalIndex/teamA', { token: 'tok' });
+    await assertFails(getDoc(doc(asAnon(env), 'portalIndex/teamA')));
+    await assertFails(getDoc(doc(asUser(env, 'coachA'), 'portalIndex/teamA')));
+    await assertFails(setDoc(doc(asUser(env, 'coachA'), 'portalIndex/teamA'), { token: 'x' }));
+  });
+});
