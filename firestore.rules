@@ -36,12 +36,65 @@ service cloud.firestore {
     }
 
     // ── Respuestas ───────────────────────────────────────────────
-    // Creación pública: cualquiera puede enviar el assessment.
-    // Lectura/eliminación: solo el dueño del equipo o super_admin.
+    // Creación pública (formulario anónimo) con validación de forma y rangos.
+    // El ownerId debe coincidir con el dueño de un equipo activo.
+    // Nota: las reglas no pueden recorrer mapas; el rango 0–3 de cada valor de
+    // answers se valida en servidor en el proyecto 2 (submitResponse).
+    function isShortString(v) {
+      return v is string && v.size() <= 200;
+    }
+    function isIntIn(v, lo, hi) {
+      return v is int && v >= lo && v <= hi;
+    }
+    function isSmallMap(v) {
+      return v is map && v.size() <= 100;
+    }
+    function optional(d, key, ok) {
+      return !(key in d) || ok;
+    }
+    function validResponse(d) {
+      return d.keys().hasOnly([
+          'equipoId', 'equipoNombre', 'ownerId', 'participante', 'rol', 'ciclo',
+          'tamanoEquipo', 'tiempoScrum', 'teamAge', 'teamSize', 'dedicatedPO', 'workMode', 'teamType',
+          'scoreTotalPct', 'nivel', 'answers', 'comments', 'customAnswers', 'fecha',
+          'scoreEventos', 'scoreBacklog', 'scoreDevTeam', 'scoreTransparencia', 'scoreTecnico', 'scoreCliente',
+          'completionSeconds', 'flaggedFast', 'teamHealthScore', 'healthAnswers'])
+        && d.keys().hasAll(['equipoId', 'ownerId', 'rol', 'ciclo', 'answers', 'fecha', 'scoreTotalPct'])
+        && isShortString(d.equipoId) && isShortString(d.ownerId) && isShortString(d.ciclo)
+        && d.rol in ['Product Owner', 'Dev Team', 'Scrum Master', 'Otro']
+        && d.fecha == request.time
+        && d.scoreTotalPct is number && d.scoreTotalPct >= 0 && d.scoreTotalPct <= 100
+        && isSmallMap(d.answers)
+        && optional(d, 'equipoNombre', isShortString(d.get('equipoNombre', '')))
+        && optional(d, 'participante', isShortString(d.get('participante', '')))
+        && optional(d, 'nivel', isShortString(d.get('nivel', '')))
+        && optional(d, 'tamanoEquipo', isShortString(d.get('tamanoEquipo', '')))
+        && optional(d, 'tiempoScrum', isShortString(d.get('tiempoScrum', '')))
+        && optional(d, 'teamAge', isShortString(d.get('teamAge', '')))
+        && optional(d, 'teamSize', isShortString(d.get('teamSize', '')))
+        && optional(d, 'dedicatedPO', isShortString(d.get('dedicatedPO', '')))
+        && optional(d, 'workMode', isShortString(d.get('workMode', '')))
+        && optional(d, 'teamType', d.get('teamType', '') in ['software', 'knowledge'])
+        && optional(d, 'comments', isSmallMap(d.get('comments', {})))
+        && optional(d, 'customAnswers', isSmallMap(d.get('customAnswers', {})))
+        && optional(d, 'healthAnswers', isSmallMap(d.get('healthAnswers', {})))
+        && optional(d, 'scoreEventos', isIntIn(d.get('scoreEventos', 0), 0, 12))
+        && optional(d, 'scoreBacklog', isIntIn(d.get('scoreBacklog', 0), 0, 9))
+        && optional(d, 'scoreDevTeam', isIntIn(d.get('scoreDevTeam', 0), 0, 12))
+        && optional(d, 'scoreTransparencia', isIntIn(d.get('scoreTransparencia', 0), 0, 12))
+        && optional(d, 'scoreTecnico', isIntIn(d.get('scoreTecnico', 0), 0, 9))
+        && optional(d, 'scoreCliente', isIntIn(d.get('scoreCliente', 0), 0, 9))
+        && optional(d, 'teamHealthScore', isIntIn(d.get('teamHealthScore', 0), 0, 100))
+        && optional(d, 'completionSeconds', d.get('completionSeconds', 0) is int)
+        && optional(d, 'flaggedFast', d.get('flaggedFast', false) is bool)
+        && exists(/databases/$(database)/documents/equipos/$(d.equipoId))
+        && get(/databases/$(database)/documents/equipos/$(d.equipoId)).data.activo == true
+        && get(/databases/$(database)/documents/equipos/$(d.equipoId)).data.ownerId == d.ownerId;
+    }
     match /respuestas/{id} {
-      allow create: if true;
-      allow read, delete: if isSuperAdmin() || ownsEquipo(resource.data.equipoId);
-      allow update: if isSuperAdmin() || ownsEquipo(resource.data.equipoId);
+      allow create: if validResponse(request.resource.data);
+      allow read, update, delete: if isSuperAdmin()
+        || (request.auth != null && resource.data.ownerId == request.auth.uid);
     }
 
     // ── Planes de acción ─────────────────────────────────────────

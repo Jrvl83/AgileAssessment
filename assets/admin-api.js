@@ -356,7 +356,10 @@ export async function fetchAllData() {
       .sort((a, b) => a.name.localeCompare(b.name));
 
     const teamIds = new Set(state.teams.map((t) => t.id));
-    const rSnap = await db.collection('respuestas').get();
+    // Admin: solo sus respuestas (las reglas exigen filtrar por ownerId). Super_admin: todas.
+    let rQuery = db.collection('respuestas');
+    if (state.currentRole === 'admin') rQuery = rQuery.where('ownerId', '==', state.currentUser.uid);
+    const rSnap = await rQuery.get();
     state.responses = rSnap.docs
       .map((d) => {
         const r = d.data();
@@ -939,7 +942,9 @@ export function startLiveResponseCount() {
   }
   const teamIds = new Set(state.teams.map((t) => t.id));
   if (!teamIds.size) return;
-  _liveCountUnsub = db.collection('respuestas').onSnapshot((snap) => {
+  let liveQuery = db.collection('respuestas');
+  if (state.currentRole === 'admin') liveQuery = liveQuery.where('ownerId', '==', state.currentUser.uid);
+  _liveCountUnsub = liveQuery.onSnapshot((snap) => {
     const updated = snap.docs
       .map((d) => {
         const r = d.data();

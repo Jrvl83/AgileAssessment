@@ -283,6 +283,7 @@ import { ref, reactive, computed, watch, onMounted } from 'vue';
 import { collection, query, where, getDocs, getDoc, doc, addDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../firebase.js';
 import { SECTIONS, HEALTH_QUESTIONS, getLevel } from '../../assessment-config.js';
+import { calcResults as calcScores, buildResponseDoc } from '../lib/assessment-scoring.js';
 
 const screen = ref('loading');
 const currentSection = ref(0);
@@ -522,25 +523,7 @@ function restart() {
 }
 
 function calcResults() {
-  let total = 0, max = 0;
-  const dims = {};
-  const ov = wsConfig.questionOverrides || {};
-  SECTIONS.forEach((s) => {
-    let wSum = 0, wMax = 0;
-    const qs = s.id === 'tecnico' && teamType.value === 'No' && s.altQuestions ? s.altQuestions : s.questions;
-    qs.forEach((q, qi) => {
-      if ((ov[`${s.id}_${qi}`] || {}).disabled) return;
-      const w = q.weight || 1;
-      wMax += 3 * w;
-      wSum += (answers[`${s.id}_${qi}`] || 0) * w;
-    });
-    const dimMax = wMax > 0 ? wMax : qs.length * 3;
-    const score = wMax > 0 ? Math.round((wSum / wMax) * dimMax) : 0;
-    dims[s.id] = { score, max: dimMax, pct: Math.round((score / dimMax) * 100), name: s.title };
-    total += score;
-    max += dimMax;
-  });
-  return { total, max, pct: Math.round((total / max) * 100), dims };
+  return calcScores(answers, { overrides: wsConfig.questionOverrides || {}, nonSoftware: teamType.value === 'No' });
 }
 
 async function submitResults() {
@@ -558,41 +541,28 @@ async function submitResults() {
       cicloFinal = active ? active.data().nombre || '' : '';
     }
 
-    const respDoc = {
-      equipoId: teamId.value,
-      equipoNombre: teamName.value,
-      participante: participantName.value.trim() || 'Anónimo',
-      rol: role.value,
-      ciclo: cicloFinal,
-      tamanoEquipo: '',
-      tiempoScrum: '',
-      teamAge: teamAge.value || '',
-      teamSize: teamSize.value || '',
-      dedicatedPO: dedicatedPO.value || '',
-      workMode: workMode.value || '',
-      teamType: teamType.value === 'No' ? 'knowledge' : 'software',
-      scoreTotalPct: pct,
-      nivel: level.label,
-      answers: { ...answers },
-      comments: { ...openTexts },
-      customAnswers: { ...customAnswers },
-      fecha: serverTimestamp(),
-    };
-
-    // Scores por dimensión
-    SECTIONS.forEach(s => {
-      respDoc[s.storeKey || s.id] = dims[s.id] ? dims[s.id].score : 0;
-    });
-
     const completionSeconds = startedAt.value ? Math.round((Date.now() - startedAt.value) / 1000) : null;
-    if (completionSeconds !== null) respDoc.completionSeconds = completionSeconds;
-    if (completionSeconds !== null && completionSeconds < 180) respDoc.flaggedFast = true;
-
-    if (healthEnabled.value && Object.keys(healthAnswers).length > 0) {
-      const hSum = Object.values(healthAnswers).reduce((a, b) => a + b, 0);
-      respDoc.teamHealthScore = Math.round((hSum / (HEALTH_QUESTIONS.length * 3)) * 100);
-      respDoc.healthAnswers = { ...healthAnswers };
-    }
+    const respDoc = buildResponseDoc({
+      wsId,
+      teamId: teamId.value,
+      teamName: teamName.value,
+      participant: participantName.value,
+      role: role.value,
+      ciclo: cicloFinal,
+      teamAge: teamAge.value,
+      teamSize: teamSize.value,
+      dedicatedPO: dedicatedPO.value,
+      workMode: workMode.value,
+      teamTypeAnswer: teamType.value,
+      answers,
+      openTexts,
+      customAnswers,
+      healthAnswers: healthEnabled.value ? healthAnswers : null,
+      completionSeconds,
+      results: { pct, dims },
+      levelLabel: level.label,
+      fecha: serverTimestamp(),
+    });
 
     await addDoc(collection(db, 'respuestas'), respDoc);
     submitStatus.value = 'ok';

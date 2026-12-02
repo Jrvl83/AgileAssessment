@@ -514,12 +514,11 @@ async function loadData(uid, cicloParam) {
   }
 
   try {
-    const constraints = [];
+    // Las reglas exigen filtrar por ownerId del workspace.
+    const constraints = [where('ownerId', '==', ownerId)];
     if (teamId.value) constraints.push(where('equipoId', '==', teamId.value));
     if (cicloNombre.value) constraints.push(where('ciclo', '==', cicloNombre.value));
-    const q = constraints.length
-      ? query(collection(db, 'respuestas'), ...constraints)
-      : collection(db, 'respuestas');
+    const q = query(collection(db, 'respuestas'), ...constraints);
     const rSnap = await getDocs(q);
     const resps = rSnap.docs.map(d => d.data());
     responseCount.value = resps.length;
