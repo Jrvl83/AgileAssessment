@@ -54,3 +54,12 @@ test('shared/tokens.css está sincronizado (si falla: npm run tokens)', () => {
   const css = readFileSync(resolve(__dirname, '../shared/tokens.css'), 'utf8');
   expect(css).toBe(renderCss(tokens));
 });
+
+test('printRootCss expone las variables claras', async () => {
+  const { printRootCss } = await import('../shared/printCss.js');
+  const css = printRootCss();
+  expect(css.startsWith(':root{')).toBe(true);
+  expect(css).toContain('--al-ink:#15171F');
+  expect(css).toContain('--al-on-action-soft:#9A3417');
+  expect(css).toContain('--al-level-4:#0E5E54');
+});
