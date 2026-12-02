@@ -6,9 +6,13 @@ import { currentTheme, onThemeChange } from '../../shared/theme.js';
 export const MAX_SERIES = 6;
 export const SERIES_POINT_STYLES = ['circle', 'rect', 'triangle', 'rectRot', 'star', 'crossRot'];
 
+// Al imprimir, los gráficos se redibujan en claro aunque la página esté en oscuro.
+let printing = false;
+const activeTheme = () => (printing ? 'light' : currentTheme());
+
 const alpha = (hex, a) => hex + Math.round(a * 255).toString(16).padStart(2, '0');
 
-export function chartColors(theme = currentTheme()) {
+export function chartColors(theme = activeTheme()) {
   const c = color[theme];
   return {
     ink2: c.ink2,
@@ -22,7 +26,7 @@ export function chartColors(theme = currentTheme()) {
   };
 }
 
-export function seriesStyle(i, theme = currentTheme()) {
+export function seriesStyle(i, theme = activeTheme()) {
   const col = series[theme][i % MAX_SERIES];
   return {
     borderColor: col,
@@ -62,5 +66,19 @@ export function lineScales(c = chartColors()) {
 /** Vuelve a construir el gráfico cuando cambia el tema; se desuscribe al desmontar. */
 export function useThemedChart(build) {
   const off = onThemeChange(() => build());
-  onUnmounted(off);
+  const before = () => {
+    printing = true;
+    build();
+  };
+  const after = () => {
+    printing = false;
+    build();
+  };
+  window.addEventListener('beforeprint', before);
+  window.addEventListener('afterprint', after);
+  onUnmounted(() => {
+    off();
+    window.removeEventListener('beforeprint', before);
+    window.removeEventListener('afterprint', after);
+  });
 }

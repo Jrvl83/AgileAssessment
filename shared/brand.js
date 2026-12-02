@@ -64,5 +64,15 @@ export function applyAccent(colorAcento) {
     root.style.setProperty('--al-on-action', onAction);
   };
   set(currentTheme());
-  return onThemeChange(set);
+  const off = onThemeChange(set);
+  // Al imprimir se usa el acento claro (la hoja de impresión fuerza la paleta clara).
+  const before = () => set('light');
+  const after = () => set(currentTheme());
+  window.addEventListener('beforeprint', before);
+  window.addEventListener('afterprint', after);
+  return () => {
+    off();
+    window.removeEventListener('beforeprint', before);
+    window.removeEventListener('afterprint', after);
+  };
 }

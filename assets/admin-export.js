@@ -1,7 +1,7 @@
 import { state } from './admin-state.js';
 import { toast } from './admin-toast.js';
 import { DIMS, LEVELS, getLevel, DIM_COLORS } from '../assessment-config.js';
-import { BRAND_NAME, MADE_WITH, resolveAccent } from '../shared/brand.js';
+import { BRAND_NAME, MADE_WITH, accentFor } from '../shared/brand.js';
 import { color } from '../shared/tokens.js';
 import { printRootCss } from '../shared/printCss.js';
 import { e } from './escape.js';
@@ -10,7 +10,8 @@ import { e } from './escape.js';
 export function exportBrand(st) {
   return {
     name: st.marca || BRAND_NAME,
-    accent: resolveAccent(st.colorAcento) ?? color.light.action,
+    accent: accentFor('light', st.colorAcento).action,
+    onAccent: accentFor('light', st.colorAcento).onAction,
     footer: MADE_WITH,
   };
 }
@@ -127,6 +128,7 @@ export async function exportPPT(teamId) {
   const dateStr = new Date().toLocaleDateString('es', { day: '2-digit', month: 'long', year: 'numeric' });
   const brand = exportBrand(state);
   const accentHex = brand.accent.replace('#', '');
+  const onAccentHex = brand.onAccent.replace('#', '');
   const marca = brand.name;
 
   // Recomendaciones
@@ -157,7 +159,7 @@ export async function exportPPT(teamId) {
   // ── Slide 1: Cover ───────────────────────────────────────────
   const s1 = pres.addSlide();
   s1.addShape(pres.ShapeType.rect, { x: 0, y: 0, w: 13.33, h: 0.7, fill: { color: accentHex } });
-  s1.addText(marca, { x: 0.4, y: 0.12, w: 10, h: 0.46, fontSize: 13, color: 'FFFFFF', bold: true });
+  s1.addText(marca, { x: 0.4, y: 0.12, w: 10, h: 0.46, fontSize: 13, color: onAccentHex, bold: true });
   s1.addText(teamName, {
     x: 0.7,
     y: 1.4,
@@ -211,14 +213,14 @@ export async function exportPPT(teamId) {
   // ── Slide 2: Radar + Dimensiones ────────────────────────────
   const s2 = pres.addSlide();
   s2.addShape(pres.ShapeType.rect, { x: 0, y: 0, w: 13.33, h: 0.55, fill: { color: accentHex } });
-  s2.addText('Análisis por dimensión', { x: 0.3, y: 0.1, w: 8, h: 0.38, fontSize: 14, bold: true, color: 'FFFFFF' });
+  s2.addText('Análisis por dimensión', { x: 0.3, y: 0.1, w: 8, h: 0.38, fontSize: 14, bold: true, color: onAccentHex });
   s2.addText(teamName + '  ·  ' + cycleLabel, {
     x: 8,
     y: 0.1,
     w: 5,
     h: 0.38,
     fontSize: 11,
-    color: 'FFFFFF',
+    color: onAccentHex,
     align: 'right',
   });
 
@@ -240,7 +242,7 @@ export async function exportPPT(teamId) {
       h: 0.3,
       fontSize: 10,
       bold: true,
-      color: dimColor,
+      color: '15171F',
       align: 'right',
     });
     s2.addShape(pres.ShapeType.rect, {
@@ -264,14 +266,14 @@ export async function exportPPT(teamId) {
   // ── Slide 3: Recomendaciones ─────────────────────────────────
   const s3 = pres.addSlide();
   s3.addShape(pres.ShapeType.rect, { x: 0, y: 0, w: 13.33, h: 0.55, fill: { color: accentHex } });
-  s3.addText('Recomendaciones', { x: 0.3, y: 0.1, w: 8, h: 0.38, fontSize: 14, bold: true, color: 'FFFFFF' });
+  s3.addText('Recomendaciones', { x: 0.3, y: 0.1, w: 8, h: 0.38, fontSize: 14, bold: true, color: onAccentHex });
   s3.addText(teamName + '  ·  ' + cycleLabel, {
     x: 8,
     y: 0.1,
     w: 5,
     h: 0.38,
     fontSize: 11,
-    color: 'FFFFFF',
+    color: onAccentHex,
     align: 'right',
   });
 
@@ -296,7 +298,7 @@ export async function exportPPT(teamId) {
       h: 0.32,
       fontSize: 11,
       bold: true,
-      color: dimColor,
+      color: '15171F',
     });
     s3.addText(recText, { x: 0.6, y: yBase + 0.33, w: 12.4, h: 0.65, fontSize: 10, color: '15171F' });
   });
@@ -310,14 +312,14 @@ export async function exportPPT(teamId) {
     };
     const s4 = pres.addSlide();
     s4.addShape(pres.ShapeType.rect, { x: 0, y: 0, w: 13.33, h: 0.55, fill: { color: accentHex } });
-    s4.addText('Plan de Acción', { x: 0.3, y: 0.1, w: 8, h: 0.38, fontSize: 14, bold: true, color: 'FFFFFF' });
+    s4.addText('Plan de Acción', { x: 0.3, y: 0.1, w: 8, h: 0.38, fontSize: 14, bold: true, color: onAccentHex });
     s4.addText(teamName + '  ·  ' + cycleLabel, {
       x: 8,
       y: 0.1,
       w: 5,
       h: 0.38,
       fontSize: 11,
-      color: 'FFFFFF',
+      color: onAccentHex,
       align: 'right',
     });
     s4.addShape(pres.ShapeType.rect, {
@@ -328,10 +330,10 @@ export async function exportPPT(teamId) {
       fill: { color: accentHex },
       line: { color: accentHex },
     });
-    s4.addText('Iniciativa', { x: 0.35, y: 0.75, w: 6, h: 0.32, fontSize: 10, bold: true, color: 'FFFFFF' });
-    s4.addText('Responsable', { x: 6.4, y: 0.75, w: 2.4, h: 0.32, fontSize: 10, bold: true, color: 'FFFFFF' });
-    s4.addText('Estado', { x: 8.9, y: 0.75, w: 1.9, h: 0.32, fontSize: 10, bold: true, color: 'FFFFFF' });
-    s4.addText('Dimensión', { x: 10.9, y: 0.75, w: 2.1, h: 0.32, fontSize: 10, bold: true, color: 'FFFFFF' });
+    s4.addText('Iniciativa', { x: 0.35, y: 0.75, w: 6, h: 0.32, fontSize: 10, bold: true, color: onAccentHex });
+    s4.addText('Responsable', { x: 6.4, y: 0.75, w: 2.4, h: 0.32, fontSize: 10, bold: true, color: onAccentHex });
+    s4.addText('Estado', { x: 8.9, y: 0.75, w: 1.9, h: 0.32, fontSize: 10, bold: true, color: onAccentHex });
+    s4.addText('Dimensión', { x: 10.9, y: 0.75, w: 2.1, h: 0.32, fontSize: 10, bold: true, color: onAccentHex });
 
     teamPlans.slice(0, 12).forEach((p, i) => {
       const st = STATUS_C[p.estado] || STATUS_C['pendiente'];
@@ -378,14 +380,14 @@ export async function exportPPT(teamId) {
   if (secGroups.length > 0) {
     const sc = pres.addSlide();
     sc.addShape(pres.ShapeType.rect, { x: 0, y: 0, w: 13.33, h: 0.55, fill: { color: accentHex } });
-    sc.addText('Comentarios', { x: 0.3, y: 0.1, w: 8, h: 0.38, fontSize: 14, bold: true, color: 'FFFFFF' });
+    sc.addText('Comentarios', { x: 0.3, y: 0.1, w: 8, h: 0.38, fontSize: 14, bold: true, color: onAccentHex });
     sc.addText(teamName + '  ·  ' + cycleLabel, {
       x: 8,
       y: 0.1,
       w: 5,
       h: 0.38,
       fontSize: 11,
-      color: 'FFFFFF',
+      color: onAccentHex,
       align: 'right',
     });
 
@@ -486,7 +488,7 @@ export function exportPlanPDF() {
   .s-item .num { font-size:20px; font-weight:700; }
   .s-item .lbl { font-size:10px; color:var(--al-ink-2); margin-top:1px; }
   table { width:100%; border-collapse:collapse; }
-  thead th { background:var(--al-ink); color:var(--al-on-action); font-size:10px; font-weight:600;
+  thead th { background:var(--al-ink); color:var(--al-card); font-size:10px; font-weight:600;
     text-transform:uppercase; letter-spacing:0.05em; padding:7px 10px; text-align:left; }
   td { padding:7px 10px; border-bottom:1px solid var(--al-track); vertical-align:top; }
   tr.even td { background:var(--al-paper); }
@@ -581,7 +583,7 @@ export function exportAnalisisPDF(tid) {
           return `<div class="dim-item">
             <div class="dim-header">
               <span class="dim-name">${dim.label}</span>
-              <span class="dim-pct" style="color:${col}">${pct}%</span>
+              <span class="dim-pct" style="color:var(--al-ink)">${pct}%</span>
             </div>
             <div class="dim-bar-wrap"><div class="dim-bar" style="width:${pct}%;background:${col}"></div></div>
           </div>`;
@@ -617,11 +619,11 @@ export function exportAnalisisPDF(tid) {
       ${d.focusSesion
         .slice(0, 3)
         .map((f, i) => {
-          const col = DIM_COLORS[f.dimension] || 'var(--al-ink)';
+          const col = DIM_COLORS[f.dimension] || '#15171F';
           const lbl = DIM_LABELS[f.dimension] || f.dimension;
           return `<div class="foco-item">
-          <span class="foco-num" style="background:${col}">${i + 1}</span>
-          <span><strong style="color:${col}">${lbl}</strong> — ${esc(f.razon || '')}</span>
+          <span class="foco-num" style="background:var(--al-ink)">${i + 1}</span>
+          <span><strong style="color:var(--al-ink)">${lbl}</strong> — ${esc(f.razon || '')}</span>
         </div>`;
         })
         .join('')}
@@ -635,10 +637,10 @@ export function exportAnalisisPDF(tid) {
       <div class="section-label">Síntesis de comentarios del equipo</div>
       ${sintesisEntries
         .map(([secId, text]) => {
-          const col = DIM_COLORS[secId] || 'var(--al-ink)';
+          const col = DIM_COLORS[secId] || '#15171F';
           const lbl = DIM_LABELS[secId] || secId;
           return `<div class="sintesis-item">
-          <span class="sintesis-dim" style="color:${col}">${lbl}:</span> ${esc(text)}
+          <span class="sintesis-dim" style="color:var(--al-ink)">${lbl}:</span> ${esc(text)}
         </div>`;
         })
         .join('')}
@@ -648,7 +650,7 @@ export function exportAnalisisPDF(tid) {
   const agendaBlock = d.agendaSesion
     ? `
     <div class="section page-break-before">
-      <div class="section-label" style="color:${accent}">Agenda de debrief — borrador 90 min</div>
+      <div class="section-label" style="color:var(--al-ink)">Agenda de debrief — borrador 90 min</div>
       <div class="agenda-box">${esc(d.agendaSesion).replace(/\n/g, '<br>')}</div>
     </div>`
     : '';
@@ -671,7 +673,7 @@ export function exportAnalisisPDF(tid) {
   * { margin:0; padding:0; box-sizing:border-box; }
   body { font-family:Inter,Arial,sans-serif; color:var(--al-ink); padding:36px 44px; font-size:12px; line-height:1.6; }
   .header { border-bottom:3px solid ${accent}; padding-bottom:14px; margin-bottom:22px; }
-  .header-eyebrow { font-size:10px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:${accent}; margin-bottom:6px; }
+  .header-eyebrow { font-size:10px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--al-ink-2); margin-bottom:6px; }
   .header h1 { font-size:22px; font-weight:700; color:var(--al-ink); margin-bottom:3px; }
   .header .meta { font-size:11px; color:var(--al-ink-2); }
   .score-row { background:var(--al-track); border:1px solid var(--al-line); border-radius:10px; padding:16px 18px; margin-bottom:18px; }
@@ -692,7 +694,7 @@ export function exportAnalisisPDF(tid) {
   .alert-item { font-size:12px; color:var(--al-on-action-soft); margin-bottom:4px; }
   .alert-item:last-child { margin-bottom:0; }
   .foco-item { display:flex; align-items:flex-start; gap:8px; margin-bottom:8px; font-size:12px; color:var(--al-ink); }
-  .foco-num { flex-shrink:0; width:20px; height:20px; border-radius:50%; color:var(--al-on-action); font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center; }
+  .foco-num { flex-shrink:0; width:20px; height:20px; border-radius:50%; color:var(--al-card); font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center; }
   .sintesis-item { font-size:12px; color:var(--al-ink); margin-bottom:6px; }
   .sintesis-dim { font-weight:700; }
   .agenda-box { background:var(--al-track); border:1px solid var(--al-line); border-radius:8px; padding:14px 16px; font-size:12px; color:var(--al-ink); white-space:pre-wrap; }

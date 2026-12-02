@@ -79,7 +79,7 @@
         style="background:var(--al-action-soft);border-color:var(--al-on-action-soft);">
         <span class="collapse-toggle-label" style="color:var(--al-on-action-soft);">
           ⚡ Brechas de percepción detectadas
-          <span class="collapse-count" style="background:var(--al-on-action-soft);color:var(--al-on-action);">{{ gaps.length }}</span>
+          <span class="collapse-count" style="background:var(--al-on-action-soft);color:var(--al-card);">{{ gaps.length }}</span>
         </span>
         <span class="collapse-chevron" style="color:var(--al-on-action-soft);">{{ state.teamGapsExpanded[tid] ? '▲' : '▼' }}</span>
       </button>
@@ -144,7 +144,7 @@
       <button class="collapse-toggle" @click="toggleTeamAI(tid)" style="color:var(--al-ink);">
         <span class="collapse-toggle-label" style="color:var(--al-ink);">
           Análisis con IA
-          <span v-if="aiEntry?.loading" class="collapse-count" style="background:var(--al-ink);color:var(--al-on-action);">…</span>
+          <span v-if="aiEntry?.loading" class="collapse-count" style="background:var(--al-ink);color:var(--al-card);">…</span>
           <span v-else-if="aiEntry?.data" class="collapse-count" style="background:var(--al-data-soft);color:var(--al-data-strong);">✓</span>
           <span v-else-if="aiEntry?.error" class="collapse-count" style="background:var(--al-action-soft);color:var(--al-on-action-soft);">!</span>
         </span>
@@ -271,7 +271,7 @@
                 <div style="font-size:10px;font-weight:700;color:var(--al-ink-3);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">Dimensiones prioritarias</div>
                 <div v-for="(f, i) in aiEntry.data.focusSesion.slice(0, 3)" :key="i"
                   style="display:flex;gap:10px;align-items:flex-start;margin-bottom:8px;">
-                  <span :style="`flex-shrink:0;width:20px;height:20px;border-radius:50%;background:${dimColorFor(f.dimension)};color:var(--al-on-action);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;`">{{ i + 1 }}</span>
+                  <span :style="`flex-shrink:0;width:20px;height:20px;border-radius:50%;background:${dimColorFor(f.dimension)};color:var(--al-card);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;`">{{ i + 1 }}</span>
                   <div>
                     <span :style="`font-size:12px;font-weight:600;color:${dimColorFor(f.dimension)};`">{{ dimLabelFor(f.dimension) }}</span>
                     <span style="font-size:12px;color:var(--al-ink);"> — {{ f.razon }}</span>

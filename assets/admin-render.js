@@ -299,7 +299,7 @@ export function renderAIPanel(tid) {
           const color = 'var(--al-ink)';
           const label = DIM_LABELS[f.dimension] || f.dimension;
           return `<div style="display:flex;gap:10px;align-items:flex-start;margin-bottom:8px;">
-          <span style="flex-shrink:0;width:20px;height:20px;border-radius:50%;background:${color};color:var(--al-on-action);
+          <span style="flex-shrink:0;width:20px;height:20px;border-radius:50%;background:${color};color:var(--al-card);
             font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;">${i + 1}</span>
           <div>
             <span style="font-size:12px;font-weight:600;color:${color};">${label}</span>
@@ -463,7 +463,7 @@ export function renderQuestionDetail(tid, selectedRole) {
           <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;">
             <span style="font-size:10px;color:var(--al-ink-3);width:12px;flex-shrink:0;text-align:right;">${i + 1}</span>
             <div style="flex:1;background:var(--al-track);border-radius:3px;height:9px;overflow:hidden;">
-              <div style="width:${widthPct}%;height:100%;background:${isTop ? color : color + '55'};border-radius:3px;"></div>
+              <div style="width:${widthPct}%;height:100%;background:${isTop ? 'var(--al-data-line)' : 'var(--al-ink-3)'};border-radius:3px;"></div>
             </div>
             <span style="font-size:10px;color:var(--al-ink-3);width:20px;flex-shrink:0;">${c}</span>
           </div>`;
@@ -492,7 +492,7 @@ export function renderQuestionDetail(tid, selectedRole) {
 
     const commentBadge =
       secCommentItems.length > 0
-        ? `<span style="display:inline-block;background:${color}18;color:${color};font-size:9px;font-weight:700;
+        ? `<span style="display:inline-block;background:var(--al-track);color:${color};font-size:9px;font-weight:700;
           padding:1px 6px;border-radius:99px;margin-left:6px;vertical-align:middle;">
           ${secCommentItems.length} comentario${secCommentItems.length !== 1 ? 's' : ''}
         </span>`
@@ -514,14 +514,14 @@ export function renderQuestionDetail(tid, selectedRole) {
     const commentsHtml =
       secCommentItems.length > 0
         ? `
-      <div style="margin-top:14px;padding-top:12px;border-top:1px solid ${color}20;">
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--al-line);">
         <div style="font-size:10px;font-weight:700;color:${color};text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">
           Comentarios (${secCommentItems.length})
         </div>
         ${secCommentItems
           .map(
             (c) => `
-          <div style="background:${color}0d;border-left:3px solid ${color}55;border-radius:0 6px 6px 0;
+          <div style="background:var(--al-paper);border-left:3px solid var(--al-line);border-radius:0 6px 6px 0;
             padding:8px 12px;margin-bottom:6px;">
             ${c.rol ? `<span style="font-size:10px;font-weight:700;color:${color};opacity:0.85;display:block;margin-bottom:3px;">${c.rol.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</span>` : ''}
             <span style="font-size:12px;color:var(--al-ink);line-height:1.5;font-style:italic;">"${c.text.replace(/</g, '&lt;').replace(/>/g, '&gt;')}"</span>
@@ -535,7 +535,7 @@ export function renderQuestionDetail(tid, selectedRole) {
       <div style="margin-bottom:18px;">
         <div style="font-size:10px;font-weight:700;color:${color};text-transform:uppercase;
           letter-spacing:0.06em;margin-bottom:10px;padding-bottom:5px;
-          border-bottom:2px solid ${color}25;">
+          border-bottom:2px solid var(--al-line);">
           ${sec.title}${commentBadge}${riskBadge}${nonTechBadge}
         </div>
         ${questions}
@@ -1132,7 +1132,7 @@ export function renderAnalysis() {
                     style="background:var(--al-action-soft);border-color:var(--al-on-action-soft);">
                     <span class="collapse-toggle-label" style="color:var(--al-on-action-soft);">
                       ⚡ Brechas de percepción detectadas
-                      <span class="collapse-count" style="background:var(--al-on-action-soft);color:var(--al-on-action);">${gaps.length}</span>
+                      <span class="collapse-count" style="background:var(--al-on-action-soft);color:var(--al-card);">${gaps.length}</span>
                     </span>
                     <span class="collapse-chevron" style="color:var(--al-on-action-soft);">${gapsExpanded ? '▲' : '▼'}</span>
                   </button>
@@ -1210,7 +1210,7 @@ export function renderAnalysis() {
                         ? state.aiContext[aiKey]
                         : (aiEntry && aiEntry.data && aiEntry.data.contextoCoach) || '';
                     const aiBadge = isLoading
-                      ? `<span class="collapse-count" style="background:var(--al-ink);color:var(--al-on-action);">…</span>`
+                      ? `<span class="collapse-count" style="background:var(--al-ink);color:var(--al-card);">…</span>`
                       : hasData
                         ? `<span class="collapse-count" style="background:var(--al-data-soft);color:var(--al-data-strong);">✓</span>`
                         : hasError
@@ -1875,7 +1875,7 @@ export function renderTeams() {
 
   const marcaEsc = (state.marca || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const logoUrlEsc = (state.logoUrl || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const colorAcento = state.colorAcento || 'var(--al-ink)';
+  const colorAcento = state.colorAcento || '#C2441E';
   const brandSection = `
     <div class="section-card">
       <div class="section-title">Marca del workspace</div>
@@ -2093,7 +2093,7 @@ export function showDebriefGuide(tid, cycleFilter) {
   ${printRootCss()}
   *{margin:0;padding:0;box-sizing:border-box}
   body{font-family:-apple-system,Arial,sans-serif;color:var(--al-ink);padding:32px 40px;font-size:13px;line-height:1.5}
-  .print-btn{display:inline-flex;align-items:center;gap:6px;background:var(--al-ink);color:var(--al-on-action);border:none;border-radius:6px;padding:8px 18px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:22px}
+  .print-btn{display:inline-flex;align-items:center;gap:6px;background:var(--al-ink);color:var(--al-card);border:none;border-radius:6px;padding:8px 18px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:22px}
   .header{border-bottom:2.5px solid var(--al-ink);padding-bottom:14px;margin-bottom:20px}
   .header h1{font-size:20px;font-weight:700;color:var(--al-ink)}
   .header .meta{font-size:11px;color:var(--al-ink-2);margin-top:3px}

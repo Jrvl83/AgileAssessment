@@ -235,7 +235,7 @@
       </div>
 
       <div class="section-chip" style="background:var(--al-data-soft);color:var(--al-data-strong);">
-        Sección adicional<span class="role-tag" style="background:var(--al-data-strong);color:var(--al-on-action);">Todo el equipo</span>
+        Sección adicional<span class="role-tag" style="background:var(--al-data-strong);color:var(--al-card);">Todo el equipo</span>
       </div>
       <div class="section-title">Seguridad psicológica del equipo</div>
       <div class="section-desc">Estas 3 preguntas son opcionales. Evalúan el clima de confianza del equipo. Los resultados son independientes del score de madurez Scrum.</div>
@@ -671,7 +671,7 @@ body { font-family: var(--al-font-body); background: var(--al-paper); color: var
 .option:hover { border-color: var(--al-ink); background: var(--al-track); transform: translateX(2px); }
 .option.selected { border-color: var(--al-ink); background: var(--al-track); }
 .option-score { width: 22px; height: 22px; border-radius: 50%; background: var(--al-track); border: 1px solid var(--al-line); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: var(--al-ink-3); flex-shrink: 0; margin-top: 1px; transition: background 0.15s, color 0.15s, border-color 0.15s; }
-.option.selected .option-score { background: var(--al-ink); color: var(--al-on-action); border-color: var(--al-ink); }
+.option.selected .option-score { background: var(--al-ink); color: var(--al-card); border-color: var(--al-ink); }
 .option-label { font-size: 14px; color: var(--al-ink); line-height: 1.5; }
 .nav { display: flex; gap: 10px; margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--al-line); }
 .btn { padding: 11px 22px; border-radius: var(--al-radius-control); font-size: 14px; font-weight: 500; cursor: pointer; border: 1.5px solid var(--al-line); background: var(--al-card); color: var(--al-ink); font-family: var(--al-font-body); transition: all 0.15s; }

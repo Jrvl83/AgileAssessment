@@ -15,12 +15,16 @@ import { exportBrand, exportAnalisisPDF } from '../assets/admin-export.js';
 
 describe('exportBrand', () => {
   test('sin marca: AgileLabs y coral', () => {
-    expect(exportBrand({})).toEqual({ name: 'AgileLabs', accent: '#C2441E', footer: 'Hecho con AgileLabs' });
+    expect(exportBrand({})).toEqual({ name: 'AgileLabs', accent: '#C2441E', onAccent: '#FFFFFF', footer: 'Hecho con AgileLabs' });
   });
   test('marca del coach con azul viejo → coral', () => {
     const b = exportBrand({ marca: 'Acme', colorAcento: '#1a4fd6' });
     expect(b.name).toBe('Acme');
     expect(b.accent).toBe('#C2441E');
+  });
+  test('texto sobre el acento: oscuro si el acento es claro', () => {
+    expect(exportBrand({ colorAcento: '#FFFF00' }).onAccent).toBe('#15171F');
+    expect(exportBrand({}).onAccent).toBe('#FFFFFF');
   });
   test('color válido del coach se respeta', () => {
     expect(exportBrand({ colorAcento: '#0a7cff' }).accent).toBe('#0a7cff');

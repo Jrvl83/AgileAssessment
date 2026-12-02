@@ -84,3 +84,19 @@ describe('theme', () => {
     expect(document.documentElement.dataset.theme).toBe('light');
   });
 });
+
+test('applyAccent usa el acento claro al imprimir desde modo oscuro', async () => {
+  systemDark = true;
+  vi.resetModules();
+  const t = await import('../../shared/theme.js');
+  t.initTheme();
+  const { applyAccent, accentFor } = await import('../../shared/brand.js');
+  const off = applyAccent('#1a1a6e');
+  const root = document.documentElement.style;
+  expect(root.getPropertyValue('--al-action')).toBe(accentFor('dark', '#1a1a6e').action);
+  window.dispatchEvent(new Event('beforeprint'));
+  expect(root.getPropertyValue('--al-action')).toBe('#1a1a6e');
+  window.dispatchEvent(new Event('afterprint'));
+  expect(root.getPropertyValue('--al-action')).toBe(accentFor('dark', '#1a1a6e').action);
+  off();
+});

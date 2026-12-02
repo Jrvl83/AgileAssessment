@@ -92,12 +92,12 @@
         <div class="field-group" style="margin-bottom:0;">
           <label>Color de acento</label>
           <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;">
-            <input type="color" :value="state.colorAcento || 'var(--al-ink)'"
+            <input type="color" :value="accentValue"
               @input="saveBranding('colorAcento', $event.target.value)"
               style="width:36px;height:30px;padding:2px;border:1.5px solid var(--al-line);border-radius:6px;cursor:pointer;background:var(--al-card);" />
-            <span style="font-size:12px;font-family:monospace;color:var(--al-ink-2);">{{ state.colorAcento || 'var(--al-ink)' }}</span>
+            <span style="font-size:12px;font-family:monospace;color:var(--al-ink-2);">{{ accentValue }}</span>
           </div>
-          <span style="font-size:11px;color:var(--al-ink-3);">Sustituye el azul (var(--al-ink)) por defecto en el formulario y reportes.</span>
+          <span style="font-size:11px;color:var(--al-ink-3);">Reemplaza el coral de AgileLabs en botones del formulario, el portal, el reporte y los exports.</span>
         </div>
       </div>
     </div>
@@ -174,6 +174,8 @@
 
 <script setup>
 import { computed } from 'vue';
+import { resolveAccent } from '../../shared/brand.js';
+import { color as tokenColor } from '../../shared/tokens.js';
 import { state } from '../../assets/admin-state.js';
 import {
   addTeam, deleteTeam, toggleActive, saveTeamCategory,
@@ -186,6 +188,8 @@ import {
   showQR, showExistingPortal, openFacilitar,
 } from '../../assets/admin-render.js';
 import { toast } from '../../assets/admin-toast.js';
+
+const accentValue = computed(() => resolveAccent(state.colorAcento) ?? tokenColor.light.action);
 
 const TEAM_CATS = ['Software', 'Conocimiento', 'Operaciones', 'Otro'];
 

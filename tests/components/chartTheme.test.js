@@ -44,4 +44,17 @@ describe('chartTheme', () => {
     theme.setThemePreference('light');
     expect(build).toHaveBeenCalledTimes(1);
   });
+
+  test('al imprimir en modo oscuro reconstruye con colores claros y luego vuelve', async () => {
+    const { theme, ct } = await load();
+    theme.setThemePreference('dark');
+    const seen = [];
+    const build = vi.fn(() => seen.push(ct.chartColors().dataLine));
+    const C = defineComponent({ setup() { ct.useThemedChart(build); return () => h('div'); } });
+    const w = mount(C);
+    window.dispatchEvent(new Event('beforeprint'));
+    window.dispatchEvent(new Event('afterprint'));
+    expect(seen).toEqual(['#1F7A6C', '#4FB9A6']);
+    w.unmount();
+  });
 });
