@@ -477,7 +477,9 @@ const answered = computed(() => {
   if (!c || !teamId.value) return false;
   const key = answerKey(c.id, teamId.value);
   if (answeredLocal.has(key)) return true;
-  try { return !!localStorage.getItem(key); } catch { return false; }
+  // Antes la clave usaba el nombre del ciclo: quien respondió con la versión anterior sigue contando.
+  const legacyKey = answerKey(c.nombre, teamId.value);
+  try { return !!localStorage.getItem(key) || (!!c.nombre && !!localStorage.getItem(legacyKey)); } catch { return false; }
 });
 
 const pageView = computed(() => teamPageView({ portal: portal.value, answered: answered.value }));

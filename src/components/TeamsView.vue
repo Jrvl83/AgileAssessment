@@ -194,7 +194,7 @@ import {
   showQR, openFacilitar,
 } from '../../assets/admin-render.js';
 import { toast } from '../../assets/admin-toast.js';
-import { targetCycle, publicationLabel } from '../lib/publicacion-ui.js';
+import { cyclesForTeam, targetCycle, publicationLabel } from '../lib/publicacion-ui.js';
 
 const accentValue = computed(() => resolveAccent(state.colorAcento) ?? tokenColor.light.action);
 
@@ -206,7 +206,7 @@ const portalEntries = computed(() =>
 
 // Ciclo objetivo del equipo + estado de publicación para la fila
 function pubInfo(t) {
-  const cycle = targetCycle(state.cycles);
+  const cycle = targetCycle(cyclesForTeam(state.cycles, t));
   if (!cycle) return null;
   const count = teamCycleCount(t.id, cycle);
   const pub = ((state.portals[t.id] || {}).publicaciones || {})[cycle.id];

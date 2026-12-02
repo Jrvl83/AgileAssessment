@@ -2140,9 +2140,11 @@ export function openFacilitar(tid) {
 export async function showQR(teamId, teamName) {
   let token = state.portals && state.portals[teamId] && state.portals[teamId].token;
   if (!token) {
+    // El workspace es el dueño del equipo (super_admin abre equipos de otros coaches).
+    const team = state.teams.find((t) => t.id === teamId);
     try {
       const res = await fns.httpsCallable('resolverEnlaceEquipo')({
-        workspaceId: state.currentUser.uid,
+        workspaceId: (team && team.ownerId) || state.currentUser.uid,
         equipoId: teamId,
       });
       token = res.data.token;

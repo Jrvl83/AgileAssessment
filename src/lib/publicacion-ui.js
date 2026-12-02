@@ -5,9 +5,15 @@ const nameOf = (c) => c.nombre ?? c.name;
 export function orderCycles(cycles) {
   const sinFecha = cycles
     .filter((c) => c.creadoEn == null)
-    .sort((a, b) => String(nameOf(a)).localeCompare(String(nameOf(b))));
+    .sort((a, b) => String(nameOf(a)).localeCompare(String(nameOf(b)), 'es'));
   const conFecha = cycles.filter((c) => c.creadoEn != null).sort((a, b) => a.creadoEn - b.creadoEn);
   return [...sinFecha, ...conFecha];
+}
+
+// Ciclos del dueño del equipo (super_admin ve los ciclos de todos los coaches).
+export function cyclesForTeam(cycles, team) {
+  if (!team || !team.ownerId) return cycles;
+  return cycles.filter((c) => c.ownerId === team.ownerId);
 }
 
 // El ciclo abierto; si no hay, el último cerrado según el orden.

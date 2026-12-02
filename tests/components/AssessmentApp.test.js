@@ -200,6 +200,19 @@ describe('AssessmentApp — página del equipo /e/<token>', () => {
     expect(w.text()).not.toContain('Comenzar');
   });
 
+  it('clave antigua por nombre de ciclo (assessment_Q2_teamA) también cuenta como respondido', async () => {
+    localStorage.setItem('assessment_Q2_teamA', '1');
+    const w = await mountTeam(ficha());
+    expect(w.text()).toContain('Gracias');
+    expect(w.text()).not.toContain('Comenzar');
+  });
+
+  it('la clave antigua de otro ciclo no cuenta', async () => {
+    localStorage.setItem('assessment_Q1_teamA', '1');
+    const w = await mountTeam(ficha());
+    expect(w.text()).toContain('Comenzar assessment');
+  });
+
   it('localStorage que falla (modo privado) cuenta como no respondido', async () => {
     const spy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('denied');

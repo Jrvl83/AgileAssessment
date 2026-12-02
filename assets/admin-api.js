@@ -401,7 +401,7 @@ export async function fetchAllData() {
         const c = d.data();
         const ts = c.creadoEn;
         const creadoEn = ts ? (ts.toMillis ? ts.toMillis() : ts instanceof Date ? ts.getTime() : ts) : null;
-        return { id: d.id, name: c.nombre, active: !!c.activo, creadoEn };
+        return { id: d.id, name: c.nombre, active: !!c.activo, creadoEn, ownerId: c.ownerId || null };
       });
     state.cycles = orderCycles(state.cycles);
 
