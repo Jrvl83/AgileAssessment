@@ -7,6 +7,7 @@
     "predeploy": ["node scripts/copy-assessment-config.js"]
   },
   "hosting": {
+    "site": "agile-assessment-5a117",
     "public": "dist",
     "ignore": ["firebase.json", "firestore.rules", ".firebaserc"],
     "rewrites": [

@@ -16,7 +16,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Install dependencies
         run: npm install
@@ -33,23 +33,38 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    env:
+      # Acceso preferido: cuenta de servicio (secreto FIREBASE_SERVICE_ACCOUNT, JSON de la clave).
+      # Si no existe, se usa FIREBASE_TOKEN (obsoleto en firebase-tools, se retirará).
+      HAS_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Install root dependencies
-        run: npm install
+        run: npm ci
 
       - name: Build
         run: npm run build
 
       - name: Install functions dependencies
-        run: cd functions && npm install
+        run: cd functions && npm ci
 
-      - name: Deploy to Firebase
-        run: npx firebase deploy --non-interactive
+      - name: Auth (cuenta de servicio)
+        if: env.HAS_SERVICE_ACCOUNT == 'true'
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+
+      - name: Deploy to Firebase (cuenta de servicio)
+        if: env.HAS_SERVICE_ACCOUNT == 'true'
+        run: npx firebase deploy --non-interactive --project agile-assessment-5a117
+
+      - name: Deploy to Firebase (token, respaldo)
+        if: env.HAS_SERVICE_ACCOUNT != 'true'
+        run: npx firebase deploy --non-interactive --project agile-assessment-5a117
         env:
           FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
