@@ -66,7 +66,7 @@ export async function exportRaw() {
     { header: 'Modalidad', type: 'text' },
     { header: 'Score Total %', type: 'pct' },
     { header: 'Nivel', type: 'text' },
-    ...DIMS.map((d) => ({ header: d.label, type: 'int' })),
+    ...DIMS.map((d) => ({ header: d.label + ' %', type: 'pct' })),
   ];
   const rows = [...state.responses]
     .sort((a, b) => (a.fields.Fecha || '').localeCompare(b.fields.Fecha || ''))
@@ -85,7 +85,8 @@ export async function exportRaw() {
         r.fields['Work Mode'] || '',
         r.fields['Score Total %'] || 0,
         r.fields.Nivel || '',
-        ...DIMS.map((d) => r.fields[d.field] || 0),
+        // Puntos de la dimensión expresados como % de su máximo (como en el Resumen).
+        ...DIMS.map((d) => Math.round(((r.fields[d.field] || 0) / d.max) * 100)),
       ];
     });
   const { downloadWorkbook } = await import('./excel-export.js');

@@ -23,7 +23,7 @@ beforeEach(() => {
   state.marca = '';
   state.teamStats = { t1: { id: 't1', name: 'Equipo Fénix', count: 16 } };
   state.teams = [{ id: 't1', name: 'Equipo Fénix' }];
-  state.responses = [{ fields: { Fecha: '2026-11-20T10:00:00Z', Equipo: ['t1'], Participante: 'Ana', Rol: 'Dev Team', Ciclo: 'Q4', 'Score Total %': 60, Nivel: 'En desarrollo', 'Team Size': '6-9', 'Team Age': '>18m', 'Dedicated PO': 'compartido', 'Work Mode': 'remoto', 'Tamaño Equipo': '', 'Tiempo Scrum': '' } }];
+  state.responses = [{ fields: { Fecha: '2026-11-20T10:00:00Z', Equipo: ['t1'], Participante: 'Ana', Rol: 'Dev Team', Ciclo: 'Q4', 'Score Total %': 60, Nivel: 'En desarrollo', 'Team Size': '6-9', 'Team Age': '>18m', 'Dedicated PO': 'compartido', 'Work Mode': 'remoto', 'Tamaño Equipo': '', 'Tiempo Scrum': '', 'Score Eventos': 9, 'Score Backlog': 9, 'Score Dev Team': 0 } }];
 });
 
 test('Resumen: descarga .xlsx con porcentajes como números', async () => {
@@ -56,4 +56,15 @@ test('Datos completos: incluye el contexto actual del equipo (no los campos anti
   expect(row[headers.indexOf('Tiempo con Scrum')]).toBe('>18m');
   expect(row[headers.indexOf('PO dedicado')]).toBe('compartido');
   expect(row[headers.indexOf('Modalidad')]).toBe('remoto');
+});
+
+test('Datos completos: dimensiones en porcentaje (puntos / máximo de la dimensión)', async () => {
+  await exportRaw();
+  const [, opts] = downloadWorkbook.mock.calls[0];
+  const headers = opts.columns.map((c) => c.header);
+  const col = (h) => headers.indexOf(h);
+  expect(opts.columns[col('Ceremonias %')].type).toBe('pct');
+  expect(opts.rows[0][col('Ceremonias %')]).toBe(75); // 9 de 12
+  expect(opts.rows[0][col('Product Backlog %')]).toBe(100); // 9 de 9
+  expect(opts.rows[0][col('Dev Team %')]).toBe(0);
 });
