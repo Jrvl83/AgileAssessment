@@ -88,7 +88,11 @@ export function exportPDF() {
 }
 
 export async function exportPPT(teamId) {
-  if (typeof PptxGenJS === 'undefined') {
+  let PptxGenJS;
+  try {
+    ({ default: PptxGenJS } = await import('pptxgenjs'));
+  } catch (e) {
+    console.warn('No se pudo cargar pptxgenjs', e);
     toast('Librería PPT no disponible');
     return;
   }
