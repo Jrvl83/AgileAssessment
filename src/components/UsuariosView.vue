@@ -15,7 +15,7 @@
             v-model="state.newUserEmail" @keydown.enter="createUser" />
         </div>
       </div>
-      <p style="font-size:12px;color:var(--ink-faint);margin-bottom:12px;">
+      <p style="font-size:12px;color:var(--al-ink-3);margin-bottom:12px;">
         Se creará la cuenta y se enviará automáticamente un correo con un link para que el cliente defina su contraseña.
       </p>
       <button class="btn primary"
@@ -33,17 +33,17 @@
       </div>
       <div v-else style="display:flex;flex-direction:column;gap:10px;">
         <div v-for="u in state.users" :key="u.id"
-          style="background:var(--surface);border:1.5px solid var(--border);border-radius:var(--radius-sm);padding:14px 16px;">
+          style="background:var(--al-paper);border:1.5px solid var(--al-line);border-radius:var(--al-radius-control);padding:14px 16px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
             <div>
-              <div style="font-size:14px;font-weight:500;color:var(--ink);">{{ u.nombre || '—' }}</div>
-              <div style="font-size:12px;color:var(--ink-faint);">{{ u.email || '' }}</div>
-              <div v-if="u.creadoEn" style="font-size:11px;color:var(--ink-faint);margin-top:2px;">
+              <div style="font-size:14px;font-weight:500;color:var(--al-ink);">{{ u.nombre || '—' }}</div>
+              <div style="font-size:12px;color:var(--al-ink-3);">{{ u.email || '' }}</div>
+              <div v-if="u.creadoEn" style="font-size:11px;color:var(--al-ink-3);margin-top:2px;">
                 Creado: {{ formatDate(u.creadoEn) }}
               </div>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <span :style="`font-size:11px;font-weight:600;padding:3px 10px;border-radius:99px;background:${u.activo ? 'var(--green-light)' : 'var(--red-light)'};color:${u.activo ? 'var(--green)' : 'var(--red)'};`">
+              <span :style="`font-size:11px;font-weight:600;padding:3px 10px;border-radius:99px;background:${u.activo ? 'var(--al-data-soft)' : 'var(--al-action-soft)'};color:${u.activo ? 'var(--al-data-strong)' : 'var(--al-on-action-soft)'};`">
                 {{ u.activo ? 'Activo' : 'Suspendido' }}
               </span>
               <button v-if="u.activo" class="btn sm" @click="suspendUser(u.id, u.nombre)">Suspender</button>

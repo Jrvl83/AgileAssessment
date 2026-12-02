@@ -7,7 +7,7 @@
       <div class="stat-card"><div class="stat-num">{{ state.responses.length }}</div><div class="stat-label">Respuestas</div></div>
       <div class="stat-card"><div class="stat-num">{{ withData.length }}</div><div class="stat-label">Con datos</div></div>
       <div class="stat-card">
-        <div class="stat-num" :style="`color:${orgLevel ? orgLevel.color : 'var(--ink-faint)'}`">
+        <div class="stat-num al-num" :style="`color:${orgLevel ? 'var(--al-ink)' : 'var(--al-ink-3)'}`">
           {{ compData.length ? orgAvg + '%' : '—' }}
         </div>
         <div class="stat-label">{{ statLabel }} · {{ orgLevel ? orgLevel.label : 'Sin datos' }}</div>
@@ -16,7 +16,7 @@
 
     <!-- Empty state -->
     <div v-if="!withData.length"
-      class="empty-state" style="border:1.5px solid var(--border);border-radius:var(--radius);background:white;">
+      class="empty-state" style="border:1.5px solid var(--al-line);border-radius:var(--al-radius-card);background:var(--al-card);">
       Aún no hay respuestas. Comparte el assessment con los equipos para ver el análisis aquí.
     </div>
 
@@ -31,7 +31,7 @@
       <!-- Filtro de ciclos -->
       <div v-if="availCycles.length" class="no-print"
         style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:20px;">
-        <span style="font-size:11px;font-weight:600;color:var(--ink-faint);text-transform:uppercase;letter-spacing:0.06em;">Ciclo</span>
+        <span style="font-size:11px;font-weight:600;color:var(--al-ink-3);text-transform:uppercase;letter-spacing:0.06em;">Ciclo</span>
         <button v-for="c in ['Todos', ...availCycles]" :key="c"
           class="role-pill" :class="{ active: c === state.cycleFilter }"
           @click="state.cycleFilter = c">{{ c }}</button>
@@ -46,13 +46,13 @@
       <!-- Toggle Otro -->
       <div v-if="otroCount > 0" class="no-print"
         style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:20px;">
-        <span style="font-size:11px;font-weight:600;color:var(--ink-faint);text-transform:uppercase;letter-spacing:0.06em;">Otro</span>
+        <span style="font-size:11px;font-weight:600;color:var(--al-ink-3);text-transform:uppercase;letter-spacing:0.06em;">Otro</span>
         <button class="role-pill" :class="{ active: state.excludeOtro }"
-          :style="state.excludeOtro ? 'background:#fce8e8;color:#c0282a;border-color:#c0282a40;' : ''"
+          :style="state.excludeOtro ? 'background:var(--al-action-soft);color:var(--al-on-action-soft);border-color:#c0282a40;' : ''"
           @click="state.excludeOtro = !state.excludeOtro">
           {{ state.excludeOtro ? '✓ ' : '' }}Excluir "Otro" <span style="font-size:10px;opacity:0.65;">({{ otroCount }})</span>
         </button>
-        <span v-if="state.excludeOtro" style="font-size:12px;color:var(--ink-faint);">Promedios calculados sin respuestas "Otro"</span>
+        <span v-if="state.excludeOtro" style="font-size:12px;color:var(--al-ink-3);">Promedios calculados sin respuestas "Otro"</span>
       </div>
 
       <!-- Madurez por rol (org) -->
@@ -61,17 +61,17 @@
         <template v-if="visibleOrgRoles.length">
           <div v-for="rs in visibleOrgRoles" :key="rs.role" class="org-row">
             <div class="org-name">{{ rs.role }}</div>
-            <div class="org-bar-wrap"><div class="org-bar" :style="`width:${rs.avg}%;background:${rs.level.color}`"></div></div>
+            <div class="org-bar-wrap"><div class="org-bar" :style="`width:${rs.avg}%;background:var(--al-data-line)`"></div></div>
             <div class="org-pct">{{ rs.avg }}%</div>
-            <span class="org-badge" :style="`background:${rs.level.bg};color:${rs.level.color}`">{{ rs.level.label }}</span>
-            <span style="font-size:11px;color:var(--ink-faint);flex-shrink:0;min-width:52px;text-align:right;">{{ rs.count }} resp.</span>
+            <LevelMeter :step="rs.level.step" /> <span class="org-badge al-chip al-chip--data">{{ rs.level.label }}</span>
+            <span style="font-size:11px;color:var(--al-ink-3);flex-shrink:0;min-width:52px;text-align:right;">{{ rs.count }} resp.</span>
           </div>
         </template>
-        <div v-else style="font-size:13px;color:var(--ink-faint);padding:8px 0;">
+        <div v-else style="font-size:13px;color:var(--al-ink-3);padding:8px 0;">
           Ningún rol alcanza el mínimo de {{ MIN_ROLE_RESPONSES }} respuestas.
         </div>
         <div v-if="hiddenOrgRoles.length"
-          style="font-size:11px;color:var(--ink-faint);margin-top:10px;padding-top:8px;border-top:1px solid var(--border);">
+          style="font-size:11px;color:var(--al-ink-3);margin-top:10px;padding-top:8px;border-top:1px solid var(--al-line);">
           ⚠ Desglose oculto para proteger el anonimato — menos de {{ MIN_ROLE_RESPONSES }} respuestas:
           <template v-for="(r, i) in hiddenOrgRoles" :key="r.role">
             <strong>{{ r.role }}</strong> ({{ r.count }})<template v-if="i < hiddenOrgRoles.length - 1">, </template>
@@ -96,12 +96,12 @@
         <template v-if="compSorted.length">
           <div v-for="s in compSorted" :key="s.id" class="org-row">
             <div class="org-name" :title="s.name">{{ s.name }}</div>
-            <div class="org-bar-wrap"><div class="org-bar" :style="`width:${s.avgTotal}%;background:${s.level.color}`"></div></div>
+            <div class="org-bar-wrap"><div class="org-bar" :style="`width:${s.avgTotal}%;background:var(--al-data-line)`"></div></div>
             <div class="org-pct">{{ s.avgTotal }}%</div>
-            <span class="org-badge" :style="`background:${s.level.bg};color:${s.level.color}`">{{ s.level.label }}</span>
+            <LevelMeter :step="s.level.step" /> <span class="org-badge al-chip al-chip--data">{{ s.level.label }}</span>
           </div>
         </template>
-        <div v-else style="padding:16px 0;text-align:center;color:var(--ink-faint);font-size:13px;">
+        <div v-else style="padding:16px 0;text-align:center;color:var(--al-ink-3);font-size:13px;">
           No hay respuestas para los filtros seleccionados.
         </div>
       </div>
@@ -126,17 +126,17 @@
             <table style="width:100%;border-collapse:collapse;font-size:12px;">
               <thead>
                 <tr>
-                  <th style="text-align:left;padding:6px 8px 6px 0;font-size:11px;font-weight:600;color:var(--ink-faint);border-bottom:1.5px solid var(--border);white-space:nowrap;">Equipo</th>
+                  <th style="text-align:left;padding:6px 8px 6px 0;font-size:11px;font-weight:600;color:var(--al-ink-3);border-bottom:1.5px solid var(--al-line);white-space:nowrap;">Equipo</th>
                   <th v-for="d in DIMS" :key="d.key"
-                    :style="`text-align:center;padding:6px 4px;font-size:11px;font-weight:600;color:${d.color};border-bottom:1.5px solid var(--border);min-width:58px;`">
+                    :style="`text-align:center;padding:6px 4px;font-size:11px;font-weight:600;color:var(--al-ink-2);border-bottom:1.5px solid var(--al-line);min-width:58px;`">
                     {{ d.label }}
                   </th>
-                  <th style="text-align:center;padding:6px 4px;font-size:11px;font-weight:600;color:var(--ink-faint);border-bottom:1.5px solid var(--border);min-width:52px;">Total</th>
+                  <th style="text-align:center;padding:6px 4px;font-size:11px;font-weight:600;color:var(--al-ink-3);border-bottom:1.5px solid var(--al-line);min-width:52px;">Total</th>
                 </tr>
               </thead>
               <tbody>
                 <tr v-for="(s, i) in compSorted" :key="s.id">
-                  <td style="padding:5px 8px 5px 0;font-size:12px;font-weight:500;color:var(--ink);white-space:nowrap;">
+                  <td style="padding:5px 8px 5px 0;font-size:12px;font-weight:500;color:var(--al-ink);white-space:nowrap;">
                     <span :style="`display:inline-block;width:8px;height:8px;border-radius:50%;background:${i < MAX_SERIES ? `var(--al-series-${i + 1})` : 'var(--al-line)'};margin-right:5px;vertical-align:middle;`"></span>{{ s.name }}
                   </td>
                   <td v-for="d in DIMS" :key="d.key" style="text-align:center;padding:3px 2px;">
@@ -160,12 +160,12 @@
       <div v-if="orgTrendPoints.length >= 2 && orgTrendTeams >= 2" class="section-card no-print">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap;">
           <div class="section-title" style="margin-bottom:0;">Tendencia organizacional por ciclo</div>
-          <span v-if="orgTrendDelta > 0" style="font-size:11px;background:#d4f0e5;color:#0d7a52;padding:2px 8px;border-radius:99px;font-weight:700;">↗ +{{ orgTrendDelta }}pp</span>
-          <span v-else-if="orgTrendDelta < 0" style="font-size:11px;background:#fce8e8;color:#c0282a;padding:2px 8px;border-radius:99px;font-weight:700;">↘ {{ orgTrendDelta }}pp</span>
-          <span v-else style="font-size:11px;background:#f3f4f6;color:var(--ink-faint);padding:2px 8px;border-radius:99px;">→ Sin cambio</span>
+          <span v-if="orgTrendDelta > 0" style="font-size:11px;background:var(--al-data-soft);color:var(--al-data-strong);padding:2px 8px;border-radius:99px;font-weight:700;">↗ +{{ orgTrendDelta }}pp</span>
+          <span v-else-if="orgTrendDelta < 0" style="font-size:11px;background:var(--al-action-soft);color:var(--al-on-action-soft);padding:2px 8px;border-radius:99px;font-weight:700;">↘ {{ orgTrendDelta }}pp</span>
+          <span v-else style="font-size:11px;background:var(--al-track);color:var(--al-ink-3);padding:2px 8px;border-radius:99px;">→ Sin cambio</span>
         </div>
         <div style="height:180px;"><canvas ref="orgTrendCanvas"></canvas></div>
-        <p style="font-size:11px;color:var(--ink-faint);margin-top:8px;text-align:right;">
+        <p style="font-size:11px;color:var(--al-ink-3);margin-top:8px;text-align:right;">
           {{ orgTrendTeams }} equipos · {{ orgTrendPoints.length }} ciclos
         </p>
       </div>
@@ -198,6 +198,7 @@ import { showCloseCycleModal } from '../../assets/admin-render.js';
 import { exportPDF, exportSummary, exportRaw } from '../../assets/admin-export.js';
 import { DIMS, getLevel } from '../../assessment-config.js';
 import TeamCard from './TeamCard.vue';
+import LevelMeter from './ui/LevelMeter.vue';
 import { chartColors, lineScales, radarScale, seriesStyle, useThemedChart, MAX_SERIES } from '../composables/chartTheme.js';
 
 
@@ -277,8 +278,8 @@ const orgTrendDelta = computed(() => {
   return pts.length >= 2 ? pts[pts.length - 1].avg - pts[0].avg : 0;
 });
 
-function cellBg(p)  { return p >= 80 ? '#d4f0e5' : p >= 60 ? '#fdefd6' : '#fce8e8'; }
-function cellClr(p) { return p >= 80 ? '#0d7a52' : p >= 60 ? '#a05c0a' : '#c0282a'; }
+function cellBg(p)  { return p >= 80 ? 'var(--al-data-soft)' : p >= 60 ? 'var(--al-action-soft)' : 'var(--al-action-soft)'; }
+function cellClr(p) { return p >= 80 ? 'var(--al-data-strong)' : p >= 60 ? 'var(--al-on-action-soft)' : 'var(--al-on-action-soft)'; }
 
 // Compare radar
 const compareKey = computed(() =>

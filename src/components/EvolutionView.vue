@@ -21,28 +21,28 @@
       </div>
 
       <!-- Sin equipo seleccionado -->
-      <div v-if="!state.evolTeamId" style="color:var(--ink-faint);font-size:13px;padding:8px 0;">
+      <div v-if="!state.evolTeamId" style="color:var(--al-ink-3);font-size:13px;padding:8px 0;">
         Selecciona un equipo para ver su evolución entre ciclos.
       </div>
 
       <!-- Sin datos para la combinación -->
-      <div v-else-if="!data.length" style="color:var(--ink-faint);font-size:13px;padding:8px 0;">
+      <div v-else-if="!data.length" style="color:var(--al-ink-3);font-size:13px;padding:8px 0;">
         No hay datos para esta combinación.
       </div>
 
       <template v-else>
         <!-- Aviso un solo ciclo -->
         <p v-if="data.length === 1"
-          style="font-size:13px;color:var(--amber);background:var(--amber-light);border-radius:var(--radius-sm);padding:10px 14px;margin-bottom:16px;">
+          style="font-size:13px;color:var(--al-on-action-soft);background:var(--al-action-soft);border-radius:var(--al-radius-control);padding:10px 14px;margin-bottom:16px;">
           Solo hay un ciclo con datos. La comparación aparecerá cuando haya más de un ciclo completado.
         </p>
 
         <!-- Timeline de ciclos -->
         <div class="evo-timeline">
           <div v-for="(d, i) in data" :key="d.cycleName"
-            class="evo-cycle-card" :style="`background:${d.level.bg};`">
-            <div class="evo-cycle-name" :style="`color:${d.level.color};`">{{ d.cycleName }}</div>
-            <div class="evo-cycle-score" :style="`color:${d.level.color};`">
+            class="evo-cycle-card" style="background:var(--al-card);border:1px solid var(--al-line);">
+            <div class="evo-cycle-name" style="color:var(--al-ink-2);">{{ d.cycleName }}</div>
+            <div class="evo-cycle-score al-num" style="color:var(--al-ink);">
               {{ d.avgTotal }}%
               <template v-if="i > 0">
                 <span v-if="d.avgTotal - data[i-1].avgTotal > 0"  class="delta-up"> ▲ +{{ d.avgTotal - data[i-1].avgTotal }}%</span>
@@ -50,7 +50,7 @@
                 <span v-else class="delta-eq"> → 0%</span>
               </template>
             </div>
-            <div class="evo-cycle-meta" :style="`color:${d.level.color};`">{{ d.level.label }} · {{ d.count }} resp.</div>
+            <div class="evo-cycle-meta" style="color:var(--al-ink-2);display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><LevelMeter :step="d.level.step" /> {{ d.level.label }} · {{ d.count }} resp.</div>
           </div>
         </div>
 
@@ -66,13 +66,13 @@
             <tbody>
               <tr v-for="dim in DIMS" :key="dim.key">
                 <td class="evo-td-dim">
-                  <span :style="`display:inline-block;width:8px;height:8px;border-radius:50%;background:${dim.color};margin-right:6px;vertical-align:middle;`"></span>{{ dim.label }}
+                  <span :style="`display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--al-series-${DIMS.findIndex((x) => x.key === dim.key) + 1});margin-right:6px;vertical-align:middle;`"></span>{{ dim.label }}
                 </td>
                 <td v-for="(d, i) in data" :key="d.cycleName" class="evo-td">
                   <div class="evo-bar-wrap">
-                    <div class="evo-bar" :style="`width:${d.avgDims[dim.key].pct}%;background:${dim.color};`"></div>
+                    <div class="evo-bar" :style="`width:${d.avgDims[dim.key].pct}%;background:var(--al-data-line);`"></div>
                   </div>
-                  <div style="font-weight:600;color:var(--ink);">
+                  <div style="font-weight:600;color:var(--al-ink);">
                     {{ d.avgDims[dim.key].pct }}%
                     <template v-if="i > 0">
                       <span v-if="d.avgDims[dim.key].pct - data[i-1].avgDims[dim.key].pct > 0"
@@ -90,15 +90,15 @@
 
         <!-- Acciones vinculadas a dimensiones -->
         <div v-if="teamPlans.length && data.length > 1"
-          style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);">
-          <div style="font-size:12px;font-weight:700;color:var(--ink-muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:14px;">
+          style="margin-top:20px;padding-top:16px;border-top:1px solid var(--al-line);">
+          <div style="font-size:12px;font-weight:700;color:var(--al-ink-2);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:14px;">
             Acciones vinculadas a dimensiones
           </div>
           <template v-for="dim in DIMS" :key="dim.key">
             <div v-if="dimPlansByKey[dim.key]?.length" style="margin-bottom:16px;">
               <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
-                <span :style="`width:8px;height:8px;border-radius:50%;background:${dim.color};flex-shrink:0;display:inline-block;`"></span>
-                <span :style="`font-size:12px;font-weight:600;color:${dim.color};`">{{ dim.label }}</span>
+                <span :style="`width:8px;height:8px;border-radius:50%;background:var(--al-series-${DIMS.findIndex((x) => x.key === dim.key) + 1});flex-shrink:0;display:inline-block;`"></span>
+                <span style="font-size:12px;font-weight:600;color:var(--al-ink);">{{ dim.label }}</span>
                 <template v-if="latest && prevCycle">
                   <span v-if="latest.avgDims[dim.key].pct - prevCycle.avgDims[dim.key].pct > 0"
                     class="delta-up">▲ +{{ latest.avgDims[dim.key].pct - prevCycle.avgDims[dim.key].pct }}%</span>
@@ -108,10 +108,10 @@
                 </template>
               </div>
               <div v-for="p in dimPlansByKey[dim.key]" :key="p.id"
-                style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:6px;">
-                <div style="flex:1;font-size:12px;color:var(--ink);min-width:0;">{{ p.iniciativa }}</div>
-                <span v-if="p.responsable" style="font-size:11px;color:var(--ink-faint);flex-shrink:0;">{{ p.responsable }}</span>
-                <span :style="`font-size:10px;font-weight:600;padding:2px 8px;border-radius:99px;background:${STATUS_MAP[p.estado]?.bg || '#f3f4f6'};color:${STATUS_MAP[p.estado]?.color || '#374151'};flex-shrink:0;`">
+                style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--al-paper);border:1px solid var(--al-line);border-radius:var(--al-radius-control);margin-bottom:6px;">
+                <div style="flex:1;font-size:12px;color:var(--al-ink);min-width:0;">{{ p.iniciativa }}</div>
+                <span v-if="p.responsable" style="font-size:11px;color:var(--al-ink-3);flex-shrink:0;">{{ p.responsable }}</span>
+                <span :style="`font-size:10px;font-weight:600;padding:2px 8px;border-radius:99px;background:${STATUS_MAP[p.estado]?.bg || 'var(--al-track)'};color:${STATUS_MAP[p.estado]?.color || 'var(--al-ink)'};flex-shrink:0;`">
                   {{ STATUS_MAP[p.estado]?.label || p.estado }}
                 </span>
               </div>
@@ -128,17 +128,17 @@
             <div v-for="item in recItems" :key="item.recKey"
               :class="['rec-item', item.regressed ? 'rec-item--urgent' : item.improved ? 'rec-item--improving' : '']"
               style="align-items:flex-start;">
-              <div class="rec-dot" :style="`background:${item.color};flex-shrink:0;margin-top:${item.regressed || item.improved ? '14px' : '5px'}`"></div>
+              <div class="rec-dot" :style="`background:var(--al-data-line);flex-shrink:0;margin-top:${item.regressed || item.improved ? '14px' : '5px'}`"></div>
               <div class="rec-text" style="flex:1;">
-                <div v-if="item.regressed" class="rec-trend" style="color:var(--red);">▼ Retroceso −{{ item.diff }}% vs. ciclo anterior</div>
-                <div v-else-if="item.improved" class="rec-trend" style="color:#0d7a52;">▲ Mejora +{{ item.diff }}% vs. ciclo anterior — mantener el foco</div>
+                <div v-if="item.regressed" class="rec-trend" style="color:var(--al-on-action-soft);">▼ Retroceso −{{ item.diff }}% vs. ciclo anterior</div>
+                <div v-else-if="item.improved" class="rec-trend" style="color:var(--al-data-strong);">▲ Mejora +{{ item.diff }}% vs. ciclo anterior — mantener el foco</div>
                 <strong>{{ item.label }}:</strong> {{ item.text }}
               </div>
               <button class="btn-plan no-print" @click="doPrefillPlan(item.recKey, item.key)">+ Plan</button>
             </div>
           </template>
           <div v-else class="rec-item">
-            <div class="rec-dot" style="background:#0d7a52"></div>
+            <div class="rec-dot" style="background:var(--al-data-strong)"></div>
             <div class="rec-text">Excelente progreso en todas las dimensiones. Mantener el ritmo de mejora continua.</div>
           </div>
         </div>
@@ -149,7 +149,7 @@
     <div v-if="state.evolTeamId && data.length >= 3"
       class="section-card" style="margin-top:0;margin-bottom:0;">
       <div class="section-title">Tendencia histórica por dimensión</div>
-      <p style="font-size:12px;color:var(--ink-faint);margin-bottom:16px;line-height:1.5;">
+      <p style="font-size:12px;color:var(--al-ink-3);margin-bottom:16px;line-height:1.5;">
         Evolución de cada dimensión a lo largo de todos los ciclos con datos.
       </p>
       <div style="position:relative;height:280px;">
@@ -163,20 +163,20 @@
       <div class="section-title">
         Detalle por pregunta · {{ prevCycle?.cycleName }} → {{ latest?.cycleName }}
       </div>
-      <p style="font-size:12px;color:var(--ink-faint);margin-bottom:16px;line-height:1.5;">
+      <p style="font-size:12px;color:var(--al-ink-3);margin-bottom:16px;line-height:1.5;">
         Puntaje promedio de cada pregunta en el último ciclo y variación respecto al anterior.
       </p>
       <div v-for="sec in qSections" :key="sec.dimKey" style="margin-bottom:20px;">
-        <div :style="`font-size:11px;font-weight:600;color:${sec.color};text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;`">
-          <span :style="`display:inline-block;width:8px;height:8px;border-radius:50%;background:${sec.color};margin-right:6px;vertical-align:middle;`"></span>{{ sec.label }}
+        <div :style="`font-size:11px;font-weight:600;color:var(--al-ink-2);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;`">
+          <span :style="`display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--al-series-${DIMS.findIndex((x) => x.key === sec.dimKey) + 1});margin-right:6px;vertical-align:middle;`"></span>{{ sec.label }}
         </div>
         <div v-for="(q, i) in sec.questions" :key="q.key"
-          style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--border);">
-          <div style="font-size:11px;font-weight:600;color:var(--ink-faint);width:22px;flex-shrink:0;">P{{ i + 1 }}</div>
-          <div style="flex:1;font-size:12px;color:var(--ink-muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" :title="q.text">
+          style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--al-line);">
+          <div style="font-size:11px;font-weight:600;color:var(--al-ink-3);width:22px;flex-shrink:0;">P{{ i + 1 }}</div>
+          <div style="flex:1;font-size:12px;color:var(--al-ink-2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" :title="q.text">
             {{ q.text.length > 72 ? q.text.slice(0, 72) + '…' : q.text }}
           </div>
-          <div style="font-size:12px;font-weight:600;color:var(--ink);flex-shrink:0;min-width:36px;text-align:right;">{{ q.latestPct }}%</div>
+          <div style="font-size:12px;font-weight:600;color:var(--al-ink);flex-shrink:0;min-width:36px;text-align:right;">{{ q.latestPct }}%</div>
           <div style="flex-shrink:0;min-width:54px;text-align:right;">
             <span v-if="q.delta > 0"  class="delta-up">▲ +{{ q.delta }}%</span>
             <span v-else-if="q.delta < 0" class="delta-dn">▼ {{ q.delta }}%</span>
@@ -197,12 +197,13 @@ import { state } from '../../assets/admin-state.js';
 import { getEvolutionData, getMajorityRole } from '../../assets/admin-api.js';
 import { prefillPlan } from '../../assets/admin-render.js';
 import { DIMS, SECTIONS, getRec } from '../../assessment-config.js';
+import LevelMeter from './ui/LevelMeter.vue';
 
 const ROLES = ['Todos', 'Product Owner', 'Dev Team', 'Scrum Master'];
 const STATUS_MAP = {
-  pendiente:  { label: 'Pendiente',  color: '#a05c0a', bg: '#fdefd6' },
-  'en-curso': { label: 'En curso',   color: '#1a4fd6', bg: '#dce6ff' },
-  completado: { label: 'Completado', color: '#0d7a52', bg: '#d4f0e5' },
+  pendiente:  { label: 'Pendiente',  color: 'var(--al-on-action-soft)', bg: 'var(--al-action-soft)' },
+  'en-curso': { label: 'En curso',   color: 'var(--al-ink)', bg: 'var(--al-track)' },
+  completado: { label: 'Completado', color: 'var(--al-data-strong)', bg: 'var(--al-data-soft)' },
 };
 
 const trendCanvas = ref(null);

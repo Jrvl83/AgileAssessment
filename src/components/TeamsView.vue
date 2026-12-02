@@ -11,7 +11,7 @@
         </div>
         <button class="btn primary" style="flex-shrink:0;margin-bottom:1px;" @click="addCycle">Crear</button>
       </div>
-      <div v-if="state.cycles.length === 0" style="font-size:13px;color:var(--ink-faint);padding:8px 0;">
+      <div v-if="state.cycles.length === 0" style="font-size:13px;color:var(--al-ink-3);padding:8px 0;">
         No hay ciclos creados aún.
       </div>
       <div v-else class="team-list">
@@ -26,7 +26,7 @@
           </div>
         </div>
       </div>
-      <p style="font-size:12px;color:var(--ink-faint);margin-top:12px;line-height:1.5;">
+      <p style="font-size:12px;color:var(--al-ink-3);margin-top:12px;line-height:1.5;">
         Solo un ciclo puede estar activo a la vez. Las nuevas respuestas del assessment se asignan automáticamente al ciclo activo.
       </p>
     </div>
@@ -37,8 +37,8 @@
       <div class="team-list">
         <div v-for="r in state.reports" :key="r.id" class="team-row">
           <div class="team-row-name" style="font-size:13px;">{{ reportLabel(r) }}</div>
-          <span style="font-size:11px;color:var(--ink-faint);">Generado: {{ formatDate(r.generatedAt) }}</span>
-          <span :style="`font-size:11px;color:${isExpired(r) ? '#c0282a' : 'var(--ink-faint)'};`">
+          <span style="font-size:11px;color:var(--al-ink-3);">Generado: {{ formatDate(r.generatedAt) }}</span>
+          <span :style="`font-size:11px;color:${isExpired(r) ? 'var(--al-on-action-soft)' : 'var(--al-ink-3)'};`">
             {{ isExpired(r) ? '✕ Expirado' : 'Expira: ' + formatDate(r.expiresAt) }}
           </span>
           <div style="display:flex;gap:6px;">
@@ -52,14 +52,14 @@
     <!-- Portales de equipo -->
     <div v-if="portalEntries.length" class="section-card">
       <div class="section-title">Portales de equipo activos</div>
-      <p style="font-size:12px;color:var(--ink-faint);margin-bottom:14px;line-height:1.5;">
+      <p style="font-size:12px;color:var(--al-ink-3);margin-bottom:14px;line-height:1.5;">
         Links permanentes para que el equipo vea sus resultados, evolución y plan de acción. Sin login ni controles de admin.
       </p>
       <div class="team-list">
         <div v-for="[tid, p] in portalEntries" :key="tid" class="team-row">
           <template v-if="teamById(tid)">
             <div class="team-row-name" style="font-size:13px;">{{ teamById(tid).name }}</div>
-            <span style="font-size:11px;color:var(--ink-faint);">Actualizado: {{ formatUpdatedAt(p.updatedAt) }}</span>
+            <span style="font-size:11px;color:var(--al-ink-3);">Actualizado: {{ formatUpdatedAt(p.updatedAt) }}</span>
             <div style="display:flex;gap:6px;">
               <button class="btn sm" @click="copyLink(portalUrl(p))">Copiar link</button>
               <button class="btn sm" @click="syncPortalAndRefresh(tid)">Sincronizar</button>
@@ -73,7 +73,7 @@
     <!-- Marca del workspace -->
     <div class="section-card">
       <div class="section-title">Marca del workspace</div>
-      <p style="font-size:13px;color:var(--ink-faint);margin-bottom:16px;line-height:1.6;">
+      <p style="font-size:13px;color:var(--al-ink-3);margin-bottom:16px;line-height:1.6;">
         Personaliza la apariencia del formulario y los reportes compartidos con la identidad de tu consultora o cliente.
       </p>
       <div style="display:grid;gap:16px;">
@@ -81,23 +81,23 @@
           <label>Nombre de marca</label>
           <input class="field-input" type="text" placeholder="Ej. Agile Warriors"
             :value="state.marca" @input="saveBranding('marca', $event.target.value)" />
-          <span style="font-size:11px;color:var(--ink-faint);margin-top:4px;display:block;">Aparece en el encabezado del formulario y del reporte. Si se deja vacío, se usa el nombre por defecto.</span>
+          <span style="font-size:11px;color:var(--al-ink-3);margin-top:4px;display:block;">Aparece en el encabezado del formulario y del reporte. Si se deja vacío, se usa el nombre por defecto.</span>
         </div>
         <div class="field-group" style="margin-bottom:0;">
           <label>URL del logo</label>
           <input class="field-input" type="url" placeholder="https://ejemplo.com/logo.png"
             :value="state.logoUrl" @input="saveBranding('logoUrl', $event.target.value)" />
-          <span style="font-size:11px;color:var(--ink-faint);margin-top:4px;display:block;">Reemplaza el título con una imagen. Tamaño recomendado: 180×48 px, formato PNG o SVG.</span>
+          <span style="font-size:11px;color:var(--al-ink-3);margin-top:4px;display:block;">Reemplaza el título con una imagen. Tamaño recomendado: 180×48 px, formato PNG o SVG.</span>
         </div>
         <div class="field-group" style="margin-bottom:0;">
           <label>Color de acento</label>
           <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;">
-            <input type="color" :value="state.colorAcento || '#1a4fd6'"
+            <input type="color" :value="state.colorAcento || 'var(--al-ink)'"
               @input="saveBranding('colorAcento', $event.target.value)"
-              style="width:36px;height:30px;padding:2px;border:1.5px solid var(--border);border-radius:6px;cursor:pointer;background:white;" />
-            <span style="font-size:12px;font-family:monospace;color:var(--ink-muted);">{{ state.colorAcento || '#1a4fd6' }}</span>
+              style="width:36px;height:30px;padding:2px;border:1.5px solid var(--al-line);border-radius:6px;cursor:pointer;background:var(--al-card);" />
+            <span style="font-size:12px;font-family:monospace;color:var(--al-ink-2);">{{ state.colorAcento || 'var(--al-ink)' }}</span>
           </div>
-          <span style="font-size:11px;color:var(--ink-faint);">Sustituye el azul (#1a4fd6) por defecto en el formulario y reportes.</span>
+          <span style="font-size:11px;color:var(--al-ink-3);">Sustituye el azul (var(--al-ink)) por defecto en el formulario y reportes.</span>
         </div>
       </div>
     </div>
@@ -105,14 +105,14 @@
     <!-- Briefing -->
     <div class="section-card">
       <div class="section-title">Briefing pre-assessment</div>
-      <p style="font-size:13px;color:var(--ink-faint);margin-bottom:12px;line-height:1.6;">
+      <p style="font-size:13px;color:var(--al-ink-3);margin-bottom:12px;line-height:1.6;">
         Texto que el participante ve antes de comenzar el formulario. Úsalo para encuadrar el propósito y la anonimidad del assessment.
       </p>
       <textarea :value="state.briefingTexto || ''"
         placeholder="Este assessment es anónimo. Los resultados se analizan de forma agregada…"
         @input="saveBriefing($event.target.value)"
-        style="width:100%;box-sizing:border-box;min-height:100px;font-size:13px;font-family:inherit;color:var(--ink);border:1.5px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;resize:vertical;background:#f9fafb;line-height:1.6;"></textarea>
-      <p style="font-size:11px;color:var(--ink-faint);margin-top:6px;">Guardado automáticamente. Si lo dejas vacío, no se muestra pantalla de briefing.</p>
+        style="width:100%;box-sizing:border-box;min-height:100px;font-size:13px;font-family:inherit;color:var(--al-ink);border:1.5px solid var(--al-line);border-radius:var(--al-radius-control);padding:10px 12px;resize:vertical;background:var(--al-track);line-height:1.6;"></textarea>
+      <p style="font-size:11px;color:var(--al-ink-3);margin-top:6px;">Guardado automáticamente. Si lo dejas vacío, no se muestra pantalla de briefing.</p>
     </div>
 
     <!-- Agregar equipo -->
@@ -142,14 +142,14 @@
           <div class="team-row-name">
             {{ t.name }}
             <span v-if="ownerLabel(t)"
-              style="font-size:10px;background:var(--accent-light);color:var(--accent);padding:1px 7px;border-radius:99px;margin-left:6px;">
+              style="font-size:10px;background:var(--al-track);color:var(--al-ink);padding:1px 7px;border-radius:99px;margin-left:6px;">
               {{ ownerLabel(t) }}
             </span>
           </div>
           <span class="team-count-badge">{{ teamCount(t) }} respuesta{{ teamCount(t) !== 1 ? 's' : '' }}</span>
           <span :class="t.active ? 'badge-on' : 'badge-off'">{{ t.active ? 'Activo' : 'Inactivo' }}</span>
           <select
-            :style="`font-size:11px;border:1px solid var(--border);border-radius:6px;padding:2px 6px;color:${t.category ? 'var(--ink)' : 'var(--ink-faint)'};background:#fff;cursor:pointer;flex-shrink:0;`"
+            :style="`font-size:11px;border:1px solid var(--al-line);border-radius:6px;padding:2px 6px;color:${t.category ? 'var(--al-ink)' : 'var(--al-ink-3)'};background:var(--al-card);cursor:pointer;flex-shrink:0;`"
             :value="t.category || ''"
             @change="saveTeamCategory(t.id, $event.target.value)"
             title="Categoría del equipo para benchmark segmentado">
