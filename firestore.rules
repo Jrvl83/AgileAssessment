@@ -134,6 +134,20 @@ service cloud.firestore {
       allow write: if request.auth != null && request.auth.uid == id;
     }
 
+    // ── Configuración privada del workspace ───────────────────────
+    // Datos que el formulario público no necesita (p. ej. URL del webhook).
+    // Solo el propio workspace admin. El webhook debe ser https.
+    match /workspaces_privado/{id} {
+      allow read: if request.auth != null && request.auth.uid == id;
+      allow write: if request.auth != null && request.auth.uid == id
+        && request.resource.data.keys().hasOnly(['webhookUrl'])
+        && (!('webhookUrl' in request.resource.data)
+          || (request.resource.data.webhookUrl is string
+            && request.resource.data.webhookUrl.size() <= 500
+            && (request.resource.data.webhookUrl == ''
+              || request.resource.data.webhookUrl.matches('^https://.+'))));
+    }
+
     // ── Reportes compartibles ─────────────────────────────────────
     // Lectura pública SOLO por token (get). Listar: dueño o super_admin.
     // Creación: cualquier admin autenticado.

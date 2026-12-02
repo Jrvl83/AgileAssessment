@@ -410,7 +410,8 @@ export async function fetchAllData() {
       state.marca = wsData.marca || '';
       state.logoUrl = wsData.logoUrl || '';
       state.colorAcento = wsData.colorAcento || '';
-      state.webhookUrl = wsData.webhookUrl || '';
+      const privSnap = await db.collection('workspaces_privado').doc(state.currentUser.uid).get();
+      state.webhookUrl = (privSnap.exists ? privSnap.data().webhookUrl : '') || '';
       state.anonymityMode = wsData.anonymityMode || 'full';
       state.aiEnabled = wsData.aiEnabled || false;
       state.assessmentCadenceWeeks = wsData.assessmentCadenceWeeks || 0;
@@ -880,7 +881,7 @@ export function saveWebhookUrl(url) {
   clearTimeout(_webhookTimer.t);
   _webhookTimer.t = setTimeout(async () => {
     try {
-      await db.collection('workspaces').doc(state.currentUser.uid).set({ webhookUrl: url }, { merge: true });
+      await db.collection('workspaces_privado').doc(state.currentUser.uid).set({ webhookUrl: url }, { merge: true });
     } catch (e) {
       toast('Error al guardar la URL del webhook');
     }

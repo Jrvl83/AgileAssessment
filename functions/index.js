@@ -130,6 +130,16 @@ exports.deleteWorkspaceAdmin = functions.https.onCall(async (data, context) => {
   return { uid };
 });
 
+// ── getWebhookUrl ───────────────────────────────────────────────
+// La URL vive en workspaces_privado/{uid}. Fallback temporal a workspaces/{uid}
+// hasta ejecutar runSecurityMigration (se elimina después).
+async function getWebhookUrl(uid) {
+  const priv = await db.collection('workspaces_privado').doc(uid).get();
+  if (priv.exists && priv.data().webhookUrl) return priv.data().webhookUrl;
+  const ws = await db.collection('workspaces').doc(uid).get();
+  return ws.exists ? ws.data().webhookUrl || null : null;
+}
+
 // ── dispatchWebhook ───────────────────────────────────────────────
 // Lee webhookUrl del workspace del llamador y hace POST con el payload.
 exports.dispatchWebhook = functions.https.onCall(async (data, context) => {
@@ -137,8 +147,7 @@ exports.dispatchWebhook = functions.https.onCall(async (data, context) => {
     throw new functions.https.HttpsError('unauthenticated', 'No autenticado.');
   }
   const uid = context.auth.uid;
-  const wsDoc = await db.collection('workspaces').doc(uid).get();
-  const webhookUrl = wsDoc.exists ? wsDoc.data().webhookUrl : null;
+  const webhookUrl = await getWebhookUrl(uid);
   if (!webhookUrl) return { skipped: true };
 
   const payload = {
@@ -171,8 +180,7 @@ exports.onPlanUpdatedByTeam = functions.firestore.document('planes/{planId}').on
   const ownerId = after.ownerId;
   if (!ownerId) return null;
 
-  const wsDoc = await db.collection('workspaces').doc(ownerId).get();
-  const webhookUrl = wsDoc.exists ? wsDoc.data().webhookUrl : null;
+  const webhookUrl = await getWebhookUrl(ownerId);
   if (!webhookUrl) return null;
 
   const payload = {
