@@ -192,6 +192,7 @@
 <script setup>
 import { computed, watch, ref, onUnmounted } from 'vue';
 import Chart from 'chart.js/auto';
+import { chartColors, chartFont, lineScales, seriesStyle, useThemedChart } from '../composables/chartTheme.js';
 import { state } from '../../assets/admin-state.js';
 import { getEvolutionData, getMajorityRole } from '../../assets/admin-api.js';
 import { prefillPlan } from '../../assets/admin-render.js';
@@ -275,7 +276,7 @@ const qSections = computed(() => {
       const prevPct   = Math.round(((prevCycle.value.avgQuestions[key] || 0) / 3) * 100);
       return { key, text: q.text, latestPct, delta: latestPct - prevPct };
     });
-    return { dimKey: dim.key, label: dim.label, color: dim.color, questions };
+    return { dimKey: dim.key, label: dim.label, questions };
   }).filter(Boolean);
 });
 
@@ -284,22 +285,23 @@ const trendKey = computed(() =>
   data.value.length >= 3 ? `${state.evolTeamId}/${state.evolRole}/${data.value.length}` : null
 );
 
-watch([trendCanvas, trendKey], ([canvas, key]) => {
+function buildTrend() {
+  const canvas = trendCanvas.value;
+  const key = trendKey.value;
   if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
   if (!canvas || !key) return;
+  const c = chartColors();
 
   chartInstance = new Chart(canvas, {
     type: 'line',
     data: {
       labels: data.value.map((d) => d.cycleName),
-      datasets: DIMS.map((d) => ({
+      datasets: DIMS.map((d, i) => ({
         label: d.label,
         data: data.value.map((cycle) => cycle.avgDims[d.key].pct),
-        borderColor: d.color,
-        backgroundColor: d.color + '18',
+        ...seriesStyle(i),
         borderWidth: 2,
-        pointBackgroundColor: d.color,
-        pointBorderColor: '#fff',
+        pointBorderColor: c.card,
         pointBorderWidth: 1.5,
         pointRadius: 4,
         pointHoverRadius: 5,
@@ -310,18 +312,17 @@ watch([trendCanvas, trendKey], ([canvas, key]) => {
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      scales: {
-        y: { min: 0, max: 100, ticks: { stepSize: 25, callback: (v) => v + '%', font: { size: 11, family: "'DM Sans', sans-serif" }, color: '#6b7280' }, grid: { color: 'rgba(0,0,0,0.06)' } },
-        x: { ticks: { font: { size: 11, family: "'DM Sans', sans-serif" }, color: '#6b7280' }, grid: { display: false } },
-      },
+      scales: lineScales(c),
       plugins: {
-        legend: { display: true, position: 'bottom', labels: { font: { size: 11, family: "'DM Sans', sans-serif" }, usePointStyle: true, pointStyleWidth: 8, padding: 14 } },
+        legend: { display: true, position: 'bottom', labels: { font: chartFont(11), color: c.ink2, usePointStyle: true, pointStyleWidth: 8, padding: 14 } },
         tooltip: { callbacks: { label: (ctx) => ` ${ctx.dataset.label}: ${ctx.raw}%` } },
       },
       animation: { duration: 350 },
     },
   });
-}, { flush: 'post' });
+}
+watch([trendCanvas, trendKey], buildTrend, { flush: 'post' });
+useThemedChart(buildTrend);
 
 onUnmounted(() => { if (chartInstance) chartInstance.destroy(); });
 

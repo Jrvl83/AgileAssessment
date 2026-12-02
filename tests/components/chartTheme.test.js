@@ -1,0 +1,47 @@
+import { vi, describe, test, expect, beforeEach } from 'vitest';
+import { defineComponent, h } from 'vue';
+import { mount } from '@vue/test-utils';
+import { series } from '../../shared/tokens.js';
+
+beforeEach(() => {
+  window.matchMedia = vi.fn(() => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  localStorage.clear();
+});
+
+async function load() {
+  vi.resetModules();
+  const theme = await import('../../shared/theme.js');
+  const ct = await import('../../src/composables/chartTheme.js');
+  theme.initTheme();
+  return { theme, ct };
+}
+
+describe('chartTheme', () => {
+  test('colores por tema', async () => {
+    const { ct } = await load();
+    expect(ct.chartColors('dark').series).toEqual(series.dark);
+    expect(ct.chartColors('light').dataLine).toBe('#1F7A6C');
+    expect(ct.chartColors('light').prev).toBe('#6B7080');
+    expect(ct.MAX_SERIES).toBe(6);
+  });
+
+  test('estilo de serie: color y forma de punto por índice', async () => {
+    const { ct } = await load();
+    const s = ct.seriesStyle(1, 'light');
+    expect(s.pointStyle).toBe('rect');
+    expect(s.borderColor).toBe(series.light[1]);
+    expect(s.pointBackgroundColor).toBe(series.light[1]);
+  });
+
+  test('useThemedChart reconstruye al cambiar de tema y se desuscribe al desmontar', async () => {
+    const { theme, ct } = await load();
+    const build = vi.fn();
+    const C = defineComponent({ setup() { ct.useThemedChart(build); return () => h('div'); } });
+    const w = mount(C);
+    theme.setThemePreference('dark');
+    expect(build).toHaveBeenCalledTimes(1);
+    w.unmount();
+    theme.setThemePreference('light');
+    expect(build).toHaveBeenCalledTimes(1);
+  });
+});

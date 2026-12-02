@@ -115,10 +115,11 @@
           <div class="no-print" style="flex:0 0 auto;width:240px;">
             <canvas ref="compareCanvas" style="display:block;width:100%;max-height:240px;"></canvas>
             <div style="display:flex;flex-direction:column;gap:4px;margin-top:8px;">
-              <span v-for="(s, i) in compSorted" :key="s.id" style="font-size:11px;display:flex;align-items:center;gap:5px;">
-                <span :style="`display:inline-block;width:10px;height:10px;border-radius:50%;background:${TEAM_PALETTE[i % TEAM_PALETTE.length]};flex-shrink:0;`"></span>
+              <span v-for="(s, i) in compSorted.slice(0, MAX_SERIES)" :key="s.id" style="font-size:12px;display:flex;align-items:center;gap:6px;color:var(--al-ink-2);">
+                <span :style="`display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--al-series-${i + 1});flex-shrink:0;`"></span>
                 {{ s.name }}
               </span>
+              <span v-if="compSorted.length > MAX_SERIES" style="font-size:12px;color:var(--al-ink-3);">El radar muestra 6 equipos; la tabla, todos.</span>
             </div>
           </div>
           <div style="flex:1;min-width:280px;overflow-x:auto;">
@@ -136,7 +137,7 @@
               <tbody>
                 <tr v-for="(s, i) in compSorted" :key="s.id">
                   <td style="padding:5px 8px 5px 0;font-size:12px;font-weight:500;color:var(--ink);white-space:nowrap;">
-                    <span :style="`display:inline-block;width:8px;height:8px;border-radius:50%;background:${TEAM_PALETTE[i % TEAM_PALETTE.length]};margin-right:5px;vertical-align:middle;`"></span>{{ s.name }}
+                    <span :style="`display:inline-block;width:8px;height:8px;border-radius:50%;background:${i < MAX_SERIES ? `var(--al-series-${i + 1})` : 'var(--al-line)'};margin-right:5px;vertical-align:middle;`"></span>{{ s.name }}
                   </td>
                   <td v-for="d in DIMS" :key="d.key" style="text-align:center;padding:3px 2px;">
                     <span :style="`display:inline-block;background:${cellBg(s.avgDims[d.key].pct)};color:${cellClr(s.avgDims[d.key].pct)};font-size:11px;font-weight:700;padding:2px 8px;border-radius:6px;min-width:38px;`">
@@ -197,8 +198,8 @@ import { showCloseCycleModal } from '../../assets/admin-render.js';
 import { exportPDF, exportSummary, exportRaw } from '../../assets/admin-export.js';
 import { DIMS, getLevel } from '../../assessment-config.js';
 import TeamCard from './TeamCard.vue';
+import { chartColors, lineScales, radarScale, seriesStyle, useThemedChart, MAX_SERIES } from '../composables/chartTheme.js';
 
-const TEAM_PALETTE = ['#1a4fd6', '#0d7a52', '#a05c0a', '#7c3aed', '#c0282a', '#0891b2', '#d97706', '#65a30d'];
 
 const compareCanvas  = ref(null);
 const orgTrendCanvas = ref(null);
@@ -286,34 +287,37 @@ const compareKey = computed(() =>
     : null
 );
 
-watch([compareCanvas, compareKey], ([canvas, key]) => {
+function buildCompare() {
+  const canvas = compareCanvas.value;
+  const key = compareKey.value;
   if (compareChart) { compareChart.destroy(); compareChart = null; }
   if (!canvas || !key) return;
+  const c = chartColors();
   compareChart = new Chart(canvas, {
     type: 'radar',
     data: {
       labels: DIMS.map((d) => d.label),
-      datasets: compSorted.value.map((s, i) => ({
+      datasets: compSorted.value.slice(0, MAX_SERIES).map((s, i) => ({
         label: s.name,
         data: DIMS.map((d) => s.avgDims[d.key].pct),
-        backgroundColor: TEAM_PALETTE[i % TEAM_PALETTE.length] + '18',
-        borderColor: TEAM_PALETTE[i % TEAM_PALETTE.length],
+        ...seriesStyle(i),
         borderWidth: 2,
-        pointBackgroundColor: TEAM_PALETTE[i % TEAM_PALETTE.length],
-        pointBorderColor: '#fff',
+        pointBorderColor: c.card,
         pointBorderWidth: 1.5,
-        pointRadius: 3,
-        pointHoverRadius: 4,
+        pointRadius: 4,
+        pointHoverRadius: 5,
       })),
     },
     options: {
       responsive: true, maintainAspectRatio: true,
-      scales: { r: { min: 0, max: 100, ticks: { stepSize: 25, display: false, backdropColor: 'transparent' }, grid: { color: 'rgba(0,0,0,0.07)' }, angleLines: { color: 'rgba(0,0,0,0.07)' }, pointLabels: { font: { size: 10, family: "'DM Sans', sans-serif" }, color: '#374151' } } },
+      scales: { r: radarScale(c) },
       plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => ` ${ctx.dataset.label}: ${ctx.raw}%` } } },
       animation: { duration: 350 },
     },
   });
-}, { flush: 'post' });
+}
+watch([compareCanvas, compareKey], buildCompare, { flush: 'post' });
+useThemedChart(buildCompare);
 
 // Org trend chart
 const orgTrendKey = computed(() =>
@@ -322,9 +326,12 @@ const orgTrendKey = computed(() =>
     : null
 );
 
-watch([orgTrendCanvas, orgTrendKey], ([canvas, key]) => {
+function buildOrgTrend() {
+  const canvas = orgTrendCanvas.value;
+  const key = orgTrendKey.value;
   if (orgTrendChart) { orgTrendChart.destroy(); orgTrendChart = null; }
   if (!canvas || !key) return;
+  const c = chartColors();
   const pts = orgTrendPoints.value;
   orgTrendChart = new Chart(canvas, {
     type: 'line',
@@ -333,17 +340,14 @@ watch([orgTrendCanvas, orgTrendKey], ([canvas, key]) => {
       datasets: [{
         label: 'Score promedio org.',
         data: pts.map((p) => p.avg),
-        borderColor: '#1a4fd6', backgroundColor: '#1a4fd618', borderWidth: 2.5,
-        pointBackgroundColor: '#1a4fd6', pointBorderColor: '#fff', pointBorderWidth: 2,
+        borderColor: c.dataLine, backgroundColor: c.dataFill, borderWidth: 2,
+        pointBackgroundColor: c.dataLine, pointBorderColor: c.card, pointBorderWidth: 2,
         pointRadius: 5, pointHoverRadius: 6, tension: 0.3, fill: true,
       }],
     },
     options: {
       responsive: true, maintainAspectRatio: false,
-      scales: {
-        y: { min: 0, max: 100, ticks: { stepSize: 25, callback: (v) => v + '%', font: { size: 11, family: "'DM Sans', sans-serif" }, color: '#6b7280' }, grid: { color: 'rgba(0,0,0,0.06)' } },
-        x: { ticks: { font: { size: 11, family: "'DM Sans', sans-serif" }, color: '#6b7280' }, grid: { display: false } },
-      },
+      scales: lineScales(c),
       plugins: {
         legend: { display: false },
         tooltip: { callbacks: { label: (ctx) => { const pt = pts[ctx.dataIndex]; return ` ${ctx.raw}%  ·  ${pt.count} resp. · ${pt.teamCount} equipo${pt.teamCount !== 1 ? 's' : ''}`; } } },
@@ -351,7 +355,9 @@ watch([orgTrendCanvas, orgTrendKey], ([canvas, key]) => {
       animation: { duration: 350 },
     },
   });
-}, { flush: 'post' });
+}
+watch([orgTrendCanvas, orgTrendKey], buildOrgTrend, { flush: 'post' });
+useThemedChart(buildOrgTrend);
 
 onUnmounted(() => {
   if (compareChart)  compareChart.destroy();

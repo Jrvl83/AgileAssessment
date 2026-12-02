@@ -384,6 +384,7 @@
 <script setup>
 import { computed, ref, watch, onUnmounted } from 'vue';
 import Chart from 'chart.js/auto';
+import { chartColors, chartFont, radarScale, useThemedChart } from '../composables/chartTheme.js';
 import { state } from '../../assets/admin-state.js';
 import { MIN_ROLE_RESPONSES } from '../../assets/admin-state.js';
 import {
@@ -551,22 +552,23 @@ const radarKey = computed(() => {
   return `${props.tid}/${vals}/${bench}`;
 });
 
-watch([radarCanvas, radarKey], ([canvas]) => {
+function buildRadar() {
+  const canvas = radarCanvas.value;
   if (radarChart) { radarChart.destroy(); radarChart = null; }
   if (!canvas) return;
   const labels  = DIMS.map((d) => d.label);
-  const colors  = DIMS.map((d) => d.color);
+  const c       = chartColors();
   const values  = DIMS.map((d) => ds.value.avgDims[d.key].pct);
   const datasets = [{
     label: 'Equipo', data: values,
-    backgroundColor: 'rgba(26,86,219,0.10)', borderColor: 'rgba(26,86,219,0.75)', borderWidth: 2,
-    pointBackgroundColor: colors, pointBorderColor: '#fff', pointBorderWidth: 1.5, pointRadius: 4, pointHoverRadius: 5,
+    backgroundColor: c.dataFill, borderColor: c.dataLine, borderWidth: 2,
+    pointBackgroundColor: c.dataLine, pointBorderColor: c.card, pointBorderWidth: 1.5, pointRadius: 4, pointHoverRadius: 5,
   }];
   if (radarBenchmark.value) {
     datasets.push({
       label: 'Promedio org', data: radarBenchmark.value,
-      backgroundColor: 'transparent', borderColor: 'rgba(107,114,128,0.50)', borderWidth: 1.5,
-      borderDash: [4, 3], pointRadius: 0, pointHoverRadius: 3, pointHoverBackgroundColor: 'rgba(107,114,128,0.7)',
+      backgroundColor: 'transparent', borderColor: c.prev, borderWidth: 2,
+      borderDash: [4, 4], pointRadius: 0, pointHoverRadius: 3, pointHoverBackgroundColor: c.prev,
     });
   }
   radarChart = new Chart(canvas, {
@@ -574,12 +576,14 @@ watch([radarCanvas, radarKey], ([canvas]) => {
     data: { labels, datasets },
     options: {
       responsive: true, maintainAspectRatio: true,
-      scales: { r: { min: 0, max: 100, ticks: { stepSize: 25, display: false, backdropColor: 'transparent' }, grid: { color: 'rgba(0,0,0,0.07)' }, angleLines: { color: 'rgba(0,0,0,0.07)' }, pointLabels: { font: { size: 11, family: "'DM Sans', sans-serif" }, color: '#374151' } } },
-      plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => ` ${ctx.raw}%` } } },
+      scales: { r: radarScale(c) },
+      plugins: { legend: { display: !!radarBenchmark.value, position: 'bottom', labels: { color: c.ink2, font: chartFont(11) } }, tooltip: { callbacks: { label: (ctx) => ` ${ctx.dataset.label}: ${ctx.raw}%` } } },
       animation: { duration: 350 },
     },
   });
-}, { flush: 'post' });
+}
+watch([radarCanvas, radarKey], buildRadar, { flush: 'post' });
+useThemedChart(buildRadar);
 
 onUnmounted(() => { if (radarChart) radarChart.destroy(); });
 
