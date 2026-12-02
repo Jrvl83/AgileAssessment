@@ -78,3 +78,34 @@
   --al-series-5: #E24D8B;
   --al-series-6: #0AAC23;
 }
+
+/* Impresión y exports: siempre en claro. */
+@media print {
+  [data-theme="dark"] {
+    --al-ink: #15171F;
+    --al-ink-2: #4A4F5E;
+    --al-ink-3: #6B7080;
+    --al-paper: #F7F6F2;
+    --al-card: #FFFFFF;
+    --al-line: #E4E2DB;
+    --al-track: #ECEAE4;
+    --al-action: #C2441E;
+    --al-on-action: #FFFFFF;
+    --al-action-soft: #FBE7DF;
+    --al-on-action-soft: #9A3417;
+    --al-data-line: #1F7A6C;
+    --al-data-soft: #E6F3F0;
+    --al-data-strong: #0E5E54;
+    --al-prev: #6B7080;
+    --al-level-1: #D3EDE8;
+    --al-level-2: #8CCFC2;
+    --al-level-3: #2F9C8B;
+    --al-level-4: #0E5E54;
+    --al-series-1: #00B894;
+    --al-series-2: #6A4CE2;
+    --al-series-3: #F2A600;
+    --al-series-4: #257DE0;
+    --al-series-5: #EE7FAC;
+    --al-series-6: #008A17;
+  }
+}

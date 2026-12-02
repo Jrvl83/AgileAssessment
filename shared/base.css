@@ -1,0 +1,164 @@
+/* Hoja base AgileLabs: tokens, fuentes locales, alias de compatibilidad y componentes base. */
+@import './tokens.css';
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/inter/700.css';
+@import '@fontsource/space-grotesk/500.css';
+@import '@fontsource/space-grotesk/600.css';
+@import '@fontsource/space-grotesk/700.css';
+
+/* Alias de variables antiguas neutras (las de color de acento se reescriben por uso). */
+:root {
+  --ink: var(--al-ink);
+  --ink-muted: var(--al-ink-2);
+  --ink-faint: var(--al-ink-3);
+  --surface: var(--al-paper);
+  --surface-2: var(--al-track);
+  --surface-3: var(--al-line);
+  --border: var(--al-line);
+  color-scheme: light;
+}
+[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--al-paper);
+  color: var(--al-ink);
+  font-family: var(--al-font-body);
+}
+
+h1,
+h2,
+h3,
+.al-display {
+  font-family: var(--al-font-display);
+}
+
+.al-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.al-card {
+  background: var(--al-card);
+  border: 1px solid var(--al-line);
+  border-radius: var(--al-radius-card);
+}
+
+.al-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: var(--al-radius-control);
+  font: 600 15px var(--al-font-body);
+  cursor: pointer;
+  text-decoration: none;
+  border: 1.5px solid transparent;
+}
+.al-btn--primary {
+  background: var(--al-action);
+  color: var(--al-on-action);
+}
+.al-btn--secondary {
+  background: var(--al-card);
+  color: var(--al-ink);
+  border-color: var(--al-ink);
+}
+.al-btn--ghost {
+  background: transparent;
+  color: var(--al-ink);
+  text-decoration: underline;
+}
+.al-btn:disabled {
+  background: var(--al-track);
+  color: var(--al-ink-3);
+  border-color: transparent;
+  cursor: not-allowed;
+}
+
+.al-input {
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0 14px;
+  border: 1.5px solid var(--al-line);
+  border-radius: var(--al-radius-control);
+  background: var(--al-card);
+  color: var(--al-ink);
+  font: 16px var(--al-font-body);
+}
+
+.al-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: var(--al-radius-pill);
+  background: var(--al-track);
+  color: var(--al-ink-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.al-chip--data {
+  background: var(--al-data-soft);
+  color: var(--al-data-strong);
+}
+.al-chip--action {
+  background: var(--al-action-soft);
+  color: var(--al-on-action-soft);
+}
+
+.al-segmented {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--al-track);
+}
+.al-segmented > * {
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--al-ink-2);
+  font: 500 14px var(--al-font-body);
+  cursor: pointer;
+}
+.al-segmented > [aria-pressed='true'],
+.al-segmented > [aria-current='page'],
+.al-segmented > .active {
+  background: var(--al-card);
+  color: var(--al-ink);
+  font-weight: 600;
+}
+
+.al-meter {
+  display: inline-flex;
+  gap: 3px;
+}
+.al-meter > span {
+  width: 18px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--al-track);
+}
+.al-meter--md > span {
+  width: 22px;
+  height: 8px;
+  border-radius: 4px;
+}
+
+.al-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--al-track);
+}
+.al-bar > span {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--al-data-line);
+}

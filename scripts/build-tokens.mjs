@@ -35,6 +35,13 @@ export function renderCss(t) {
     ...colorVars(t, 'dark'),
     '}',
     '',
+    '/* Impresión y exports: siempre en claro. */',
+    '@media print {',
+    '  [data-theme="dark"] {',
+    ...colorVars(t, 'light').map((l) => '  ' + l),
+    '  }',
+    '}',
+    '',
   ].join('\n');
 }
 
