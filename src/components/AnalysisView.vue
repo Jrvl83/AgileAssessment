@@ -112,9 +112,9 @@
           Comparativa por dimensión{{ state.cycleFilter !== 'Todos' ? ' · ' + state.cycleFilter : '' }}
         </div>
         <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;">
-          <div style="flex:0 0 auto;width:240px;">
-            <canvas ref="compareCanvas" style="display:block;width:100%;max-height:240px;"></canvas>
-            <div style="display:flex;flex-direction:column;gap:4px;margin-top:8px;">
+          <div class="compare-radar" style="flex:0 0 auto;width:240px;">
+            <div class="compare-radar-canvas"><canvas ref="compareCanvas" style="display:block;width:100%;max-height:240px;"></canvas></div>
+            <div class="compare-legend" style="display:flex;flex-direction:column;gap:4px;margin-top:8px;">
               <span v-for="(s, i) in compSorted.slice(0, MAX_SERIES)" :key="s.id" style="font-size:12px;display:flex;align-items:center;gap:6px;color:var(--al-ink-2);">
                 <span :style="`display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--al-series-${i + 1});flex-shrink:0;`"></span>
                 {{ s.name }}
@@ -164,7 +164,7 @@
           <span v-else-if="orgTrendDelta < 0" style="font-size:11px;background:var(--al-action-soft);color:var(--al-on-action-soft);padding:2px 8px;border-radius:99px;font-weight:700;">↘ {{ orgTrendDelta }}pp</span>
           <span v-else style="font-size:11px;background:var(--al-track);color:var(--al-ink-3);padding:2px 8px;border-radius:99px;">→ Sin cambio</span>
         </div>
-        <div style="height:180px;"><canvas ref="orgTrendCanvas"></canvas></div>
+        <div class="trend-chart" style="height:180px;"><canvas ref="orgTrendCanvas"></canvas></div>
         <p style="font-size:11px;color:var(--al-ink-3);margin-top:8px;text-align:right;">
           {{ orgTrendTeams }} equipos · {{ orgTrendPoints.length }} ciclos
         </p>

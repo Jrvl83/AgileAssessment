@@ -31,6 +31,18 @@ describe('Exportar PDF del panel (impresión)', () => {
     expect(css.slice(css.indexOf('@media print'))).toMatch(/\.compare-table\s*\{[^}]*flex-basis:\s*100%[^}]*overflow:\s*visible\s*!important/);
   });
 
+  test('resumen compacto: leyenda junto al radar y tendencia más baja al imprimir', () => {
+    const av = read('src/components/AnalysisView.vue');
+    expect(av).toContain('class="compare-radar"');
+    expect(av).toContain('class="compare-radar-canvas"');
+    expect(av).toContain('class="trend-chart"');
+    const css = read('assets/admin.css');
+    const print = css.slice(css.indexOf('@media print'));
+    expect(print).toMatch(/\.compare-radar\s*\{[^}]*display:\s*flex/);
+    expect(print).toMatch(/\.compare-radar-canvas\s*\{[^}]*width:\s*190px/);
+    expect(print).toMatch(/\.trend-chart\s*\{[^}]*height:\s*130px\s*!important/);
+  });
+
   test('reglas de impresión: una página por equipo, A4, sin cortar filas', () => {
     const css = read('assets/admin.css');
     const print = css.slice(css.indexOf('@media print'));
