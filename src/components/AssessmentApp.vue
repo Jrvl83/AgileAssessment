@@ -75,6 +75,7 @@
       <div class="nav" style="border-top:none;padding-top:0;margin-top:28px;">
         <button class="btn primary" @click="pickTeam" :disabled="!teamId || resolving">Comenzar assessment →</button>
       </div>
+      <p v-if="pickError" style="margin-top:12px;font-size:13px;color:var(--al-on-action-soft);">{{ pickError }}</p>
     </div>
 
     <!-- Briefing -->
@@ -103,8 +104,8 @@
         </div>
         <div class="intro-card">
           <div class="intro-card-icon">📊</div>
-          <div class="intro-card-title">Resultados en equipo</div>
-          <div class="intro-card-desc">Tu coach los comparte en la Retro</div>
+          <div class="intro-card-title">Resultado inmediato</div>
+          <div class="intro-card-desc">Score por dimensión + recomendaciones</div>
         </div>
         <div class="intro-card">
           <div class="intro-card-icon">☁️</div>
@@ -355,6 +356,7 @@ const wsReady = ref(false);
 const stage = ref('intro'); // 'briefing' | 'intro' | 'context' | 'section' | 'health' | 'submit'
 const showLastResult = ref(false);
 const resolving = ref(false);
+const pickError = ref('');
 const submitCiclo = ref(null); // ciclo con el que se respondió: {id, nombre}
 const answeredTick = ref(0);
 const answeredLocal = new Set();
@@ -694,14 +696,21 @@ async function resolveAndRedirect(workspaceId, equipoId) {
   window.location.replace('/e/' + encodeURIComponent(data.token));
 }
 
+// Solo "not-found" significa que el link ya no sirve; red, App Check o error interno no.
+function isNotFound(e) {
+  return e?.code === 'functions/not-found' || e?.code === 'not-found';
+}
+
 async function pickTeam() {
   if (!teamId.value || resolving.value) return;
   resolving.value = true;
+  pickError.value = '';
   try {
     await resolveAndRedirect(wsId, teamId.value);
-  } catch {
+  } catch (e) {
     resolving.value = false;
-    mode.value = 'invalid';
+    if (isNotFound(e)) mode.value = 'invalid';
+    else pickError.value = 'No se pudo abrir el assessment. Revisa tu conexión e inténtalo de nuevo.';
   }
 }
 
@@ -806,8 +815,8 @@ onMounted(async () => {
   if (presetId) {
     try {
       await resolveAndRedirect(wsId, presetId);
-    } catch {
-      mode.value = 'invalid';
+    } catch (e) {
+      mode.value = isNotFound(e) ? 'invalid' : 'error';
     }
     return;
   }

@@ -350,6 +350,32 @@ describe('AssessmentApp — links viejos', () => {
     expect(w.text()).toContain('Este link ya no es válido');
   });
 
+  it('un fallo de red al resolver no dice que el link es inválido', async () => {
+    setLocation({ search: '?workspaceId=ws&equipoId=teamA' });
+    callable.mockRejectedValueOnce(Object.assign(new Error('offline'), { code: 'functions/unavailable' }));
+    const w = mount(AssessmentApp);
+    await flushPromises();
+    expect(w.text()).not.toContain('Este link ya no es válido');
+    expect(w.text()).toContain('No se pudo cargar');
+  });
+
+  it('selector: si falla la red al resolver, se queda en el selector para reintentar', async () => {
+    const replace = setLocation({ search: '?workspaceId=ws' });
+    vi.mocked(getDocs).mockResolvedValueOnce({
+      docs: [{ id: 'eq1', data: () => ({ nombre: 'Fénix', activo: true }) }],
+    });
+    callable.mockRejectedValueOnce(Object.assign(new Error('offline'), { code: 'functions/unavailable' }));
+    const w = mount(AssessmentApp);
+    await flushPromises();
+    await w.get('select.field-input').setValue('eq1');
+    await primary(w).trigger('click');
+    await flushPromises();
+    expect(replace).not.toHaveBeenCalled();
+    expect(w.find('select.field-input').exists()).toBe(true);
+    expect(w.text()).toContain('No se pudo abrir');
+    expect(primary(w).attributes('disabled')).toBeUndefined();
+  });
+
   it('?workspaceId sin equipo: selector; al elegir y comenzar resuelve y redirige', async () => {
     const replace = setLocation({ search: '?workspaceId=ws' });
     vi.mocked(getDocs).mockResolvedValueOnce({
