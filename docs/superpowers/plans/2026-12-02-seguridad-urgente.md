@@ -163,12 +163,69 @@ Riesgo residual documentado en el código: DNS rebinding entre la resolución y 
 - [ ] Añadir comentario en `firestore.rules` sobre `equipos`/`ciclos`/`configuraciones` (list por ownerId, enumeración residual, se elimina en proyecto 2) y fila en `DEUDA_TECNICA.md`. Commit `docs: riesgo residual de enumeración`.
 
 ### Task 9: Deploy en orden y verificación (con el usuario)
-- [ ] `firebase deploy --only functions` → `runSecurityMigration` disponible.
-- [ ] Usuario (super_admin) ejecuta en consola del admin: `firebase.functions().httpsCallable('runSecurityMigration')()` → anotar conteos; ejecutar de nuevo → todos 0.
-- [ ] `npm run build && firebase deploy --only hosting`.
-- [ ] `firebase deploy --only firestore:rules`.
-- [ ] Verificación manual: enviar un assessment por link; en admin (coach no super) ver la respuesta con puntajes por dimensión ≠ 0; abrir reporte y portal por token; actualizar estado de plan desde portal; guardar webhook https; facilitar carga respuestas; análisis IA abre.
-- [ ] Quitar fallback de `workspaces.webhookUrl` en CFs, redeploy functions. Commit `chore(functions): quitar fallback de webhookUrl público`.
+Orden revisado tras la revisión final (minimiza ventanas en que bundles viejos y reglas nuevas conviven):
+- [ ] [1m[31mError:[39m[22m Cannot understand what targets to deploy/serve. No targets in firebase.json match '--only functions'. If you are using PowerShell make sure you place quotes around any comma-separated lists (ex: --only "functions,firestore"). →  disponible; el fallback de webhook cubre la ventana.
+- [ ] > assessment-agile@1.0.0 build
+> vite build
+
+[36mvite v5.4.21 [32mbuilding for production...[36m[39m
+transforming...
+[32m✓[39m 587 modules transformed.
+rendering chunks...
+computing gzip size...
+[2mdist/[22m[32madmin.html                            [39m[1m[2m  0.82 kB[22m[1m[22m[2m │ gzip:   0.45 kB[22m
+[2mdist/[22m[32massessment-agile.html                 [39m[1m[2m  0.84 kB[22m[1m[22m[2m │ gzip:   0.44 kB[22m
+[2mdist/[22m[32mfacilitar.html                        [39m[1m[2m  0.84 kB[22m[1m[22m[2m │ gzip:   0.46 kB[22m
+[2mdist/[22m[32mequipo.html                           [39m[1m[2m  0.89 kB[22m[1m[22m[2m │ gzip:   0.45 kB[22m
+[2mdist/[22m[32mreporte.html                          [39m[1m[2m  0.91 kB[22m[1m[22m[2m │ gzip:   0.47 kB[22m
+[2mdist/[22m[35massets/equipo-h7qnwEs5.css            [39m[1m[2m  2.35 kB[22m[1m[22m[2m │ gzip:   0.89 kB[22m
+[2mdist/[22m[35massets/reporte-BAfsHQ3N.css           [39m[1m[2m  2.57 kB[22m[1m[22m[2m │ gzip:   0.95 kB[22m
+[2mdist/[22m[35massets/assessment-DxklaAgw.css        [39m[1m[2m  6.19 kB[22m[1m[22m[2m │ gzip:   1.85 kB[22m
+[2mdist/[22m[35massets/facilitar-DaKp-ZIs.css         [39m[1m[2m  7.88 kB[22m[1m[22m[2m │ gzip:   2.17 kB[22m
+[2mdist/[22m[35massets/admin-BlfZ-ZUx.css             [39m[1m[2m 13.39 kB[22m[1m[22m[2m │ gzip:   3.08 kB[22m
+[2mdist/[22m[36massets/useRadarChart-BVUg-4Ig.js      [39m[1m[2m  1.05 kB[22m[1m[22m[2m │ gzip:   0.64 kB[22m
+[2mdist/[22m[36massets/firebase-Df3ok7V9.js           [39m[1m[2m  1.05 kB[22m[1m[22m[2m │ gzip:   0.67 kB[22m
+[2mdist/[22m[36massets/reporte-BIvmqLwc.js            [39m[1m[2m  7.00 kB[22m[1m[22m[2m │ gzip:   2.66 kB[22m
+[2mdist/[22m[36massets/equipo-B_3CUBuf.js             [39m[1m[2m  9.11 kB[22m[1m[22m[2m │ gzip:   3.45 kB[22m
+[2mdist/[22m[36massets/facilitar-DRh-WWWT.js          [39m[1m[2m 19.77 kB[22m[1m[22m[2m │ gzip:   7.30 kB[22m
+[2mdist/[22m[36massets/assessment-CXn9-wrR.js         [39m[1m[2m 23.57 kB[22m[1m[22m[2m │ gzip:   8.09 kB[22m
+[2mdist/[22m[36massets/assessment-config-C18CVZ-d.js  [39m[1m[2m 42.59 kB[22m[1m[22m[2m │ gzip:  13.32 kB[22m
+[2mdist/[22m[36massets/jszip.min-6DryEzK3.js          [39m[1m[2m 97.68 kB[22m[1m[22m[2m │ gzip:  30.31 kB[22m
+[2mdist/[22m[36massets/chart-Ch-VjQzt.js              [39m[1m[2m207.48 kB[22m[1m[22m[2m │ gzip:  71.23 kB[22m
+[2mdist/[22m[36massets/admin-17uJAz7C.js              [39m[1m[2m254.79 kB[22m[1m[22m[2m │ gzip:  68.83 kB[22m
+[2mdist/[22m[36massets/pptxgen.es-BODjlHWS.js         [39m[1m[2m287.42 kB[22m[1m[22m[2m │ gzip:  97.73 kB[22m
+[2mdist/[22m[36massets/index-CKTKWCnw.js              [39m[1m[2m398.00 kB[22m[1m[22m[2m │ gzip: 100.84 kB[22m
+[2mdist/[22m[36massets/index.esm-DoyPfl2u.js          [39m[1m[33m734.13 kB[39m[22m[2m │ gzip: 182.07 kB[22m
+[32m✓ built in 3.93s[39m
+
+[1m[37m===[39m Deploying to 'agile-assessment-5a117'...[22m
+
+[36m[1mi [22m[39m deploying [1mfirestore, hosting[22m
+[36m[1mi  firestore:[22m[39m ensuring required API [1mfirestore.googleapis.com[22m is enabled...
+[36m[1mi  firestore:[22m[39m ensuring required API [1mfirestore.googleapis.com[22m is enabled...
+[36m[1mi  cloud.firestore:[22m[39m checking [1mfirestore.rules[22m for compilation errors...
+[32m[1m+  cloud.firestore:[22m[39m rules file [1mfirestore.rules[22m compiled successfully
+[36m[1mi  firestore:[22m[39m uploading rules [1mfirestore.rules[22m...
+[36m[1mi [22m[39m [1m[36mfirestore: [39m[22mdeploying indexes...
+[36m[1mi  hosting[agile-assessment-5a117]:[22m[39m beginning deploy...
+[36m[1mi  hosting[agile-assessment-5a117]:[22m[39m found 23 files in [1mdist[22m
+[36m[1mi  hosting:[22m[39m uploading new files [6/9] ([1m[32m66%[39m[22m)
+[36m[1mi  hosting:[22m[39m upload complete
+[32m[1m+  hosting[agile-assessment-5a117]:[22m[39m file upload complete
+[32m[1m+  firestore:[22m[39m released rules [1mfirestore.rules[22m to [1mcloud.firestore[22m
+[36m[1mi  hosting[agile-assessment-5a117]:[22m[39m finalizing version...
+[32m[1m+  hosting[agile-assessment-5a117]:[22m[39m version finalized
+[36m[1mi  hosting[agile-assessment-5a117]:[22m[39m releasing new version...
+[32m[1m+  hosting[agile-assessment-5a117]:[22m[39m release complete
+
+[32m[1m+ [22m[39m [1m[4mDeploy complete![24m[22m
+
+[1mProject Console:[22m https://console.firebase.google.com/project/agile-assessment-5a117/overview
+[1mHosting URL:[22m https://agile-assessment-5a117.web.app (juntos, fuera de horario de uso). Un participante con una pestaña del bundle viejo abierta será rechazado al enviar: aceptado, ventana corta.
+- [ ] Usuario (super_admin) en la consola del admin:  → anotar conteos. Hasta este paso, los datos antiguos sin ownerId no se ven en el panel de un admin no-super.
+- [ ] Ejecutar de nuevo → todos los contadores en 0 salvo  (informativo: respuestas de equipos borrados).
+- [ ] Verificación manual: enviar un assessment por link; en admin ver la respuesta con puntajes por dimensión ≠ 0; abrir reporte y portal por token; actualizar estado de plan desde portal; plan de acción visible; guardar webhook https; facilitar carga respuestas; análisis IA abre; QR y PPT funcionan.
+- [ ] Tras confirmar, quitar fallback de  en CFs y el helper , redeploy. Commit .
 
 ### Task 10: App Check (S10) — bloqueada hasta que el usuario cree la clave reCAPTCHA Enterprise
 - [ ] Inicializar App Check en `src/firebase.js` y `src/firebase-compat.js` con `ReCaptchaEnterpriseProvider(<site key>)`, `isTokenAutoRefreshEnabled: true`; añadir dominios de reCAPTCHA al CSP. Deploy en modo monitor; tras 7 días con >95 % de solicitudes verificadas, activar enforcement en Firestore y Functions desde la consola.
