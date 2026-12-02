@@ -48,7 +48,7 @@
         style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:20px;">
         <span style="font-size:11px;font-weight:600;color:var(--al-ink-3);text-transform:uppercase;letter-spacing:0.06em;">Otro</span>
         <button class="role-pill" :class="{ active: state.excludeOtro }"
-          :style="state.excludeOtro ? 'background:var(--al-action-soft);color:var(--al-on-action-soft);border-color:#c0282a40;' : ''"
+          :style="state.excludeOtro ? 'background:var(--al-action-soft);color:var(--al-on-action-soft);border-color:var(--al-on-action-soft);' : ''"
           @click="state.excludeOtro = !state.excludeOtro">
           {{ state.excludeOtro ? '✓ ' : '' }}Excluir "Otro" <span style="font-size:10px;opacity:0.65;">({{ otroCount }})</span>
         </button>
