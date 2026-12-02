@@ -282,68 +282,74 @@ const SECTIONS = [
   },
 ];
 
+// Colores de nivel: copia de shared/tokens.js (levels.light) para exports en claro; la UI usa
+// var(--al-level-N). Este archivo es CommonJS y no puede importar ESM: tests/scoring.test.js
+// verifica que coincidan.
 const LEVELS = [
   {
     max: 40,
     label: 'Inicial',
-    color: '#c0282a',
-    bg: '#fce8e8',
+    step: 1,
+    color: '#D3EDE8',
+    bg: '#E6F3F0',
     desc: 'El equipo conoce Scrum en teoría pero la práctica es inconsistente. Alta dependencia de procesos externos.',
   },
   {
     max: 65,
     label: 'En desarrollo',
-    color: '#a05c0a',
-    bg: '#fdefd6',
+    step: 2,
+    color: '#8CCFC2',
+    bg: '#E6F3F0',
     desc: 'Adopción parcial de Scrum. Los eventos ocurren pero el valor generado aún no se optimiza.',
   },
   {
     max: 82,
     label: 'Maduro',
-    color: '#1a4fd6',
-    bg: '#dce6ff',
+    step: 3,
+    color: '#2F9C8B',
+    bg: '#E6F3F0',
     desc: 'Scrum está bien incorporado. El equipo entrega valor consistentemente y mejora de forma continua.',
   },
   {
     max: 100,
     label: 'Avanzado',
-    color: '#0d7a52',
-    bg: '#d4f0e5',
+    step: 4,
+    color: '#0E5E54',
+    bg: '#E6F3F0',
     desc: 'Equipo de alto rendimiento ágil. El empirismo guía cada decisión; la mejora continua es parte del ADN.',
   },
 ];
 
 const DIMS = [
-  { key: 'eventos', label: 'Ceremonias', max: 12, color: '#1a4fd6', field: 'Score Eventos', storeKey: 'scoreEventos' },
+  { key: 'eventos', label: 'Ceremonias', max: 12, field: 'Score Eventos', storeKey: 'scoreEventos' },
   {
     key: 'backlog',
     label: 'Product Backlog',
     max: 9,
-    color: '#0d7a52',
     field: 'Score Backlog',
     storeKey: 'scoreBacklog',
   },
-  { key: 'devteam', label: 'Dev Team', max: 12, color: '#a05c0a', field: 'Score Dev Team', storeKey: 'scoreDevTeam' },
+  { key: 'devteam', label: 'Dev Team', max: 12, field: 'Score Dev Team', storeKey: 'scoreDevTeam' },
   {
     key: 'transparencia',
     label: 'Transparencia',
     max: 12,
-    color: '#7c3aed',
     field: 'Score Transparencia',
     storeKey: 'scoreTransparencia',
   },
-  { key: 'tecnico', label: 'Exc. Técnica', max: 9, color: '#0891b2', field: 'Score Técnico', storeKey: 'scoreTecnico' },
+  { key: 'tecnico', label: 'Exc. Técnica', max: 9, field: 'Score Técnico', storeKey: 'scoreTecnico' },
   {
     key: 'cliente',
     label: 'Orient. Cliente',
     max: 9,
-    color: '#db2777',
     field: 'Score Cliente',
     storeKey: 'scoreCliente',
   },
 ];
 
-const DIM_COLORS = Object.fromEntries(DIMS.map((d) => [d.key, d.color]));
+// Paleta categórica clara (shared/tokens.js → series.light) en el orden de DIMS; solo para exports.
+const SERIES_LIGHT = ['#00B894', '#6A4CE2', '#F2A600', '#257DE0', '#EE7FAC', '#008A17'];
+const DIM_COLORS = Object.fromEntries(DIMS.map((d, i) => [d.key, SERIES_LIGHT[i]]));
 
 const RECS = {
   eventos: [
