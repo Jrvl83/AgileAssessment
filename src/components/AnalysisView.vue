@@ -112,7 +112,7 @@
           Comparativa por dimensión{{ state.cycleFilter !== 'Todos' ? ' · ' + state.cycleFilter : '' }}
         </div>
         <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;">
-          <div class="no-print" style="flex:0 0 auto;width:240px;">
+          <div style="flex:0 0 auto;width:240px;">
             <canvas ref="compareCanvas" style="display:block;width:100%;max-height:240px;"></canvas>
             <div style="display:flex;flex-direction:column;gap:4px;margin-top:8px;">
               <span v-for="(s, i) in compSorted.slice(0, MAX_SERIES)" :key="s.id" style="font-size:12px;display:flex;align-items:center;gap:6px;color:var(--al-ink-2);">
@@ -122,7 +122,7 @@
               <span v-if="compSorted.length > MAX_SERIES" style="font-size:12px;color:var(--al-ink-3);">El radar muestra 6 equipos; la tabla, todos.</span>
             </div>
           </div>
-          <div style="flex:1;min-width:280px;overflow-x:auto;">
+          <div class="compare-table" style="flex:1;min-width:280px;overflow-x:auto;">
             <table style="width:100%;border-collapse:collapse;font-size:12px;">
               <thead>
                 <tr>
@@ -157,7 +157,7 @@
       </div>
 
       <!-- Tendencia organizacional -->
-      <div v-if="orgTrendPoints.length >= 2 && orgTrendTeams >= 2" class="section-card no-print">
+      <div v-if="orgTrendPoints.length >= 2 && orgTrendTeams >= 2" class="section-card">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap;">
           <div class="section-title" style="margin-bottom:0;">Tendencia organizacional por ciclo</div>
           <span v-if="orgTrendDelta > 0" style="font-size:11px;background:var(--al-data-soft);color:var(--al-data-strong);padding:2px 8px;border-radius:99px;font-weight:700;">↗ +{{ orgTrendDelta }}pp</span>

@@ -110,7 +110,7 @@
     <div v-html="participationHtml"></div>
 
     <!-- Radar canvas -->
-    <canvas ref="radarCanvas" class="radar-canvas no-print"></canvas>
+    <canvas ref="radarCanvas" class="radar-canvas"></canvas>
 
     <!-- Dimensiones -->
     <div v-for="d in DIMS" :key="d.key" class="dim-row">
@@ -316,9 +316,9 @@
           <span v-if="majorityRole && selectedRole === 'Todos'" class="rec-role-note">(rol mayoritario: {{ majorityRole }})</span>
           <span v-if="recItems.length" class="collapse-count">{{ recItems.length }}</span>
         </span>
-        <span class="collapse-chevron">{{ state.teamRecsExpanded[tid] ? '▲' : '▼' }}</span>
+        <span class="collapse-chevron no-print">{{ state.teamRecsExpanded[tid] ? '▲' : '▼' }}</span>
       </button>
-      <div v-if="state.teamRecsExpanded[tid]" class="collapse-body">
+      <div v-show="state.teamRecsExpanded[tid]" class="collapse-body print-expand">
         <div v-for="p in patterns" :key="p.label"
           :style="`background:var(--al-action-soft);border-color:var(--al-on-action-soft);`" class="pattern-block">
           <div class="pattern-label" style="color:var(--al-on-action-soft);">Patrón detectado · {{ p.label }}</div>
@@ -343,7 +343,7 @@
     </div>
 
     <!-- Detalle por pregunta -->
-    <div class="collapse-section">
+    <div class="collapse-section no-print">
       <button class="collapse-toggle" @click="toggleTeamDetail(tid)">
         <span class="collapse-toggle-label">
           Detalle por pregunta
@@ -355,7 +355,7 @@
     </div>
 
     <!-- Comentarios -->
-    <div v-if="commentCount > 0" class="collapse-section">
+    <div v-if="commentCount > 0" class="collapse-section no-print">
       <button class="collapse-toggle" @click="toggleTeamComments(tid)">
         <span class="collapse-toggle-label">
           Comentarios del equipo

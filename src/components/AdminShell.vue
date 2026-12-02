@@ -1,5 +1,15 @@
 <template>
   <div class="shell">
+    <!-- Portada del informe (solo al imprimir / exportar PDF) -->
+    <div class="print-only print-cover">
+      <div class="print-cover-brand">
+        <img v-if="state.logoUrl" :src="state.logoUrl" :alt="reportBrand" class="print-cover-logo" />
+        <span v-else v-html="logo" style="display:inline-flex;"></span>
+        <span>{{ reportBrand }}</span>
+      </div>
+      <h1 class="print-cover-title">Informe de madurez ágil</h1>
+      <p class="print-cover-meta">{{ reportDate }} · Ciclo: {{ state.cycleFilter === 'Todos' ? 'todos los ciclos' : state.cycleFilter }}</p>
+    </div>
     <div class="header">
       <div class="header-eyebrow">Panel del coach</div>
       <h1 style="display:flex;align-items:center;gap:12px;"><span v-html="logo" style="display:inline-flex;"></span>{{ BRAND_NAME }}</h1>
@@ -59,13 +69,16 @@
     <!-- Modales Vue -->
     <QRModal         v-if="state.qrModal"         />
     <CloseCycleModal v-if="state.closeCycleModal"  />
+    <div class="print-only print-footer">{{ reportBrand }} · Informe de madurez ágil · {{ MADE_WITH }}</div>
   </div>
 </template>
 
 <script setup>
 import ThemeSwitch from './ui/ThemeSwitch.vue';
-import { BRAND_NAME, logoSvg } from '../../shared/brand.js';
+import { BRAND_NAME, MADE_WITH, logoSvg } from '../../shared/brand.js';
 const logo = logoSvg({ size: 36, themed: true });
+const reportBrand = computed(() => state.marca || BRAND_NAME);
+const reportDate = new Date().toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' });
 import { computed, ref } from 'vue';
 import { state } from '../../assets/admin-state.js';
 import { logout } from '../../assets/admin-auth.js';
