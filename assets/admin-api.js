@@ -1267,3 +1267,14 @@ if (typeof module !== 'undefined' && module.exports) {
     calcOrgTrend,
   };
 }
+
+// ── Migración "Publicar al equipo" (temporal, 2026-12) ────────────
+// Uso tras el deploy: con sesión de super_admin, en la consola del navegador del admin:
+//   await migrarPublicaciones()
+// La CF verifica el rol y es idempotente. Eliminar tras ejecutar la migración.
+export async function migrarPublicaciones() {
+  const res = await fns.httpsCallable('migrarPublicaciones', { timeout: 540000 })();
+  console.log('migrarPublicaciones', res.data);
+  return res.data;
+}
+if (typeof window !== 'undefined') window.migrarPublicaciones = migrarPublicaciones;
