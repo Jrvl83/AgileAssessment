@@ -410,8 +410,13 @@ export async function fetchAllData() {
       state.marca = wsData.marca || '';
       state.logoUrl = wsData.logoUrl || '';
       state.colorAcento = wsData.colorAcento || '';
-      const privSnap = await db.collection('workspaces_privado').doc(state.currentUser.uid).get();
-      state.webhookUrl = (privSnap.exists ? privSnap.data().webhookUrl : '') || '';
+      try {
+        const privSnap = await db.collection('workspaces_privado').doc(state.currentUser.uid).get();
+        state.webhookUrl = (privSnap.exists ? privSnap.data().webhookUrl : '') || '';
+      } catch (e) {
+        console.warn('No se pudo leer la configuración privada del workspace', e);
+        state.webhookUrl = '';
+      }
       state.anonymityMode = wsData.anonymityMode || 'full';
       state.aiEnabled = wsData.aiEnabled || false;
       state.assessmentCadenceWeeks = wsData.assessmentCadenceWeeks || 0;
