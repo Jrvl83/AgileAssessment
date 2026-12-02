@@ -52,27 +52,27 @@ async function loadResponses(db, teamId, get = plainGet) {
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
-// markMigrated=false solo lo usa migrateAll, que aplica la migración él mismo.
-async function createFicha(db, team, { markMigrated = true } = {}) {
+// La ficha nace sin migradoEn/publicaciones: rebuildRef aplica la migración perezosa
+// (ciclos cerrados con respuestas cuentan como publicados) dentro de su transacción.
+async function createFicha(db, team) {
   const ref = db.collection('portales').doc(crypto.randomBytes(16).toString('hex'));
-  const data = {
+  await ref.set({
     teamId: team.id,
     ownerId: team.ownerId,
     teamName: team.nombre,
     createdAt: FieldValue.serverTimestamp(),
-  };
-  if (markMigrated) data.migradoEn = FieldValue.serverTimestamp();
-  await ref.set(data);
+  });
   return ref;
 }
 
 // Reconstruye la ficha dentro de una transacción: si la ficha ya no existe (p. ej. regenerada)
 // no escribe nada. `mutate` permite cambiar publicaciones de forma atómica con la reconstrucción.
+// Devuelve cuántos ciclos marcó la migración perezosa en esta llamada.
 async function rebuildRef(db, ref, team, mutate) {
-  await db.runTransaction(async (tx) => {
+  const migrated = await db.runTransaction(async (tx) => {
     const get = (q) => tx.get(q);
     const snap = await tx.get(ref);
-    if (!snap.exists) return;
+    if (!snap.exists) return 0;
     const ficha = snap.data() || {};
     const ownerId = team.ownerId || ficha.ownerId;
     const [cycles, wsSnap, responses, plansSnap] = await Promise.all([
@@ -83,6 +83,17 @@ async function rebuildRef(db, ref, team, mutate) {
     ]);
     const ws = wsSnap.exists ? wsSnap.data() : {};
     const base = { ...(ficha.publicaciones || {}) };
+    // Ficha legada o recién creada: migración perezosa, una sola vez (marca migradoEn).
+    const needsMigration = !ficha.migradoEn && !ficha.publicaciones;
+    let migrated = 0;
+    if (needsMigration) {
+      const now = Timestamp.now();
+      const mig = migrationPublicaciones(cycles, responses);
+      Object.keys(mig).forEach((id) => {
+        base[id] = { ...mig[id], publicadoAt: now };
+        migrated += 1;
+      });
+    }
     const publicaciones = mutate ? mutate(base) : base;
     const { publicado, evolucion } = buildPublication({ cycles, responses, publicaciones });
     const pubCycleNames = cycles.filter((c) => publicaciones[c.id]).map((c) => c.nombre);
@@ -108,9 +119,12 @@ async function rebuildRef(db, ref, team, mutate) {
       updatedAt: FieldValue.serverTimestamp(),
     };
     if (ficha.createdAt) next.createdAt = ficha.createdAt;
-    if (ficha.migradoEn) next.migradoEn = ficha.migradoEn;
+    if (needsMigration) next.migradoEn = FieldValue.serverTimestamp();
+    else if (ficha.migradoEn) next.migradoEn = ficha.migradoEn;
     tx.set(ref, next); // sin merge: descarta campos heredados (p. ej. data)
+    return migrated;
   });
+  return migrated || 0;
 }
 
 async function ensurePortal(db, teamId) {
@@ -165,7 +179,8 @@ async function regenerate(db, teamId) {
     ownerId: oldData.ownerId || team.ownerId,
     teamName: team.nombre,
     createdAt: oldData.createdAt || FieldValue.serverTimestamp(),
-    publicaciones: oldData.publicaciones || {},
+    // sin publicaciones/migradoEn la ficha sigue sin migrar y rebuildRef la migrará
+    publicaciones: oldData.publicaciones,
     migradoEn: oldData.migradoEn,
   });
   const batch = db.batch();
@@ -198,28 +213,15 @@ async function migrateAll(db) {
     if (!team.ownerId) continue;
     const prev = await findFicha(db, team.id);
     const prevData = prev ? prev.data() : null;
-    // Solo se migra si no había ficha, o la ficha es legada (sin migradoEn ni publicaciones).
-    const needsMigration = !prevData || (!prevData.migradoEn && !prevData.publicaciones);
     if (prevData && prevData.data !== undefined) out.limpiadas += 1;
-
     let ref;
     if (prev) {
       ref = prev.ref;
     } else {
-      ref = await createFicha(db, team, { markMigrated: false });
+      ref = await createFicha(db, team);
       out.fichas += 1;
     }
-    if (needsMigration) {
-      const [cycles, responses] = await Promise.all([loadCycles(db, team.ownerId), loadResponses(db, team.id)]);
-      const publicaciones = migrationPublicaciones(cycles, responses);
-      const now = Timestamp.now();
-      Object.keys(publicaciones).forEach((id) => {
-        publicaciones[id] = { ...publicaciones[id], publicadoAt: now };
-      });
-      await ref.update({ publicaciones, migradoEn: FieldValue.serverTimestamp() });
-      out.publicados += Object.keys(publicaciones).length;
-    }
-    await rebuildRef(db, ref, team);
+    out.publicados += await rebuildRef(db, ref, team);
   }
   return out;
 }

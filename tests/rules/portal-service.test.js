@@ -142,8 +142,9 @@ describe('portal-service', () => {
   it('migrateAll no re-publica ciclos de equipos con ficha creada despues de migrar', async () => {
     await svc.migrateAll(db);
     await db.doc('equipos/teamB').set({ nombre: 'Team B', activo: true, ownerId: 'coachA' });
-    await db.doc('respuestas/rb').set({ ...resp('Q1', 'c1', 60), equipoId: 'teamB' });
     const token = await svc.ensurePortal(db, 'teamB');
+    await db.doc('respuestas/rb').set({ ...resp('Q1', 'c1', 60), equipoId: 'teamB' });
+    await svc.rebuildPortal(db, 'teamB');
     await svc.migrateAll(db);
     expect((await get(`portales/${token}`)).publicaciones).toEqual({});
     expect((await get(`portales/${token}`)).publicado).toBeNull();
@@ -178,5 +179,27 @@ describe('portal-service', () => {
     const pub = (await get('portales/tok')).publicado;
     expect(JSON.stringify(pub)).not.toMatch(/Ana|secreto/);
     ['participante', 'comentarios', 'respuestas'].forEach((k) => expect(pub[k]).toBeUndefined());
+  });
+
+  it('ficha legada reconstruida por rebuildPortal (trigger) se migra de forma perezosa', async () => {
+    await svc.rebuildPortal(db, 'teamA');
+    const f = await get('portales/tok');
+    expect(f.data).toBeUndefined();
+    expect(Object.keys(f.publicaciones)).toEqual(['c1']);
+    expect(f.publicaciones.c1.publicadoPor).toBe('migracion');
+    expect(f.migradoEn).toBeDefined();
+    expect(f.encuesta.cicloAbierto.id).toBe('c2');
+    const r = await svc.migrateAll(db);
+    expect(r.publicados).toBe(0);
+    expect(Object.keys((await get('portales/tok')).publicaciones)).toEqual(['c1']);
+  });
+
+  it('ensurePortal de un equipo sin ficha publica sus ciclos cerrados con respuestas', async () => {
+    await db.doc('portales/tok').delete();
+    const token = await svc.ensurePortal(db, 'teamA');
+    const f = await get(`portales/${token}`);
+    expect(Object.keys(f.publicaciones)).toEqual(['c1']);
+    expect(f.migradoEn).toBeDefined();
+    expect(f.publicado.cicloId).toBe('c1');
   });
 });

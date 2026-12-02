@@ -600,3 +600,210 @@ exports.runSecurityMigration = functions
     await writeAudit({ accion: 'migration.security', realizadoPor: context.auth.uid, detalles: counts });
     return counts;
   });
+
+// ── Publicar al equipo ────────────────────────────────────────────
+// La ficha pública portales/{token} solo la escriben las funciones (lib/portal-service).
+const portalService = require('./lib/portal-service');
+
+function mapPortalError(e, ctx) {
+  if (e instanceof functions.https.HttpsError) return e;
+  if (e && e.code === 'sin-respuestas') {
+    return new functions.https.HttpsError('failed-precondition', 'Este equipo no tiene respuestas en ese ciclo');
+  }
+  if (e && (e.code === 'ciclo-no-existe' || e.code === 'equipo-no-existe')) {
+    return new functions.https.HttpsError('not-found', 'No encontrado.');
+  }
+  logger.error('portal.unexpected', { ...ctx, error: e && e.message });
+  return new functions.https.HttpsError('internal', 'Error interno.');
+}
+
+function validId(v) {
+  return typeof v === 'string' && v.length > 0 && v.length <= 128;
+}
+
+// Devuelve los datos del equipo si el llamador es su dueño o super_admin.
+async function assertTeamOwner(context, teamId) {
+  if (!context.auth) {
+    throw new functions.https.HttpsError('unauthenticated', 'No autenticado.');
+  }
+  if (!validId(teamId)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Equipo inválido.');
+  }
+  const snap = await db.collection('equipos').doc(teamId).get();
+  if (!snap.exists) throw new functions.https.HttpsError('not-found', 'Equipo no encontrado.');
+  const team = snap.data();
+  if (team.ownerId !== context.auth.uid) {
+    const u = await db.collection('usuarios').doc(context.auth.uid).get();
+    if (!u.exists || u.data().role !== 'super_admin') {
+      throw new functions.https.HttpsError('permission-denied', 'No tienes permiso sobre este equipo.');
+    }
+  }
+  return team;
+}
+
+exports.resolverEnlaceEquipo = functions.https.onCall(async (data) => {
+  const { workspaceId, equipoId } = data || {};
+  const notFound = () => new functions.https.HttpsError('not-found', 'Enlace no válido.');
+  if (!validId(workspaceId) || !validId(equipoId)) throw notFound();
+  try {
+    const snap = await db.collection('equipos').doc(equipoId).get();
+    if (!snap.exists) throw notFound();
+    const team = snap.data();
+    if (!team.activo || team.ownerId !== workspaceId) throw notFound();
+    const token = await portalService.ensurePortal(db, equipoId);
+    return { token };
+  } catch (e) {
+    if (e instanceof functions.https.HttpsError) throw e;
+    if (e && e.code === 'equipo-no-existe') throw notFound();
+    logger.error('resolverEnlaceEquipo.failed', { equipoId, error: e && e.message });
+    throw new functions.https.HttpsError('internal', 'Error interno.');
+  }
+});
+
+exports.publicarEquipo = functions.https.onCall(async (data, context) => {
+  const { teamId, cicloId } = data || {};
+  await assertTeamOwner(context, teamId);
+  if (!validId(cicloId)) throw new functions.https.HttpsError('invalid-argument', 'Ciclo inválido.');
+  try {
+    const { participantes } = await portalService.publish(db, { teamId, cicloId, uid: context.auth.uid });
+    await writeAudit({
+      accion: 'equipo.publicado',
+      realizadoPor: context.auth.uid,
+      detalles: { teamId, cicloId, participantes },
+    });
+    return { participantes };
+  } catch (e) {
+    throw mapPortalError(e, { fn: 'publicarEquipo', teamId, cicloId });
+  }
+});
+
+exports.despublicarEquipo = functions.https.onCall(async (data, context) => {
+  const { teamId, cicloId } = data || {};
+  await assertTeamOwner(context, teamId);
+  if (!validId(cicloId)) throw new functions.https.HttpsError('invalid-argument', 'Ciclo inválido.');
+  try {
+    await portalService.unpublish(db, { teamId, cicloId });
+    await writeAudit({
+      accion: 'equipo.despublicado',
+      realizadoPor: context.auth.uid,
+      detalles: { teamId, cicloId },
+    });
+    return { ok: true };
+  } catch (e) {
+    throw mapPortalError(e, { fn: 'despublicarEquipo', teamId, cicloId });
+  }
+});
+
+exports.regenerarEnlaceEquipo = functions.https.onCall(async (data, context) => {
+  const { teamId } = data || {};
+  await assertTeamOwner(context, teamId);
+  try {
+    const token = await portalService.regenerate(db, teamId);
+    await writeAudit({ accion: 'equipo.enlace_regenerado', realizadoPor: context.auth.uid, detalles: { teamId } });
+    return { token };
+  } catch (e) {
+    throw mapPortalError(e, { fn: 'regenerarEnlaceEquipo', teamId });
+  }
+});
+
+// Migración única e idempotente de fichas públicas. Solo super_admin.
+exports.migrarPublicaciones = functions
+  .runWith({ timeoutSeconds: 540, memory: '512MB' })
+  .https.onCall(async (data, context) => {
+    await assertSuperAdmin(context);
+    try {
+      const counts = await portalService.migrateAll(db);
+      logger.info('migrarPublicaciones.done', counts);
+      await writeAudit({ accion: 'migration.publicaciones', realizadoPor: context.auth.uid, detalles: counts });
+      return counts;
+    } catch (e) {
+      throw mapPortalError(e, { fn: 'migrarPublicaciones' });
+    }
+  });
+
+// Asegura y reconstruye la ficha de cada equipo; el fallo de uno no bloquea a los demás.
+async function ensureTeams(teamIds, origen) {
+  const results = await Promise.allSettled(
+    teamIds.map(async (id) => {
+      try {
+        await portalService.ensurePortal(db, id);
+      } catch (e) {
+        if (e && e.code === 'equipo-no-existe') return;
+        throw e;
+      }
+    })
+  );
+  results.forEach((r, i) => {
+    if (r.status === 'rejected') {
+      logger.error(`${origen}.failed`, { teamId: teamIds[i], error: r.reason && r.reason.message });
+    }
+  });
+}
+
+async function teamIdsOfOwner(ownerId) {
+  const snap = await db.collection('equipos').where('ownerId', '==', ownerId).get();
+  return snap.docs.map((d) => d.id);
+}
+
+exports.onEquipoWrite = functions.firestore.document('equipos/{id}').onWrite(async (change, context) => {
+  const id = context.params.id;
+  if (!change.after.exists) {
+    try {
+      const snap = await db.collection('portales').where('teamId', '==', id).get();
+      await Promise.all(snap.docs.map((d) => d.ref.delete()));
+    } catch (e) {
+      logger.error('onEquipoWrite.deleteFailed', { teamId: id, error: e.message });
+    }
+    return null;
+  }
+  await ensureTeams([id], 'onEquipoWrite');
+  return null;
+});
+
+exports.onCicloWrite = functions.firestore.document('ciclos/{id}').onWrite(async (change) => {
+  const after = change.after.exists ? change.after.data() : null;
+  const before = change.before.exists ? change.before.data() : null;
+  const ownerId = (after && after.ownerId) || (before && before.ownerId);
+  if (!ownerId) return null;
+  try {
+    await ensureTeams(await teamIdsOfOwner(ownerId), 'onCicloWrite');
+  } catch (e) {
+    logger.error('onCicloWrite.failed', { ownerId, error: e.message });
+  }
+  return null;
+});
+
+const WORKSPACE_PORTAL_FIELDS = ['anonymityMode', 'marca', 'logoUrl', 'colorAcento'];
+
+exports.onWorkspaceWrite = functions.firestore.document('workspaces/{uid}').onWrite(async (change, context) => {
+  const after = change.after.exists ? change.after.data() : {};
+  const before = change.before.exists ? change.before.data() : {};
+  const changed = WORKSPACE_PORTAL_FIELDS.some((k) => (before[k] ?? null) !== (after[k] ?? null));
+  if (!changed) return null;
+  try {
+    await ensureTeams(await teamIdsOfOwner(context.params.uid), 'onWorkspaceWrite');
+  } catch (e) {
+    logger.error('onWorkspaceWrite.failed', { uid: context.params.uid, error: e.message });
+  }
+  return null;
+});
+
+exports.onPlanWrite = functions.firestore.document('planes/{id}').onWrite(async (change, context) => {
+  const planId = context.params.id;
+  const after = change.after.exists ? change.after.data() : null;
+  const before = change.before.exists ? change.before.data() : null;
+  // Si el plan cambió de equipo, también se reconstruye el anterior.
+  const ids = new Set();
+  if (after && after.equipoId) ids.add(after.equipoId);
+  if (before && before.equipoId) ids.add(before.equipoId);
+  if (after) {
+    try {
+      // Solo escribe en planes si el token difiere, así no entra en bucle.
+      await portalService.syncPlanToken(db, planId, after);
+    } catch (e) {
+      logger.error('onPlanWrite.syncFailed', { planId, error: e.message });
+    }
+  }
+  await ensureTeams([...ids], 'onPlanWrite');
+  return null;
+});
