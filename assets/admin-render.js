@@ -1,5 +1,5 @@
 import { e } from './escape.js';
-import Chart from 'chart.js/auto';
+import { printRootCss } from '../shared/printCss.js';
 import { state, setState, MIN_ROLE_RESPONSES } from './admin-state.js';
 import { toast } from './admin-toast.js';
 import { fns } from '../src/firebase-compat.js';
@@ -101,8 +101,8 @@ export async function handleDocxUpload(key, input) {
 
       if (statusEl) {
         statusEl.innerHTML = truncated
-          ? `<span style="color:#a05c0a;">⚠ Se usarán los primeros ${DOC_CHAR_LIMIT.toLocaleString()} caracteres (documento excede el límite de ~5 páginas).</span>`
-          : `<span style="color:#0d7a52;">✓ ${e(file.name)} · ${text.length.toLocaleString()} caracteres listos para el análisis.</span>`;
+          ? `<span style="color:var(--al-on-action-soft);">⚠ Se usarán los primeros ${DOC_CHAR_LIMIT.toLocaleString()} caracteres (documento excede el límite de ~5 páginas).</span>`
+          : `<span style="color:var(--al-data-strong);">✓ ${e(file.name)} · ${text.length.toLocaleString()} caracteres listos para el análisis.</span>`;
       }
     } catch (err) {
       if (statusEl) statusEl.textContent = '✕ No se pudo leer el documento. Verifica que sea un archivo .docx válido.';
@@ -147,7 +147,7 @@ export async function handleImageUpload(key, input) {
   for (const file of toProcess) {
     if (file.size > IMG_MAX_SIZE) {
       if (statusEl)
-        statusEl.innerHTML = `<span style="color:#c0282a;">✕ "${e(file.name)}" supera el límite de 2 MB — omitida.</span>`;
+        statusEl.innerHTML = `<span style="color:var(--al-on-action-soft);">✕ "${e(file.name)}" supera el límite de 2 MB — omitida.</span>`;
       continue;
     }
     const mediaType = file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png';
@@ -243,13 +243,13 @@ export function renderAIPanel(tid) {
   }
 
   if (entry.loading) {
-    return `<div style="padding:16px;text-align:center;font-size:13px;color:var(--ink-faint);">
+    return `<div style="padding:16px;text-align:center;font-size:13px;color:var(--al-ink-3);">
       Analizando con IA… puede tardar unos segundos.
     </div>`;
   }
 
   if (entry.error) {
-    return `<div style="padding:12px 16px;background:#fce8e8;border-radius:var(--radius-sm);font-size:12px;color:#c0282a;">
+    return `<div style="padding:12px 16px;background:var(--al-action-soft);border-radius:var(--al-radius-control);font-size:12px;color:var(--al-on-action-soft);">
       Error: ${entry.error.replace(/</g, '&lt;').replace(/>/g, '&gt;')}
     </div>`;
   }
@@ -265,24 +265,16 @@ export function renderAIPanel(tid) {
     tecnico: 'Exc. Técnica',
     cliente: 'Orient. Cliente',
   };
-  const DIM_COLORS = {
-    eventos: '#1a4fd6',
-    backlog: '#0d7a52',
-    devteam: '#a05c0a',
-    transparencia: '#7c3aed',
-    tecnico: '#0891b2',
-    cliente: '#db2777',
-  };
 
   const generadoLabel = d.generadoEn
     ? `Análisis generado ${new Date(d.generadoEn).toLocaleDateString('es', { day: '2-digit', month: 'short', year: 'numeric' })}`
     : '';
   const fromCacheBadge = entry.fromCache
-    ? `<span style="font-size:10px;background:#e0e7ff;color:#1a4fd6;padding:1px 7px;border-radius:99px;margin-left:6px;">Caché</span>`
-    : '<span style="font-size:10px;background:#d4f0e5;color:#0d7a52;padding:1px 7px;border-radius:99px;margin-left:6px;">Nuevo</span>';
+    ? `<span style="font-size:10px;background:var(--al-track);color:var(--al-ink);padding:1px 7px;border-radius:99px;margin-left:6px;">Caché</span>`
+    : '<span style="font-size:10px;background:var(--al-data-soft);color:var(--al-data-strong);padding:1px 7px;border-radius:99px;margin-left:6px;">Nuevo</span>';
   const newRespsBadge =
     entry.newResponsesCount > 0
-      ? `<span style="font-size:10px;background:#fdefd6;color:#a05c0a;padding:1px 7px;border-radius:99px;margin-left:6px;">
+      ? `<span style="font-size:10px;background:var(--al-action-soft);color:var(--al-on-action-soft);padding:1px 7px;border-radius:99px;margin-left:6px;">
         ${entry.newResponsesCount} resp. nueva${entry.newResponsesCount !== 1 ? 's' : ''} — actualiza el análisis
       </span>`
       : '';
@@ -290,7 +282,7 @@ export function renderAIPanel(tid) {
   // Narrativa
   const narrativaHtml = d.narrativa
     ? `
-    <div style="font-size:13px;color:var(--ink);line-height:1.65;margin-bottom:4px;">
+    <div style="font-size:13px;color:var(--al-ink);line-height:1.65;margin-bottom:4px;">
       ${d.narrativa.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>')}
     </div>`
     : '';
@@ -300,18 +292,18 @@ export function renderAIPanel(tid) {
     Array.isArray(d.focusSesion) && d.focusSesion.length
       ? `
     <div style="margin-top:14px;">
-      <div style="font-size:10px;font-weight:700;color:var(--ink-faint);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">Dimensiones prioritarias</div>
+      <div style="font-size:10px;font-weight:700;color:var(--al-ink-3);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">Dimensiones prioritarias</div>
       ${d.focusSesion
         .slice(0, 3)
         .map((f, i) => {
-          const color = DIM_COLORS[f.dimension] || '#374151';
+          const color = 'var(--al-ink)';
           const label = DIM_LABELS[f.dimension] || f.dimension;
           return `<div style="display:flex;gap:10px;align-items:flex-start;margin-bottom:8px;">
-          <span style="flex-shrink:0;width:20px;height:20px;border-radius:50%;background:${color};color:#fff;
+          <span style="flex-shrink:0;width:20px;height:20px;border-radius:50%;background:${color};color:var(--al-card);
             font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;">${i + 1}</span>
           <div>
             <span style="font-size:12px;font-weight:600;color:${color};">${label}</span>
-            <span style="font-size:12px;color:var(--ink);"> — ${(f.razon || '').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</span>
+            <span style="font-size:12px;color:var(--al-ink);"> — ${(f.razon || '').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</span>
           </div>
         </div>`;
         })
@@ -323,9 +315,9 @@ export function renderAIPanel(tid) {
   const alertasHtml =
     Array.isArray(d.alertas) && d.alertas.length
       ? `
-    <div style="margin-top:14px;background:#fce8e8;border-left:3px solid #c0282a;border-radius:0 6px 6px 0;padding:10px 14px;">
-      <div style="font-size:10px;font-weight:700;color:#c0282a;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px;">Alertas</div>
-      ${d.alertas.map((a) => `<div style="font-size:12px;color:#7f1d1d;margin-bottom:4px;">⚠ ${a.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>`).join('')}
+    <div style="margin-top:14px;background:var(--al-action-soft);border-left:3px solid var(--al-on-action-soft);border-radius:0 6px 6px 0;padding:10px 14px;">
+      <div style="font-size:10px;font-weight:700;color:var(--al-on-action-soft);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px;">Alertas</div>
+      ${d.alertas.map((a) => `<div style="font-size:12px;color:var(--al-on-action-soft);margin-bottom:4px;">⚠ ${a.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>`).join('')}
     </div>`
       : '';
 
@@ -334,14 +326,14 @@ export function renderAIPanel(tid) {
   const sintesisHtml = sintesisEntries.length
     ? `
     <div style="margin-top:14px;">
-      <div style="font-size:10px;font-weight:700;color:var(--ink-faint);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">Síntesis de comentarios</div>
+      <div style="font-size:10px;font-weight:700;color:var(--al-ink-3);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">Síntesis de comentarios</div>
       ${sintesisEntries
         .map(([secId, text]) => {
-          const color = DIM_COLORS[secId] || '#374151';
+          const color = 'var(--al-ink)';
           const label = DIM_LABELS[secId] || secId;
           return `<div style="margin-bottom:8px;">
           <span style="font-size:10px;font-weight:700;color:${color};">${label}:</span>
-          <span style="font-size:12px;color:var(--ink);"> ${text.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</span>
+          <span style="font-size:12px;color:var(--al-ink);"> ${text.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</span>
         </div>`;
         })
         .join('')}
@@ -351,30 +343,30 @@ export function renderAIPanel(tid) {
   // Agenda
   const agendaHtml = d.agendaSesion
     ? `
-    <div style="margin-top:14px;padding:12px 14px;background:#f8faff;border:1px solid #dce6ff;border-radius:var(--radius-sm);">
-      <div style="font-size:10px;font-weight:700;color:#1a4fd6;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px;">Agenda de debrief (borrador 90 min)</div>
-      <div style="font-size:12px;color:var(--ink);line-height:1.6;white-space:pre-wrap;">${d.agendaSesion.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
+    <div style="margin-top:14px;padding:12px 14px;background:var(--al-track);border:1px solid var(--al-track);border-radius:var(--al-radius-control);">
+      <div style="font-size:10px;font-weight:700;color:var(--al-ink);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px;">Agenda de debrief (borrador 90 min)</div>
+      <div style="font-size:12px;color:var(--al-ink);line-height:1.6;white-space:pre-wrap;">${d.agendaSesion.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
     </div>`
     : '';
 
   // Resumen ejecutivo
   const resumenHtml = d.resumenEjecutivo
     ? `
-    <div style="margin-top:14px;padding:12px 14px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:var(--radius-sm);">
-      <div style="font-size:10px;font-weight:700;color:#0d7a52;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px;">Resumen ejecutivo</div>
-      <div style="font-size:12px;color:var(--ink);line-height:1.6;">${d.resumenEjecutivo.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>')}</div>
+    <div style="margin-top:14px;padding:12px 14px;background:var(--al-data-soft);border:1px solid var(--al-data-soft);border-radius:var(--al-radius-control);">
+      <div style="font-size:10px;font-weight:700;color:var(--al-data-strong);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px;">Resumen ejecutivo</div>
+      <div style="font-size:12px;color:var(--al-ink);line-height:1.6;">${d.resumenEjecutivo.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>')}</div>
       <button onclick="navigator.clipboard.writeText(${JSON.stringify(d.resumenEjecutivo || '')});toast('Copiado al portapapeles')"
-        style="margin-top:8px;font-size:11px;padding:3px 10px;border:1px solid #0d7a52;color:#0d7a52;background:transparent;border-radius:99px;cursor:pointer;">
+        style="margin-top:8px;font-size:11px;padding:3px 10px;border:1px solid var(--al-data-strong);color:var(--al-data-strong);background:transparent;border-radius:99px;cursor:pointer;">
         Copiar
       </button>
     </div>`
     : '';
 
   return `
-    <div style="font-size:11px;color:var(--ink-faint);margin-bottom:10px;display:flex;align-items:center;flex-wrap:wrap;gap:6px;">
+    <div style="font-size:11px;color:var(--al-ink-3);margin-bottom:10px;display:flex;align-items:center;flex-wrap:wrap;gap:6px;">
       <span>${generadoLabel}</span>${fromCacheBadge}${newRespsBadge}
       <button onclick="exportAnalisisPDF('${tid}')"
-        style="margin-left:auto;font-size:11px;padding:3px 10px;border-radius:6px;border:1.5px solid #dce6ff;background:white;color:#1a4fd6;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:4px;">
+        style="margin-left:auto;font-size:11px;padding:3px 10px;border-radius:6px;border:1.5px solid var(--al-track);background:var(--al-card);color:var(--al-ink);cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:4px;">
         ↓ Descargar informe
       </button>
     </div>
@@ -394,26 +386,26 @@ export function renderCommentsPanel(tid, cycleFilter) {
   );
   const grouped = groupCommentsBySection(teamResps);
   if (!grouped.length)
-    return '<div style="padding:12px 0;font-size:13px;color:var(--ink-faint);text-align:center;">Sin comentarios para este filtro.</div>';
+    return '<div style="padding:12px 0;font-size:13px;color:var(--al-ink-3);text-align:center;">Sin comentarios para este filtro.</div>';
 
   return grouped
     .map(
       ({ secTitle, secColor, comments }) => `
     <div style="margin-bottom:16px;">
-      <div style="font-size:10px;font-weight:700;color:${secColor};text-transform:uppercase;
+      <div style="font-size:10px;font-weight:700;color:var(--al-ink-2);text-transform:uppercase;
         letter-spacing:0.06em;margin-bottom:8px;padding-bottom:5px;
-        border-bottom:2px solid ${secColor}25;display:flex;align-items:center;gap:6px;">
+        border-bottom:2px solid var(--al-line);display:flex;align-items:center;gap:6px;">
         ${secTitle}
-        <span style="background:${secColor}18;color:${secColor};font-size:9px;font-weight:700;
+        <span style="background:var(--al-track);color:var(--al-ink-2);font-size:9px;font-weight:700;
           padding:1px 6px;border-radius:99px;">${comments.length}</span>
       </div>
       ${comments
         .map(
           (c) => `
-        <div style="background:${secColor}0d;border-left:3px solid ${secColor}55;border-radius:0 6px 6px 0;
+        <div style="background:var(--al-paper);border-left:3px solid var(--al-line);border-radius:0 6px 6px 0;
           padding:8px 12px;margin-bottom:6px;">
-          ${c.rol ? `<span style="font-size:10px;font-weight:700;color:${secColor};opacity:0.85;display:block;margin-bottom:3px;">${c.rol.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</span>` : ''}
-          <span style="font-size:12px;color:var(--ink);line-height:1.5;font-style:italic;">"${c.text.replace(/</g, '&lt;').replace(/>/g, '&gt;')}"</span>
+          ${c.rol ? `<span style="font-size:10px;font-weight:700;color:var(--al-ink-2);opacity:0.85;display:block;margin-bottom:3px;">${c.rol.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</span>` : ''}
+          <span style="font-size:12px;color:var(--al-ink);line-height:1.5;font-style:italic;">"${c.text.replace(/</g, '&lt;').replace(/>/g, '&gt;')}"</span>
         </div>`
         )
         .join('')}
@@ -435,7 +427,7 @@ export function renderQuestionDetail(tid, selectedRole) {
     .filter((r) => selectedRole === 'Todos' || r.fields.Rol === selectedRole);
 
   if (!teamResps.length) {
-    return `<div style="padding:12px 0;font-size:13px;color:var(--ink-faint);text-align:center;">Sin respuestas para este filtro.</div>`;
+    return `<div style="padding:12px 0;font-size:13px;color:var(--al-ink-3);text-align:center;">Sin respuestas para este filtro.</div>`;
   }
 
   // Calcular promedio % por dimensión para detectar inconsistencias score-comentario
@@ -451,7 +443,7 @@ export function renderQuestionDetail(tid, selectedRole) {
 
   return SECTIONS.map((sec) => {
     const dim = DIMS.find((d) => d.key === sec.id);
-    const color = dim ? dim.color : '#374151';
+    const color = 'var(--al-ink)';
 
     const questions = sec.questions
       .map((q, qi) => {
@@ -469,24 +461,24 @@ export function renderQuestionDetail(tid, selectedRole) {
             const isTop = c > 0 && c === Math.max(...counts);
             return `
           <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;">
-            <span style="font-size:10px;color:var(--ink-faint);width:12px;flex-shrink:0;text-align:right;">${i + 1}</span>
-            <div style="flex:1;background:#f3f4f6;border-radius:3px;height:9px;overflow:hidden;">
-              <div style="width:${widthPct}%;height:100%;background:${isTop ? color : color + '55'};border-radius:3px;"></div>
+            <span style="font-size:10px;color:var(--al-ink-3);width:12px;flex-shrink:0;text-align:right;">${i + 1}</span>
+            <div style="flex:1;background:var(--al-track);border-radius:3px;height:9px;overflow:hidden;">
+              <div style="width:${widthPct}%;height:100%;background:${isTop ? 'var(--al-data-line)' : 'var(--al-ink-3)'};border-radius:3px;"></div>
             </div>
-            <span style="font-size:10px;color:var(--ink-faint);width:20px;flex-shrink:0;">${c}</span>
+            <span style="font-size:10px;color:var(--al-ink-3);width:20px;flex-shrink:0;">${c}</span>
           </div>`;
           })
           .join('');
 
         const polarizedBadge = isPolarized(counts)
-          ? `<span style="display:inline-block;background:#fef3c7;color:#92400e;font-size:9px;font-weight:700;
+          ? `<span style="display:inline-block;background:var(--al-action-soft);color:var(--al-on-action-soft);font-size:9px;font-weight:700;
             text-transform:uppercase;letter-spacing:0.05em;padding:2px 6px;border-radius:10px;
             margin-left:6px;vertical-align:middle;">Opiniones divididas</span>`
           : '';
 
         return `
         <div style="margin-bottom:14px;">
-          <div style="font-size:11px;font-weight:500;color:var(--ink);margin-bottom:6px;line-height:1.45;">
+          <div style="font-size:11px;font-weight:500;color:var(--al-ink);margin-bottom:6px;line-height:1.45;">
             P${qi + 1}. ${q.text}${polarizedBadge}
           </div>
           ${bars}
@@ -500,21 +492,21 @@ export function renderQuestionDetail(tid, selectedRole) {
 
     const commentBadge =
       secCommentItems.length > 0
-        ? `<span style="display:inline-block;background:${color}18;color:${color};font-size:9px;font-weight:700;
+        ? `<span style="display:inline-block;background:var(--al-track);color:${color};font-size:9px;font-weight:700;
           padding:1px 6px;border-radius:99px;margin-left:6px;vertical-align:middle;">
           ${secCommentItems.length} comentario${secCommentItems.length !== 1 ? 's' : ''}
         </span>`
         : '';
 
     const riskBadge = _commentRisks[sec.id]
-      ? `<span style="display:inline-block;background:#fef3c7;color:#92400e;font-size:9px;font-weight:700;
+      ? `<span style="display:inline-block;background:var(--al-action-soft);color:var(--al-on-action-soft);font-size:9px;font-weight:700;
           padding:2px 6px;border-radius:10px;margin-left:6px;vertical-align:middle;"
           title="Score alto pero comentarios con señales de alerta — revisar comentarios">⚠ Señal oculta</span>`
       : '';
 
     const nonTechBadge =
       sec.id === 'tecnico' && _isNonTechTeam
-        ? `<span style="display:inline-block;background:#eef2ff;color:#1a4fd6;font-size:9px;font-weight:700;
+        ? `<span style="display:inline-block;background:var(--al-track);color:var(--al-ink);font-size:9px;font-weight:700;
           padding:2px 6px;border-radius:10px;margin-left:6px;vertical-align:middle;"
           title="Equipo no-software: preguntas de calidad de proceso">No-software</span>`
         : '';
@@ -522,17 +514,17 @@ export function renderQuestionDetail(tid, selectedRole) {
     const commentsHtml =
       secCommentItems.length > 0
         ? `
-      <div style="margin-top:14px;padding-top:12px;border-top:1px solid ${color}20;">
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--al-line);">
         <div style="font-size:10px;font-weight:700;color:${color};text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">
           Comentarios (${secCommentItems.length})
         </div>
         ${secCommentItems
           .map(
             (c) => `
-          <div style="background:${color}0d;border-left:3px solid ${color}55;border-radius:0 6px 6px 0;
+          <div style="background:var(--al-paper);border-left:3px solid var(--al-line);border-radius:0 6px 6px 0;
             padding:8px 12px;margin-bottom:6px;">
             ${c.rol ? `<span style="font-size:10px;font-weight:700;color:${color};opacity:0.85;display:block;margin-bottom:3px;">${c.rol.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</span>` : ''}
-            <span style="font-size:12px;color:var(--ink);line-height:1.5;font-style:italic;">"${c.text.replace(/</g, '&lt;').replace(/>/g, '&gt;')}"</span>
+            <span style="font-size:12px;color:var(--al-ink);line-height:1.5;font-style:italic;">"${c.text.replace(/</g, '&lt;').replace(/>/g, '&gt;')}"</span>
           </div>`
           )
           .join('')}
@@ -543,293 +535,13 @@ export function renderQuestionDetail(tid, selectedRole) {
       <div style="margin-bottom:18px;">
         <div style="font-size:10px;font-weight:700;color:${color};text-transform:uppercase;
           letter-spacing:0.06em;margin-bottom:10px;padding-bottom:5px;
-          border-bottom:2px solid ${color}25;">
+          border-bottom:2px solid var(--al-line);">
           ${sec.title}${commentBadge}${riskBadge}${nonTechBadge}
         </div>
         ${questions}
         ${commentsHtml}
       </div>`;
   }).join('');
-}
-
-// ── Radar charts ─────────────────────────────────────────────────
-export function initRadarCharts() {
-  if (state.activeTab !== 'analysis') return;
-  if (typeof Chart === 'undefined') return;
-
-  const labels = DIMS.map((d) => d.label);
-  const colors = DIMS.map((d) => d.color);
-
-  Object.keys(window._radarData || {}).forEach((tid) => {
-    const canvas = document.getElementById('radar-' + tid);
-    if (!canvas) return;
-
-    // Destruir instancia previa si existe (re-renders)
-    const existing = Chart.getChart(canvas);
-    if (existing) existing.destroy();
-
-    const { values, benchmark } = window._radarData[tid];
-
-    const datasets = [
-      {
-        label: 'Equipo',
-        data: values,
-        backgroundColor: 'rgba(26, 86, 219, 0.10)',
-        borderColor: 'rgba(26, 86, 219, 0.75)',
-        borderWidth: 2,
-        pointBackgroundColor: colors,
-        pointBorderColor: '#fff',
-        pointBorderWidth: 1.5,
-        pointRadius: 4,
-        pointHoverRadius: 5,
-      },
-    ];
-
-    if (benchmark) {
-      datasets.push({
-        label: 'Promedio org',
-        data: benchmark,
-        backgroundColor: 'transparent',
-        borderColor: 'rgba(107, 114, 128, 0.50)',
-        borderWidth: 1.5,
-        borderDash: [4, 3],
-        pointRadius: 0,
-        pointHoverRadius: 3,
-        pointHoverBackgroundColor: 'rgba(107, 114, 128, 0.7)',
-      });
-    }
-
-    new Chart(canvas, {
-      type: 'radar',
-      data: { labels, datasets },
-      options: {
-        responsive: true,
-        maintainAspectRatio: true,
-        scales: {
-          r: {
-            min: 0,
-            max: 100,
-            ticks: { stepSize: 25, display: false, backdropColor: 'transparent' },
-            grid: { color: 'rgba(0,0,0,0.07)' },
-            angleLines: { color: 'rgba(0,0,0,0.07)' },
-            pointLabels: {
-              font: { size: 11, family: "'DM Sans', sans-serif" },
-              color: '#374151',
-            },
-          },
-        },
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            callbacks: {
-              label: (ctx) => ` ${ctx.raw}%`,
-            },
-          },
-        },
-        animation: { duration: 350 },
-      },
-    });
-  });
-
-  // Radar de comparación multi-equipo
-  const compareCanvas = document.getElementById('radar-compare');
-  if (compareCanvas && window._compareData && window._compareData.teams.length >= 2) {
-    const existingCompare = Chart.getChart(compareCanvas);
-    if (existingCompare) existingCompare.destroy();
-    new Chart(compareCanvas, {
-      type: 'radar',
-      data: {
-        labels,
-        datasets: window._compareData.teams.map((t) => ({
-          label: t.name,
-          data: t.values,
-          backgroundColor: t.color + '18',
-          borderColor: t.color,
-          borderWidth: 2,
-          pointBackgroundColor: t.color,
-          pointBorderColor: '#fff',
-          pointBorderWidth: 1.5,
-          pointRadius: 3,
-          pointHoverRadius: 4,
-        })),
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: true,
-        scales: {
-          r: {
-            min: 0,
-            max: 100,
-            ticks: { stepSize: 25, display: false, backdropColor: 'transparent' },
-            grid: { color: 'rgba(0,0,0,0.07)' },
-            angleLines: { color: 'rgba(0,0,0,0.07)' },
-            pointLabels: {
-              font: { size: 10, family: "'DM Sans', sans-serif" },
-              color: '#374151',
-            },
-          },
-        },
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            callbacks: {
-              label: (ctx) => ` ${ctx.dataset.label}: ${ctx.raw}%`,
-            },
-          },
-        },
-        animation: { duration: 350 },
-      },
-    });
-  }
-}
-
-// ── Evolution trend chart ─────────────────────────────────────────
-export function initEvolutionTrendChart() {
-  if (state.activeTab !== 'evolution') return;
-  if (typeof Chart === 'undefined') return;
-  if (!window._evolTrendData) return;
-
-  const canvas = document.getElementById('evo-trend-canvas');
-  if (!canvas) return;
-
-  const existing = Chart.getChart(canvas);
-  if (existing) existing.destroy();
-
-  new Chart(canvas, {
-    type: 'line',
-    data: {
-      labels: window._evolTrendData.labels,
-      datasets: window._evolTrendData.datasets.map((ds) => ({
-        label: ds.label,
-        data: ds.values,
-        borderColor: ds.color,
-        backgroundColor: ds.color + '18',
-        borderWidth: 2,
-        pointBackgroundColor: ds.color,
-        pointBorderColor: '#fff',
-        pointBorderWidth: 1.5,
-        pointRadius: 4,
-        pointHoverRadius: 5,
-        tension: 0.3,
-        fill: false,
-      })),
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      scales: {
-        y: {
-          min: 0,
-          max: 100,
-          ticks: {
-            stepSize: 25,
-            callback: (v) => v + '%',
-            font: { size: 11, family: "'DM Sans', sans-serif" },
-            color: '#6b7280',
-          },
-          grid: { color: 'rgba(0,0,0,0.06)' },
-        },
-        x: {
-          ticks: {
-            font: { size: 11, family: "'DM Sans', sans-serif" },
-            color: '#6b7280',
-          },
-          grid: { display: false },
-        },
-      },
-      plugins: {
-        legend: {
-          display: true,
-          position: 'bottom',
-          labels: {
-            font: { size: 11, family: "'DM Sans', sans-serif" },
-            usePointStyle: true,
-            pointStyleWidth: 8,
-            padding: 14,
-          },
-        },
-        tooltip: {
-          callbacks: {
-            label: (ctx) => ` ${ctx.dataset.label}: ${ctx.raw}%`,
-          },
-        },
-      },
-      animation: { duration: 350 },
-    },
-  });
-}
-
-// ── Tendencia org por ciclo ───────────────────────────────────────
-export function initOrgTrendChart() {
-  if (state.activeTab !== 'analysis') return;
-  if (typeof Chart === 'undefined') return;
-  if (!window._orgTrendData) return;
-
-  const canvas = document.getElementById('org-trend-canvas');
-  if (!canvas) return;
-
-  const existing = Chart.getChart(canvas);
-  if (existing) existing.destroy();
-
-  const { labels, values } = window._orgTrendData;
-  new Chart(canvas, {
-    type: 'line',
-    data: {
-      labels,
-      datasets: [
-        {
-          label: 'Score promedio org.',
-          data: values,
-          borderColor: '#1a4fd6',
-          backgroundColor: '#1a4fd618',
-          borderWidth: 2.5,
-          pointBackgroundColor: '#1a4fd6',
-          pointBorderColor: '#fff',
-          pointBorderWidth: 2,
-          pointRadius: 5,
-          pointHoverRadius: 6,
-          tension: 0.3,
-          fill: true,
-        },
-      ],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      scales: {
-        y: {
-          min: 0,
-          max: 100,
-          ticks: {
-            stepSize: 25,
-            callback: (v) => v + '%',
-            font: { size: 11, family: "'DM Sans', sans-serif" },
-            color: '#6b7280',
-          },
-          grid: { color: 'rgba(0,0,0,0.06)' },
-        },
-        x: {
-          ticks: {
-            font: { size: 11, family: "'DM Sans', sans-serif" },
-            color: '#6b7280',
-          },
-          grid: { display: false },
-        },
-      },
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          callbacks: {
-            label: (ctx) => {
-              const pt = window._orgTrendData.points[ctx.dataIndex];
-              return ` ${ctx.raw}%  ·  ${pt.count} resp. · ${pt.teamCount} equipo${pt.teamCount !== 1 ? 's' : ''}`;
-            },
-          },
-        },
-      },
-      animation: { duration: 350 },
-    },
-  });
 }
 
 // ── Render ───────────────────────────────────────────────────────
@@ -852,14 +564,14 @@ export function renderLogin() {
           onkeydown="if(event.key==='Enter')login()"/>
       </div>
       <div id="loginError" class="login-error"></div>
-      ${state.loginMessage ? `<div style="font-size:13px;color:var(--amber);background:var(--amber-light);padding:8px 12px;border-radius:var(--radius-sm);margin-top:8px;">${state.loginMessage}</div>` : ''}
+      ${state.loginMessage ? `<div style="font-size:13px;color:var(--al-on-action-soft);background:var(--al-action-soft);padding:8px 12px;border-radius:var(--al-radius-control);margin-top:8px;">${state.loginMessage}</div>` : ''}
       <div style="margin-top:16px;"><button class="btn primary" onclick="login()" id="loginBtn">Ingresar →</button></div>
     </div>`;
 }
 
 export function renderShell() {
   const userLabel = state.currentUserName
-    ? `<span style="font-size:12px;color:var(--ink-faint);margin-right:4px;">${state.currentUserName}</span>`
+    ? `<span style="font-size:12px;color:var(--al-ink-3);margin-right:4px;">${state.currentUserName}</span>`
     : '';
   return `
     <div class="tab-bar">
@@ -927,18 +639,18 @@ export function renderParticipationPanel(tid, cycleFilter) {
       const isSingle = SINGLE_PERSON_ROLES.has(r);
       const isValid = n >= MIN_ROLE_RESPONSES;
       const badge = isSingle
-        ? `<span style="font-size:10px;color:var(--ink-faint);flex-shrink:0;">—</span>`
+        ? `<span style="font-size:10px;color:var(--al-ink-3);flex-shrink:0;">—</span>`
         : isValid
-          ? `<span style="font-size:10px;color:#0d7a52;font-weight:600;flex-shrink:0;">✓ Válido</span>`
-          : `<span style="font-size:10px;color:#a05c0a;font-weight:600;flex-shrink:0;">⚠ Mín. ${MIN_ROLE_RESPONSES}</span>`;
-      const barColor = isSingle ? '#9198aa' : isValid ? '#0d7a52' : '#f59e0b';
+          ? `<span style="font-size:10px;color:var(--al-data-strong);font-weight:600;flex-shrink:0;">✓ Válido</span>`
+          : `<span style="font-size:10px;color:var(--al-on-action-soft);font-weight:600;flex-shrink:0;">⚠ Mín. ${MIN_ROLE_RESPONSES}</span>`;
+      const barColor = isSingle ? 'var(--al-ink-3)' : isValid ? 'var(--al-data-strong)' : 'var(--al-on-action-soft)';
       return `
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
-        <div style="font-size:11px;color:var(--ink);min-width:108px;flex-shrink:0;">${r}</div>
-        <div style="flex:1;height:5px;background:var(--surface-3);border-radius:99px;overflow:hidden;">
+        <div style="font-size:11px;color:var(--al-ink);min-width:108px;flex-shrink:0;">${r}</div>
+        <div style="flex:1;height:5px;background:var(--al-line);border-radius:99px;overflow:hidden;">
           <div style="width:${barPct}%;height:100%;background:${barColor};border-radius:99px;"></div>
         </div>
-        <div style="font-size:11px;color:var(--ink-faint);min-width:42px;text-align:right;flex-shrink:0;">${n} resp.</div>
+        <div style="font-size:11px;color:var(--al-ink-3);min-width:42px;text-align:right;flex-shrink:0;">${n} resp.</div>
         ${badge}
       </div>`;
     })
@@ -948,14 +660,14 @@ export function renderParticipationPanel(tid, cycleFilter) {
   const fastBadge =
     fastCount > 0
       ? `<span title="${fastCount} respuesta${fastCount !== 1 ? 's' : ''} completada${fastCount !== 1 ? 's' : ''} en menos de 3 minutos — revisar calidad del dato"
-        style="font-size:10px;font-weight:600;color:#a05c0a;background:#fdefd6;border-radius:99px;padding:2px 8px;flex-shrink:0;cursor:default;">
+        style="font-size:10px;font-weight:600;color:var(--al-on-action-soft);background:var(--al-action-soft);border-radius:99px;padding:2px 8px;flex-shrink:0;cursor:default;">
         ⚡ ${fastCount} rápida${fastCount !== 1 ? 's' : ''}
       </span>`
       : '';
 
   return `
-    <div class="no-print" style="background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 14px;margin-bottom:10px;">
-      <div style="font-size:10px;font-weight:600;color:var(--ink-faint);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+    <div class="no-print" style="background:var(--al-track);border:1px solid var(--al-line);border-radius:var(--al-radius-control);padding:10px 14px;margin-bottom:10px;">
+      <div style="font-size:10px;font-weight:600;color:var(--al-ink-3);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
         <span>Participación · ${cycleLabel} · ${total} respuesta${total !== 1 ? 's' : ''}</span>
         ${fastBadge}
       </div>
@@ -973,11 +685,11 @@ export function renderCadenceBanner() {
   if (weeksSinceLast < state.assessmentCadenceWeeks) return '';
   const wLabel = weeksSinceLast === 1 ? '1 semana' : `${weeksSinceLast} semanas`;
   const cLabel = state.assessmentCadenceWeeks === 1 ? '1 semana' : `${state.assessmentCadenceWeeks} semanas`;
-  return `<div style="background:var(--amber-light);border-bottom:1px solid #e0c06a;padding:11px 20px;font-size:13px;color:var(--amber);display:flex;align-items:center;gap:8px;">
+  return `<div style="background:var(--al-action-soft);border-bottom:1px solid var(--al-on-action-soft);padding:11px 20px;font-size:13px;color:var(--al-on-action-soft);display:flex;align-items:center;gap:8px;">
     <span style="font-size:15px;">⏰</span>
     <span>Han pasado <strong>${wLabel}</strong> desde la última respuesta — cadencia configurada cada <strong>${cLabel}</strong>. ¿Ya abriste el nuevo ciclo?</span>
     <button onclick="setState({cadenceBannerDismissed:true})" title="Descartar"
-      style="margin-left:auto;background:none;border:none;cursor:pointer;font-size:18px;color:var(--amber);line-height:1;padding:0 2px;flex-shrink:0;">✕</button>
+      style="margin-left:auto;background:none;border:none;cursor:pointer;font-size:18px;color:var(--al-on-action-soft);line-height:1;padding:0 2px;flex-shrink:0;">✕</button>
   </div>`;
 }
 
@@ -1014,7 +726,7 @@ export function renderAnalysis() {
       <div class="stat-card"><div class="stat-num">${state.responses.length}</div><div class="stat-label">Respuestas</div></div>
       <div class="stat-card"><div class="stat-num">${withData.length}</div><div class="stat-label">Con datos</div></div>
       <div class="stat-card">
-        <div class="stat-num" style="color:${orgLevel ? orgLevel.color : 'var(--ink-faint)'}">
+        <div class="stat-num" style="color:${orgLevel ? orgLevel.color : 'var(--al-ink-3)'}">
           ${compData.length ? orgAvg + '%' : '—'}
         </div>
         <div class="stat-label">${statLabel} · ${orgLevel ? orgLevel.label : 'Sin datos'}</div>
@@ -1024,7 +736,7 @@ export function renderAnalysis() {
   if (!withData.length) {
     return (
       stats +
-      `<div class="empty-state" style="border:1.5px solid var(--border);border-radius:var(--radius);background:white;">
+      `<div class="empty-state" style="border:1.5px solid var(--al-line);border-radius:var(--al-radius-card);background:var(--al-card);">
       Aún no hay respuestas. Comparte el assessment con los equipos para ver el análisis aquí.
     </div>`
     );
@@ -1052,7 +764,7 @@ export function renderAnalysis() {
   const cyclePills = availCycles.length
     ? `
     <div class="no-print" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:20px;">
-      <span style="font-size:11px;font-weight:600;color:var(--ink-faint);text-transform:uppercase;letter-spacing:0.06em;">Ciclo</span>
+      <span style="font-size:11px;font-weight:600;color:var(--al-ink-3);text-transform:uppercase;letter-spacing:0.06em;">Ciclo</span>
       ${['Todos', ...availCycles]
         .map(
           (c) => `
@@ -1086,19 +798,19 @@ export function renderAnalysis() {
                 (rs) => `
         <div class="org-row">
           <div class="org-name">${rs.role}</div>
-          <div class="org-bar-wrap"><div class="org-bar" style="width:${rs.avg}%;background:${rs.level.color}"></div></div>
+          <div class="org-bar-wrap"><div class="org-bar" style="width:${rs.avg}%;background:var(--al-ink)"></div></div>
           <div class="org-pct">${rs.avg}%</div>
-          <span class="org-badge" style="background:${rs.level.bg};color:${rs.level.color}">${rs.level.label}</span>
-          <span style="font-size:11px;color:var(--ink-faint);flex-shrink:0;min-width:52px;text-align:right;">${rs.count} resp.</span>
+          <span class="org-badge" style="background:var(--al-data-soft);color:var(--al-ink)">${rs.level.label}</span>
+          <span style="font-size:11px;color:var(--al-ink-3);flex-shrink:0;min-width:52px;text-align:right;">${rs.count} resp.</span>
         </div>`
               )
               .join('')
-          : `<div style="font-size:13px;color:var(--ink-faint);padding:8px 0;">Ningún rol alcanza el mínimo de ${MIN_ROLE_RESPONSES} respuestas.</div>`
+          : `<div style="font-size:13px;color:var(--al-ink-3);padding:8px 0;">Ningún rol alcanza el mínimo de ${MIN_ROLE_RESPONSES} respuestas.</div>`
       }
       ${
         hiddenOrgRoles.length
           ? `
-        <div style="font-size:11px;color:var(--ink-faint);margin-top:10px;padding-top:8px;border-top:1px solid var(--border);">
+        <div style="font-size:11px;color:var(--al-ink-3);margin-top:10px;padding-top:8px;border-top:1px solid var(--al-line);">
           ⚠ Desglose oculto para proteger el anonimato — menos de ${MIN_ROLE_RESPONSES} respuestas:
           ${hiddenOrgRoles.map((r) => `<strong>${r.role}</strong> (${r.count})`).join(', ')}.
         </div>`
@@ -1125,13 +837,13 @@ export function renderAnalysis() {
     otroCount > 0
       ? `
     <div class="no-print" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:20px;">
-      <span style="font-size:11px;font-weight:600;color:var(--ink-faint);text-transform:uppercase;letter-spacing:0.06em;">Otro</span>
+      <span style="font-size:11px;font-weight:600;color:var(--al-ink-3);text-transform:uppercase;letter-spacing:0.06em;">Otro</span>
       <button class="role-pill ${state.excludeOtro ? 'active' : ''}"
-        style="${state.excludeOtro ? 'background:#fce8e8;color:#c0282a;border-color:#c0282a40;' : ''}"
+        style="${state.excludeOtro ? 'background:var(--al-action-soft);color:var(--al-on-action-soft);border-color:var(--al-on-action-soft);' : ''}"
         onclick="setState({excludeOtro:${!state.excludeOtro}})">
         ${state.excludeOtro ? '✓ ' : ''}Excluir "Otro" <span style="font-size:10px;opacity:0.65;">(${otroCount})</span>
       </button>
-      ${state.excludeOtro ? `<span style="font-size:12px;color:var(--ink-faint);">Promedios calculados sin respuestas "Otro"</span>` : ''}
+      ${state.excludeOtro ? `<span style="font-size:12px;color:var(--al-ink-3);">Promedios calculados sin respuestas "Otro"</span>` : ''}
     </div>`
       : '';
 
@@ -1148,13 +860,13 @@ export function renderAnalysis() {
                 (s) => `
             <div class="org-row">
               <div class="org-name" title="${s.name}">${s.name}</div>
-              <div class="org-bar-wrap"><div class="org-bar" style="width:${s.avgTotal}%;background:${s.level.color}"></div></div>
+              <div class="org-bar-wrap"><div class="org-bar" style="width:${s.avgTotal}%;background:var(--al-ink)"></div></div>
               <div class="org-pct">${s.avgTotal}%</div>
-              <span class="org-badge" style="background:${s.level.bg};color:${s.level.color}">${s.level.label}</span>
+              <span class="org-badge" style="background:var(--al-data-soft);color:var(--al-ink)">${s.level.label}</span>
             </div>`
               )
               .join('')
-          : `<div style="padding:16px 0;text-align:center;color:var(--ink-faint);font-size:13px;">No hay respuestas para los filtros seleccionados.</div>`
+          : `<div style="padding:16px 0;text-align:center;color:var(--al-ink-3);font-size:13px;">No hay respuestas para los filtros seleccionados.</div>`
       }
     </div>`;
 
@@ -1243,10 +955,10 @@ export function renderAnalysis() {
                   );
                   const hl =
                     avgH >= 70
-                      ? { label: 'Alta', color: '#0d7a52', bg: '#d4f0e5' }
+                      ? { label: 'Alta', color: 'var(--al-data-strong)', bg: 'var(--al-data-soft)' }
                       : avgH >= 40
-                        ? { label: 'Media', color: '#a05c0a', bg: '#fdefd6' }
-                        : { label: 'Baja', color: '#c0282a', bg: '#fce8e8' };
+                        ? { label: 'Media', color: 'var(--al-on-action-soft)', bg: 'var(--al-action-soft)' }
+                        : { label: 'Baja', color: 'var(--al-on-action-soft)', bg: 'var(--al-action-soft)' };
                   return `<span style="background:${hl.bg};color:${hl.color};font-size:10px;font-weight:700;padding:1px 7px;border-radius:99px;margin-left:6px;" title="Seguridad psicológica · ${healthResps.length} resp.">Salud ${hl.label} · ${avgH}%</span>`;
                 })()
               : '';
@@ -1265,7 +977,7 @@ export function renderAnalysis() {
                   state.recTexts[recKey] = `${d.label}: ` + getRec(d.key, ds.avgDims[d.key].pct, roleForRec);
                   return `
               <div class="rec-item" style="align-items:flex-start;">
-                <div class="rec-dot" style="background:${d.color};margin-top:5px;"></div>
+                <div class="rec-dot" style="background:var(--al-data-line);margin-top:5px;"></div>
                 <div class="rec-text" style="flex:1;">
                   ${isCrit ? `<span class="badge-critical no-print">Crítica</span>` : ''}<strong>${d.label}:</strong> ${getRec(d.key, ds.avgDims[d.key].pct, roleForRec)}
                   ${ctxNote ? `<div class="rec-context">⚑ ${ctxNote}</div>` : ''}
@@ -1275,7 +987,7 @@ export function renderAnalysis() {
                 })
                 .join('')
             : `<div class="rec-item">
-               <div class="rec-dot" style="background:#0d7a52"></div>
+               <div class="rec-dot" style="background:var(--al-data-strong)"></div>
                <div class="rec-text">Buen nivel en todas las dimensiones. Explorar métricas de flujo avanzadas (cycle time, throughput).</div>
              </div>`;
 
@@ -1320,10 +1032,10 @@ export function renderAnalysis() {
           const countBadge =
             activeCount !== null && state.cycleFilter === 'Todos'
               ? prevCount !== null && activeCount < prevCount
-                ? `<span style="font-size:10px;background:#fce8e8;color:#c0282a;padding:1px 7px;border-radius:99px;margin-left:6px;" title="${activeCycleName}: ${activeCount} resp. · ${prevCycleName}: ${prevCount} resp.">↓ ciclo activo: ${activeCount} resp.</span>`
+                ? `<span style="font-size:10px;background:var(--al-action-soft);color:var(--al-on-action-soft);padding:1px 7px;border-radius:99px;margin-left:6px;" title="${activeCycleName}: ${activeCount} resp. · ${prevCycleName}: ${prevCount} resp.">↓ ciclo activo: ${activeCount} resp.</span>`
                 : activeCount > 0
-                  ? `<span style="font-size:10px;background:#eef2ff;color:#1a4fd6;padding:1px 7px;border-radius:99px;margin-left:6px;">${activeCycleName}: ${activeCount} resp.</span>`
-                  : `<span style="font-size:10px;background:#f3f4f6;color:var(--ink-faint);padding:1px 7px;border-radius:99px;margin-left:6px;">${activeCycleName}: sin respuestas</span>`
+                  ? `<span style="font-size:10px;background:var(--al-track);color:var(--al-ink);padding:1px 7px;border-radius:99px;margin-left:6px;">${activeCycleName}: ${activeCount} resp.</span>`
+                  : `<span style="font-size:10px;background:var(--al-track);color:var(--al-ink-3);padding:1px 7px;border-radius:99px;margin-left:6px;">${activeCycleName}: sin respuestas</span>`
               : '';
 
           const team = state.teams.find((t) => t.id === tid);
@@ -1353,18 +1065,18 @@ export function renderAnalysis() {
                     c.workMode || null,
                   ].filter(Boolean);
                   if (!parts.length) return '';
-                  return `<div style="font-size:11px;color:var(--ink-faint);margin-top:2px;">${parts.join(' · ')}</div>`;
+                  return `<div style="font-size:11px;color:var(--al-ink-3);margin-top:2px;">${parts.join(' · ')}</div>`;
                 })()}
-                ${teamCat ? `<div style="margin-top:3px;"><span style="background:#f3f4f6;color:#374151;font-size:10px;font-weight:600;padding:1px 7px;border-radius:99px;">${teamCat}</span></div>` : ''}
+                ${teamCat ? `<div style="margin-top:3px;"><span style="background:var(--al-track);color:var(--al-ink);font-size:10px;font-weight:600;padding:1px 7px;border-radius:99px;">${teamCat}</span></div>` : ''}
               </div>
               <div class="tac-score">
-                <div class="tac-score-num" style="color:${ds.level.color}">${ds.avgTotal}%</div>
-                <span class="tac-level" style="background:${ds.level.bg};color:${ds.level.color}">${ds.level.label}</span>
+                <div class="tac-score-num" style="color:var(--al-ink)">${ds.avgTotal}%</div>
+                <span class="tac-level" style="background:var(--al-data-soft);color:var(--al-ink)">${ds.level.label}</span>
                 ${(() => {
                   if (radarBenchmark && benchmarkPool.length >= 2) {
                     const delta = ds.avgTotal - catOrgAvg;
                     const sign = delta > 0 ? '+' : '';
-                    const color = delta > 0 ? '#0d7a52' : delta < 0 ? '#c0282a' : '#6b7280';
+                    const color = delta > 0 ? 'var(--al-data-strong)' : delta < 0 ? 'var(--al-on-action-soft)' : 'var(--al-ink-2)';
                     const benchLabel = hasCatBenchmark ? teamCat.toLowerCase() : 'org';
                     return `<div style="font-size:10px;color:${color};margin-top:2px;text-align:right;font-weight:600;"
                       title="vs. promedio ${benchLabel} (${catOrgAvg}%)">${sign}${delta}% ${benchLabel}</div>`;
@@ -1376,10 +1088,10 @@ export function renderAnalysis() {
                   if (!m) return '';
                   const cfg =
                     m.direction === 'up'
-                      ? { icon: '↗', color: '#0d7a52', label: '+' + m.avg + ' pts/ciclo' }
+                      ? { icon: '↗', color: 'var(--al-data-strong)', label: '+' + m.avg + ' pts/ciclo' }
                       : m.direction === 'down'
-                        ? { icon: '↘', color: '#c0282a', label: m.avg + ' pts/ciclo' }
-                        : { icon: '→', color: '#6b7280', label: 'Estable' };
+                        ? { icon: '↘', color: 'var(--al-on-action-soft)', label: m.avg + ' pts/ciclo' }
+                        : { icon: '→', color: 'var(--al-ink-2)', label: 'Estable' };
                   return `<div style="font-size:10px;color:${cfg.color};margin-top:3px;text-align:right;font-weight:600;"
                     title="Momentum: delta promedio en los últimos ${m.cycles} ciclos">${cfg.icon} ${cfg.label}</div>`;
                 })()}
@@ -1388,7 +1100,7 @@ export function renderAnalysis() {
             <div class="role-filter no-print">${rolePills}</div>
             ${
               anonWarning
-                ? `<div class="no-print" style="background:#fef3c7;border:1.5px solid #f59e0b;border-radius:var(--radius-sm);padding:8px 12px;margin-bottom:10px;font-size:12px;color:#92400e;">
+                ? `<div class="no-print" style="background:var(--al-action-soft);border:1.5px solid var(--al-on-action-soft);border-radius:var(--al-radius-control);padding:8px 12px;margin-bottom:10px;font-size:12px;color:var(--al-on-action-soft);">
               ⚠ Solo ${filteredRoleCounts[selectedRole] || 0} respuesta${(filteredRoleCounts[selectedRole] || 0) !== 1 ? 's' : ''} de <strong>${selectedRole}</strong> en este ciclo. Con menos de ${MIN_ROLE_RESPONSES} respuestas, el desglose por rol puede comprometer el anonimato.
             </div>`
                 : ''
@@ -1399,15 +1111,15 @@ export function renderAnalysis() {
               const gapsExpanded = !!state.teamGapsExpanded[tid];
               const gapBody = gaps
                 .map((g) => {
-                  const severity = g.diff >= 40 ? '#c0282a' : '#a05c0a';
-                  const severityBg = g.diff >= 40 ? '#fce8e8' : '#fdefd6';
+                  const severity = g.diff >= 40 ? 'var(--al-on-action-soft)' : 'var(--al-on-action-soft)';
+                  const severityBg = g.diff >= 40 ? 'var(--al-action-soft)' : 'var(--al-action-soft)';
                   return `
-                  <div style="display:flex;align-items:baseline;gap:8px;padding:6px 0;border-bottom:1px solid ${g.dimColor}15;">
-                    <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${g.dimColor};flex-shrink:0;margin-top:3px;"></span>
-                    <div style="flex:1;font-size:12px;color:var(--ink);">
+                  <div style="display:flex;align-items:baseline;gap:8px;padding:6px 0;border-bottom:1px solid var(--al-line);">
+                    <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--al-ink);flex-shrink:0;margin-top:3px;"></span>
+                    <div style="flex:1;font-size:12px;color:var(--al-ink);">
                       <strong>${g.dimLabel}:</strong>
-                      ${g.roleHigh} <span style="font-weight:700;color:${g.dimColor};">${g.pctHigh}%</span>
-                      · ${g.roleLow} <span style="font-weight:700;color:${g.dimColor};">${g.pctLow}%</span>
+                      ${g.roleHigh} <span style="font-weight:700;color:var(--al-ink);">${g.pctHigh}%</span>
+                      · ${g.roleLow} <span style="font-weight:700;color:var(--al-ink);">${g.pctLow}%</span>
                     </div>
                     <span style="background:${severityBg};color:${severity};font-size:10px;font-weight:700;
                       padding:2px 7px;border-radius:99px;white-space:nowrap;flex-shrink:0;">${g.diff} pts</span>
@@ -1417,12 +1129,12 @@ export function renderAnalysis() {
               return `
                 <div class="collapse-section no-print">
                   <button class="collapse-toggle" onclick="toggleTeamGaps('${tid}')"
-                    style="background:#fff8ed;border-color:#f59e0b;">
-                    <span class="collapse-toggle-label" style="color:#92400e;">
+                    style="background:var(--al-action-soft);border-color:var(--al-on-action-soft);">
+                    <span class="collapse-toggle-label" style="color:var(--al-on-action-soft);">
                       ⚡ Brechas de percepción detectadas
-                      <span class="collapse-count" style="background:#f59e0b;color:#fff;">${gaps.length}</span>
+                      <span class="collapse-count" style="background:var(--al-on-action-soft);color:var(--al-card);">${gaps.length}</span>
                     </span>
-                    <span class="collapse-chevron" style="color:#92400e;">${gapsExpanded ? '▲' : '▼'}</span>
+                    <span class="collapse-chevron" style="color:var(--al-on-action-soft);">${gapsExpanded ? '▲' : '▼'}</span>
                   </button>
                   ${gapsExpanded ? `<div class="collapse-body" style="padding-top:4px;">${gapBody}</div>` : ''}
                 </div>`;
@@ -1448,8 +1160,8 @@ export function renderAnalysis() {
                 const gap = gapMap.get(d.key);
                 const gapBadge = gap
                   ? `<span style="font-size:9px;font-weight:700;padding:1px 5px;border-radius:99px;
-                      background:${gap.diff >= 40 ? '#fce8e8' : '#fdefd6'};
-                      color:${gap.diff >= 40 ? '#c0282a' : '#a05c0a'};
+                      background:${gap.diff >= 40 ? 'var(--al-action-soft)' : 'var(--al-action-soft)'};
+                      color:${gap.diff >= 40 ? 'var(--al-on-action-soft)' : 'var(--al-on-action-soft)'};
                       margin-left:4px;white-space:nowrap;"
                       title="${gap.roleHigh}: ${gap.pctHigh}% · ${gap.roleLow}: ${gap.pctLow}%">⚡ ${gap.diff}pts</span>`
                   : '';
@@ -1459,12 +1171,12 @@ export function renderAnalysis() {
                     <span style="display:flex;align-items:center;gap:4px;"><span class="dim-pct-label">${dp.pct}%</span>${vsBadge}</span>
                   </div>
                   <div class="dim-bar-wrap">
-                    <div class="dim-bar" style="width:${dp.pct}%;background:${d.color}"></div>
+                    <div class="dim-bar" style="width:${dp.pct}%;background:var(--al-data-line)"></div>
                   </div>
                   ${
                     disp
                       ? `<div style="display:flex;justify-content:space-between;margin-top:2px;">
-                    <span style="font-size:10px;color:var(--ink-faint);">Rango: ${disp.min}%–${disp.max}%</span>
+                    <span style="font-size:10px;color:var(--al-ink-3);">Rango: ${disp.min}%–${disp.max}%</span>
                     <span style="font-size:10px;color:${disp.align.color};">±${disp.sd}%</span>
                   </div>`
                       : ''
@@ -1498,51 +1210,51 @@ export function renderAnalysis() {
                         ? state.aiContext[aiKey]
                         : (aiEntry && aiEntry.data && aiEntry.data.contextoCoach) || '';
                     const aiBadge = isLoading
-                      ? `<span class="collapse-count" style="background:#1a4fd6;color:#fff;">…</span>`
+                      ? `<span class="collapse-count" style="background:var(--al-ink);color:var(--al-card);">…</span>`
                       : hasData
-                        ? `<span class="collapse-count" style="background:#d4f0e5;color:#0d7a52;">✓</span>`
+                        ? `<span class="collapse-count" style="background:var(--al-data-soft);color:var(--al-data-strong);">✓</span>`
                         : hasError
-                          ? `<span class="collapse-count" style="background:#fce8e8;color:#c0282a;">!</span>`
+                          ? `<span class="collapse-count" style="background:var(--al-action-soft);color:var(--al-on-action-soft);">!</span>`
                           : '';
                     return `
               <div class="collapse-section no-print">
-                <button class="collapse-toggle" onclick="toggleTeamAI('${tid}')" style="color:#1a4fd6;">
-                  <span class="collapse-toggle-label" style="color:#1a4fd6;">Análisis con IA ${aiBadge}</span>
+                <button class="collapse-toggle" onclick="toggleTeamAI('${tid}')" style="color:var(--al-ink);">
+                  <span class="collapse-toggle-label" style="color:var(--al-ink);">Análisis con IA ${aiBadge}</span>
                   <span class="collapse-chevron">${aiExpanded ? '▲' : '▼'}</span>
                 </button>
               ${
                 aiExpanded
                   ? `<div class="collapse-body">
-              <div style="border:1.5px solid #dce6ff;border-radius:var(--radius-sm);overflow:hidden;">
-                <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:#f0f5ff;">
-                  <span style="font-size:12px;font-weight:700;color:#1a4fd6;">Analizar con IA</span>
+              <div style="border:1.5px solid var(--al-track);border-radius:var(--al-radius-control);overflow:hidden;">
+                <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--al-track);">
+                  <span style="font-size:12px;font-weight:700;color:var(--al-ink);">Analizar con IA</span>
                   <button
                     onclick="${!btnDisabled ? `callAnalyzeTeamWithClaude('${tid}')` : ''}"
                     ${btnDisabled ? 'disabled' : ''}
                     ${!canAnalyze ? 'title="Se necesitan al menos 3 respuestas"' : ''}
                     style="font-size:11px;padding:4px 14px;border-radius:99px;cursor:${btnDisabled ? 'not-allowed' : 'pointer'};
-                      border:1.5px solid ${btnDisabled ? '#e5e7eb' : '#1a4fd6'};
-                      color:${btnDisabled ? '#9ca3af' : '#fff'};
-                      background:${btnDisabled ? 'transparent' : '#1a4fd6'};">
+                      border:1.5px solid ${btnDisabled ? 'var(--al-line)' : 'var(--al-ink)'};
+                      color:${btnDisabled ? 'var(--al-ink-3)' : 'var(--al-card)'};
+                      background:${btnDisabled ? 'transparent' : 'var(--al-ink)'};">
                     ${btnLabel}
                   </button>
                 </div>
-                <div style="padding:10px 14px;border-top:1px solid #dce6ff;background:#f8fbff;">
-                  <label style="font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-faint);display:block;margin-bottom:5px;">
+                <div style="padding:10px 14px;border-top:1px solid var(--al-track);background:var(--al-track);">
+                  <label style="font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--al-ink-3);display:block;margin-bottom:5px;">
                     Contexto para el análisis <span style="font-weight:400;text-transform:none;letter-spacing:0">(opcional)</span>
                   </label>
                   <textarea
                     rows="2"
                     placeholder="Ej: El equipo cambió de Scrum Master hace 3 semanas. Están bajo presión de un deadline externo en mayo."
                     oninput="updateAiCtx('${aiKey}', this.value)"
-                    style="width:100%;border:1.5px solid #dce6ff;border-radius:6px;padding:7px 10px;font-size:12px;font-family:inherit;color:var(--ink);background:white;resize:vertical;outline:none;min-height:52px;"
+                    style="width:100%;border:1.5px solid var(--al-track);border-radius:6px;padding:7px 10px;font-size:12px;font-family:inherit;color:var(--al-ink);background:var(--al-card);resize:vertical;outline:none;min-height:52px;"
                   >${e(ctxVal)}</textarea>
-                  <div style="margin-top:10px;padding-top:10px;border-top:1px dashed #dce6ff;">
-                    <label style="font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-faint);display:block;margin-bottom:4px;">
+                  <div style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--al-track);">
+                    <label style="font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--al-ink-3);display:block;margin-bottom:4px;">
                       Documento adicional <span style="font-weight:400;text-transform:none;letter-spacing:0">(opcional, solo .docx)</span>
                     </label>
                     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                      <label style="display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:6px;border:1.5px solid #dce6ff;background:white;font-size:12px;color:var(--ink-muted);cursor:pointer;font-family:inherit;">
+                      <label style="display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:6px;border:1.5px solid var(--al-track);background:var(--al-card);font-size:12px;color:var(--al-ink-2);cursor:pointer;font-family:inherit;">
                         📎 Adjuntar .docx
                         <input id="docx-input-${aiKey.replace(/[^a-zA-Z0-9]/g, '_')}"
                           type="file" accept=".docx"
@@ -1552,19 +1264,19 @@ export function renderAnalysis() {
                       ${
                         state.aiDocContext[aiKey]
                           ? `<button onclick="removeDocxUpload('${aiKey}')"
-                            style="font-size:11px;padding:4px 10px;border-radius:6px;border:1.5px solid #fce8e8;background:#fce8e8;color:#c0282a;cursor:pointer;font-family:inherit;">
+                            style="font-size:11px;padding:4px 10px;border-radius:6px;border:1.5px solid var(--al-action-soft);background:var(--al-action-soft);color:var(--al-on-action-soft);cursor:pointer;font-family:inherit;">
                             ✕ Quitar
                           </button>`
                           : ''
                       }
                     </div>
-                    <p style="font-size:11px;color:var(--ink-faint);margin:5px 0 0;line-height:1.5;">
+                    <p style="font-size:11px;color:var(--al-ink-3);margin:5px 0 0;line-height:1.5;">
                       Máx. ~5 páginas / 2.500 palabras. El archivo no se almacena — su contenido se incluye solo en el prompt de análisis.
                     </p>
                     <div id="docx-status-${aiKey.replace(/[^a-zA-Z0-9]/g, '_')}" style="font-size:12px;margin-top:4px;min-height:16px;">
                       ${
                         state.aiDocContext[aiKey]
-                          ? `<span style="color:#0d7a52;">✓ ${e(state.aiDocContext[aiKey].name)} · ${state.aiDocContext[aiKey].chars.toLocaleString()} caracteres${state.aiDocContext[aiKey].truncated ? ' <span style="color:#a05c0a;">(truncado al límite)</span>' : ''}</span>`
+                          ? `<span style="color:var(--al-data-strong);">✓ ${e(state.aiDocContext[aiKey].name)} · ${state.aiDocContext[aiKey].chars.toLocaleString()} caracteres${state.aiDocContext[aiKey].truncated ? ' <span style="color:var(--al-on-action-soft);">(truncado al límite)</span>' : ''}</span>`
                           : ''
                       }
                     </div>
@@ -1575,23 +1287,23 @@ export function renderAnalysis() {
                     const thumbs = imgs
                       .map(
                         (img, i) => `
-                      <div style="display:inline-flex;align-items:center;gap:4px;padding:3px 6px 3px 8px;background:#f0f4ff;border:1px solid #dce6ff;border-radius:6px;font-size:11px;color:var(--ink-muted);">
+                      <div style="display:inline-flex;align-items:center;gap:4px;padding:3px 6px 3px 8px;background:var(--al-track);border:1px solid var(--al-track);border-radius:6px;font-size:11px;color:var(--al-ink-2);">
                         🖼 ${e(img.name)}
                         <button onclick="removeImage('${aiKey}',${i})"
-                          style="background:none;border:none;cursor:pointer;color:#c0282a;font-size:13px;line-height:1;padding:0 2px;font-family:inherit;">✕</button>
+                          style="background:none;border:none;cursor:pointer;color:var(--al-on-action-soft);font-size:13px;line-height:1;padding:0 2px;font-family:inherit;">✕</button>
                       </div>`
                       )
                       .join('');
                     return `
-                  <div style="margin-top:10px;padding-top:10px;border-top:1px dashed #dce6ff;">
-                    <label style="font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-faint);display:block;margin-bottom:4px;">
+                  <div style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--al-track);">
+                    <label style="font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--al-ink-3);display:block;margin-bottom:4px;">
                       Imágenes (gráficos) <span style="font-weight:400;text-transform:none;letter-spacing:0">(opcional · máx. ${IMG_MAX_COUNT} · PNG/JPG)</span>
                     </label>
                     ${imgs.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">${thumbs}</div>` : ''}
                     ${
                       imgs.length < IMG_MAX_COUNT
                         ? `
-                    <label style="display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:6px;border:1.5px solid #dce6ff;background:white;font-size:12px;color:var(--ink-muted);cursor:pointer;font-family:inherit;">
+                    <label style="display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:6px;border:1.5px solid var(--al-track);background:var(--al-card);font-size:12px;color:var(--al-ink-2);cursor:pointer;font-family:inherit;">
                       🖼 Añadir imagen
                       <input id="img-input-${safeAiKey}"
                         type="file" accept=".png,.jpg,.jpeg" multiple
@@ -1600,7 +1312,7 @@ export function renderAnalysis() {
                     </label>`
                         : ''
                     }
-                    <p style="font-size:11px;color:var(--ink-faint);margin:5px 0 0;line-height:1.5;">
+                    <p style="font-size:11px;color:var(--al-ink-3);margin:5px 0 0;line-height:1.5;">
                       Sube capturas de gráficos o tablas del equipo. Claude las analizará con visión. Máx. 2 MB c/u. No se almacenan.
                     </p>
                     <div id="img-status-${safeAiKey}" style="font-size:12px;margin-top:4px;min-height:16px;"></div>
@@ -1610,7 +1322,7 @@ export function renderAnalysis() {
                 ${
                   hasData || isLoading || hasError
                     ? `
-                <div style="padding:12px 14px;border-top:1px solid #dce6ff;">
+                <div style="padding:12px 14px;border-top:1px solid var(--al-track);">
                   ${renderAIPanel(tid)}
                 </div>`
                     : ''
@@ -1658,23 +1370,23 @@ export function renderAnalysis() {
             </div>`
                 : ''
             }
-            <div class="no-print" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);">
-              <div style="font-size:10px;font-weight:700;color:var(--ink-faint);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px;">
+            <div class="no-print" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--al-line);">
+              <div style="font-size:10px;font-weight:700;color:var(--al-ink-3);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px;">
                 Notas del coach · ${noteCicloLabel}
               </div>
               <textarea id="coach-note-${tid}"
                 placeholder="Contexto de sesión, observaciones, situación del equipo…"
                 oninput="saveCoachNote('${tid}','${state.cycleFilter}',this.value)"
-                style="width:100%;box-sizing:border-box;min-height:72px;font-size:12px;font-family:inherit;color:var(--ink);border:1.5px solid var(--border);border-radius:var(--radius-sm);padding:8px 10px;resize:vertical;background:#f9fafb;line-height:1.5;">${escapedNote}</textarea>
+                style="width:100%;box-sizing:border-box;min-height:72px;font-size:12px;font-family:inherit;color:var(--al-ink);border:1.5px solid var(--al-line);border-radius:var(--al-radius-control);padding:8px 10px;resize:vertical;background:var(--al-track);line-height:1.5;">${escapedNote}</textarea>
             </div>
           </div>`;
         })
         .join('')}
     </div>`;
 
-  const TEAM_PALETTE = ['#1a4fd6', '#0d7a52', '#a05c0a', '#7c3aed', '#c0282a', '#0891b2', '#d97706', '#65a30d'];
-  const cellBg = (p) => (p >= 80 ? '#d4f0e5' : p >= 60 ? '#fdefd6' : '#fce8e8');
-  const cellClr = (p) => (p >= 80 ? '#0d7a52' : p >= 60 ? '#a05c0a' : '#c0282a');
+  const TEAM_PALETTE = ['#00B894', '#6A4CE2', '#F2A600', '#257DE0', '#EE7FAC', '#008A17'];
+  const cellBg = (p) => (p >= 80 ? 'var(--al-data-soft)' : p >= 60 ? 'var(--al-action-soft)' : 'var(--al-action-soft)');
+  const cellClr = (p) => (p >= 80 ? 'var(--al-data-strong)' : p >= 60 ? 'var(--al-on-action-soft)' : 'var(--al-on-action-soft)');
 
   const compareByDim =
     compData.length >= 2
@@ -1708,9 +1420,9 @@ export function renderAnalysis() {
           <table style="width:100%;border-collapse:collapse;font-size:12px;">
             <thead>
               <tr>
-                <th style="text-align:left;padding:6px 8px 6px 0;font-size:11px;font-weight:600;color:var(--ink-faint);border-bottom:1.5px solid var(--border);white-space:nowrap;">Equipo</th>
-                ${DIMS.map((d, i) => `<th style="text-align:center;padding:6px 4px;font-size:11px;font-weight:600;color:${d.color};border-bottom:1.5px solid var(--border);min-width:58px;">${d.label}</th>`).join('')}
-                <th style="text-align:center;padding:6px 4px;font-size:11px;font-weight:600;color:var(--ink-faint);border-bottom:1.5px solid var(--border);min-width:52px;">Total</th>
+                <th style="text-align:left;padding:6px 8px 6px 0;font-size:11px;font-weight:600;color:var(--al-ink-3);border-bottom:1.5px solid var(--al-line);white-space:nowrap;">Equipo</th>
+                ${DIMS.map((d, i) => `<th style="text-align:center;padding:6px 4px;font-size:11px;font-weight:600;color:var(--al-data-line);border-bottom:1.5px solid var(--al-line);min-width:58px;">${d.label}</th>`).join('')}
+                <th style="text-align:center;padding:6px 4px;font-size:11px;font-weight:600;color:var(--al-ink-3);border-bottom:1.5px solid var(--al-line);min-width:52px;">Total</th>
               </tr>
             </thead>
             <tbody>
@@ -1718,7 +1430,7 @@ export function renderAnalysis() {
                 .map(
                   (s, i) => `
                 <tr>
-                  <td style="padding:5px 8px 5px 0;font-size:12px;font-weight:500;color:var(--ink);white-space:nowrap;">
+                  <td style="padding:5px 8px 5px 0;font-size:12px;font-weight:500;color:var(--al-ink);white-space:nowrap;">
                     <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${TEAM_PALETTE[i % TEAM_PALETTE.length]};margin-right:5px;vertical-align:middle;"></span>${s.name}
                   </td>
                   ${DIMS.map((d) => {
@@ -1753,10 +1465,10 @@ export function renderAnalysis() {
           const delta = last - first;
           const trendBadge =
             delta > 0
-              ? `<span style="font-size:11px;background:#d4f0e5;color:#0d7a52;padding:2px 8px;border-radius:99px;font-weight:700;">↗ +${delta}pp</span>`
+              ? `<span style="font-size:11px;background:var(--al-data-soft);color:var(--al-data-strong);padding:2px 8px;border-radius:99px;font-weight:700;">↗ +${delta}pp</span>`
               : delta < 0
-                ? `<span style="font-size:11px;background:#fce8e8;color:#c0282a;padding:2px 8px;border-radius:99px;font-weight:700;">↘ ${delta}pp</span>`
-                : `<span style="font-size:11px;background:#f3f4f6;color:var(--ink-faint);padding:2px 8px;border-radius:99px;">→ Sin cambio</span>`;
+                ? `<span style="font-size:11px;background:var(--al-action-soft);color:var(--al-on-action-soft);padding:2px 8px;border-radius:99px;font-weight:700;">↘ ${delta}pp</span>`
+                : `<span style="font-size:11px;background:var(--al-track);color:var(--al-ink-3);padding:2px 8px;border-radius:99px;">→ Sin cambio</span>`;
           return `
       <div class="section-card no-print">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap;">
@@ -1764,7 +1476,7 @@ export function renderAnalysis() {
           ${trendBadge}
         </div>
         <div style="height:180px;"><canvas id="org-trend-canvas"></canvas></div>
-        <p style="font-size:11px;color:var(--ink-faint);margin-top:8px;text-align:right;">${orgTrendTeams} equipos · ${orgTrendPoints.length} ciclos</p>
+        <p style="font-size:11px;color:var(--al-ink-3);margin-top:8px;text-align:right;">${orgTrendTeams} equipos · ${orgTrendPoints.length} ciclos</p>
       </div>`;
         })()
       : '';
@@ -1800,7 +1512,7 @@ export function renderEvolution() {
       <div class="section-card">
         <div class="section-title">Evolución por equipo</div>
         ${selectors}
-        <div style="color:var(--ink-faint);font-size:13px;padding:8px 0;">Selecciona un equipo para ver su evolución entre ciclos.</div>
+        <div style="color:var(--al-ink-3);font-size:13px;padding:8px 0;">Selecciona un equipo para ver su evolución entre ciclos.</div>
       </div>`;
   }
 
@@ -1812,7 +1524,7 @@ export function renderEvolution() {
       <div class="section-card">
         <div class="section-title">Evolución · ${teamName}</div>
         ${selectors}
-        <div style="color:var(--ink-faint);font-size:13px;padding:8px 0;">No hay datos para esta combinación.</div>
+        <div style="color:var(--al-ink-3);font-size:13px;padding:8px 0;">No hay datos para esta combinación.</div>
       </div>`;
   }
 
@@ -1829,14 +1541,14 @@ export function renderEvolution() {
       labels: data.map((d) => d.cycleName),
       datasets: DIMS.map((d) => ({
         label: d.label,
-        color: d.color,
+        color: DIM_COLORS[d.key],
         values: data.map((cycle) => cycle.avgDims[d.key].pct),
       })),
     };
     trendCard = `
       <div class="section-card" style="margin-top:0;margin-bottom:0;">
         <div class="section-title">Tendencia histórica por dimensión</div>
-        <p style="font-size:12px;color:var(--ink-faint);margin-bottom:16px;line-height:1.5;">
+        <p style="font-size:12px;color:var(--al-ink-3);margin-bottom:16px;line-height:1.5;">
           Evolución de cada dimensión a lo largo de todos los ciclos con datos.
         </p>
         <div style="position:relative;height:280px;">
@@ -1851,10 +1563,10 @@ export function renderEvolution() {
         .map((d, i) => {
           const prev = i > 0 ? data[i - 1] : null;
           return `
-          <div class="evo-cycle-card" style="background:${d.level.bg};">
-            <div class="evo-cycle-name" style="color:${d.level.color};">${d.cycleName}</div>
-            <div class="evo-cycle-score" style="color:${d.level.color};">${d.avgTotal}%${prev ? delta(d.avgTotal, prev.avgTotal) : ''}</div>
-            <div class="evo-cycle-meta" style="color:${d.level.color};">${d.level.label} · ${d.count} resp.</div>
+          <div class="evo-cycle-card" style="background:var(--al-data-soft);">
+            <div class="evo-cycle-name" style="color:var(--al-ink);">${d.cycleName}</div>
+            <div class="evo-cycle-score" style="color:var(--al-ink);">${d.avgTotal}%${prev ? delta(d.avgTotal, prev.avgTotal) : ''}</div>
+            <div class="evo-cycle-meta" style="color:var(--al-ink);">${d.level.label} · ${d.count} resp.</div>
           </div>`;
         })
         .join('')}
@@ -1874,15 +1586,15 @@ export function renderEvolution() {
             (dim) => `
             <tr>
               <td class="evo-td-dim">
-                <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${dim.color};margin-right:6px;vertical-align:middle;"></span>${dim.label}
+                <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--al-data-line);margin-right:6px;vertical-align:middle;"></span>${dim.label}
               </td>
               ${data
                 .map((d, i) => {
                   const pct = d.avgDims[dim.key].pct;
                   const prev = i > 0 ? data[i - 1].avgDims[dim.key].pct : null;
                   return `<td class="evo-td">
-                  <div class="evo-bar-wrap"><div class="evo-bar" style="width:${pct}%;background:${dim.color};"></div></div>
-                  <div style="font-weight:600;color:var(--ink);">${pct}%${prev !== null ? delta(pct, prev) : ''}</div>
+                  <div class="evo-bar-wrap"><div class="evo-bar" style="width:${pct}%;background:var(--al-data-line);"></div></div>
+                  <div style="font-weight:600;color:var(--al-ink);">${pct}%${prev !== null ? delta(pct, prev) : ''}</div>
                 </td>`;
                 })
                 .join('')}
@@ -1926,13 +1638,13 @@ export function renderEvolution() {
               : 'rec-item';
           let trendBadge = '';
           if (regressed)
-            trendBadge = `<div class="rec-trend" style="color:var(--red);">▼ Retroceso −${diff}% vs. ciclo anterior</div>`;
+            trendBadge = `<div class="rec-trend" style="color:var(--al-on-action-soft);">▼ Retroceso −${diff}% vs. ciclo anterior</div>`;
           else if (improved)
-            trendBadge = `<div class="rec-trend" style="color:#0d7a52;">▲ Mejora +${diff}% vs. ciclo anterior — mantener el foco</div>`;
+            trendBadge = `<div class="rec-trend" style="color:var(--al-data-strong);">▲ Mejora +${diff}% vs. ciclo anterior — mantener el foco</div>`;
           const recKey = 'evol_' + d.key;
           state.recTexts[recKey] = `${d.label}: ` + getRec(d.key, d.pct, roleForRec);
           return `<div class="${itemClass}" style="align-items:flex-start;">
-          <div class="rec-dot" style="background:${d.color};flex-shrink:0;margin-top:${regressed || improved ? '14px' : '5px'}"></div>
+          <div class="rec-dot" style="background:var(--al-data-line);flex-shrink:0;margin-top:${regressed || improved ? '14px' : '5px'}"></div>
           <div class="rec-text" style="flex:1;">
             ${trendBadge}
             <strong>${d.label}:</strong> ${getRec(d.key, d.pct, roleForRec)}
@@ -1942,7 +1654,7 @@ export function renderEvolution() {
         })
         .join('')
     : `<div class="rec-item">
-         <div class="rec-dot" style="background:#0d7a52"></div>
+         <div class="rec-dot" style="background:var(--al-data-strong)"></div>
          <div class="rec-text">Excelente progreso en todas las dimensiones. Mantener el ritmo de mejora continua.</div>
        </div>`;
 
@@ -1961,16 +1673,16 @@ export function renderEvolution() {
       if (!qs.length) return '';
       return `
         <div style="margin-bottom:20px;">
-          <div style="font-size:11px;font-weight:600;color:${d.color};text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">
-            <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${d.color};margin-right:6px;vertical-align:middle;"></span>${d.label}
+          <div style="font-size:11px;font-weight:600;color:var(--al-data-line);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">
+            <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--al-data-line);margin-right:6px;vertical-align:middle;"></span>${d.label}
           </div>
           ${qs
             .map(
               (q, i) => `
-            <div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--border);">
-              <div style="font-size:11px;font-weight:600;color:var(--ink-faint);width:22px;flex-shrink:0;">P${i + 1}</div>
-              <div style="flex:1;font-size:12px;color:var(--ink-muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${q.text}">${q.text.length > 72 ? q.text.slice(0, 72) + '…' : q.text}</div>
-              <div style="font-size:12px;font-weight:600;color:var(--ink);flex-shrink:0;min-width:36px;text-align:right;">${q.latestPct}%</div>
+            <div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--al-line);">
+              <div style="font-size:11px;font-weight:600;color:var(--al-ink-3);width:22px;flex-shrink:0;">P${i + 1}</div>
+              <div style="flex:1;font-size:12px;color:var(--al-ink-2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${q.text}">${q.text.length > 72 ? q.text.slice(0, 72) + '…' : q.text}</div>
+              <div style="font-size:12px;font-weight:600;color:var(--al-ink);flex-shrink:0;min-width:36px;text-align:right;">${q.latestPct}%</div>
               <div style="flex-shrink:0;min-width:54px;text-align:right;">
                 ${
                   q.delta > 0
@@ -1988,23 +1700,23 @@ export function renderEvolution() {
     qDetailCard = `
       <div class="section-card" style="margin-top:0;">
         <div class="section-title">Detalle por pregunta · ${prevCycle.cycleName} → ${latest.cycleName}</div>
-        <p style="font-size:12px;color:var(--ink-faint);margin-bottom:16px;line-height:1.5;">Puntaje promedio de cada pregunta en el último ciclo y variación respecto al anterior.</p>
+        <p style="font-size:12px;color:var(--al-ink-3);margin-bottom:16px;line-height:1.5;">Puntaje promedio de cada pregunta en el último ciclo y variación respecto al anterior.</p>
         ${dimSections}
       </div>`;
   }
 
   // Acciones del Plan de Acción vinculadas a dimensiones para este equipo
   const STATUS_MAP = {
-    pendiente: { label: 'Pendiente', color: '#a05c0a', bg: '#fdefd6' },
-    'en-curso': { label: 'En curso', color: '#1a4fd6', bg: '#dce6ff' },
-    completado: { label: 'Completado', color: '#0d7a52', bg: '#d4f0e5' },
+    pendiente: { label: 'Pendiente', color: 'var(--al-on-action-soft)', bg: 'var(--al-action-soft)' },
+    'en-curso': { label: 'En curso', color: 'var(--al-ink)', bg: 'var(--al-track)' },
+    completado: { label: 'Completado', color: 'var(--al-data-strong)', bg: 'var(--al-data-soft)' },
   };
   const teamPlans = state.plans.filter((p) => p.equipoId === state.evolTeamId && p.dimension);
   const linkedPlansSection =
     teamPlans.length && data.length > 1
       ? `
-    <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);">
-      <div style="font-size:12px;font-weight:700;color:var(--ink-muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:14px;">
+    <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--al-line);">
+      <div style="font-size:12px;font-weight:700;color:var(--al-ink-2);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:14px;">
         Acciones vinculadas a dimensiones
       </div>
       ${DIMS.map((dim) => {
@@ -2024,19 +1736,19 @@ export function renderEvolution() {
         return `
           <div style="margin-bottom:16px;">
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
-              <span style="width:8px;height:8px;border-radius:50%;background:${dim.color};flex-shrink:0;display:inline-block;"></span>
-              <span style="font-size:12px;font-weight:600;color:${dim.color};">${dim.label}</span>
+              <span style="width:8px;height:8px;border-radius:50%;background:var(--al-data-line);flex-shrink:0;display:inline-block;"></span>
+              <span style="font-size:12px;font-weight:600;color:var(--al-data-line);">${dim.label}</span>
               ${deltaChip}
             </div>
             ${dimPlans
               .map((p) => {
-                const st = STATUS_MAP[p.estado] || { label: p.estado, color: '#374151', bg: '#f3f4f6' };
+                const st = STATUS_MAP[p.estado] || { label: p.estado, color: 'var(--al-ink)', bg: 'var(--al-track)' };
                 return `
                 <div style="display:flex;align-items:center;gap:10px;padding:8px 12px;
-                  background:var(--surface);border:1px solid var(--border);
-                  border-radius:var(--radius-sm);margin-bottom:6px;">
-                  <div style="flex:1;font-size:12px;color:var(--ink);min-width:0;">${p.iniciativa}</div>
-                  ${p.responsable ? `<span style="font-size:11px;color:var(--ink-faint);flex-shrink:0;">${p.responsable}</span>` : ''}
+                  background:var(--al-paper);border:1px solid var(--al-line);
+                  border-radius:var(--al-radius-control);margin-bottom:6px;">
+                  <div style="flex:1;font-size:12px;color:var(--al-ink);min-width:0;">${p.iniciativa}</div>
+                  ${p.responsable ? `<span style="font-size:11px;color:var(--al-ink-3);flex-shrink:0;">${p.responsable}</span>` : ''}
                   <span style="font-size:10px;font-weight:600;padding:2px 8px;border-radius:99px;
                     background:${st.bg};color:${st.color};flex-shrink:0;">${st.label}</span>
                 </div>`;
@@ -2053,7 +1765,7 @@ export function renderEvolution() {
     <div class="section-card">
       <div class="section-title">Evolución · ${teamName}${state.evolRole !== 'Todos' ? ' · ' + state.evolRole : ''}</div>
       ${selectors}
-      ${data.length === 1 ? `<p style="font-size:13px;color:var(--amber);background:var(--amber-light);border-radius:var(--radius-sm);padding:10px 14px;margin-bottom:16px;">Solo hay un ciclo con datos. La comparación aparecerá cuando haya más de un ciclo completado.</p>` : ''}
+      ${data.length === 1 ? `<p style="font-size:13px;color:var(--al-on-action-soft);background:var(--al-action-soft);border-radius:var(--al-radius-control);padding:10px 14px;margin-bottom:16px;">Solo hay un ciclo con datos. La comparación aparecerá cuando haya más de un ciclo completado.</p>` : ''}
       ${timeline}
       ${data.length > 1 ? dimTable : ''}
       ${linkedPlansSection}
@@ -2082,7 +1794,7 @@ export function renderTeams() {
       </div>
       ${
         state.cycles.length === 0
-          ? `<div style="font-size:13px;color:var(--ink-faint);padding:8px 0;">No hay ciclos creados aún.</div>`
+          ? `<div style="font-size:13px;color:var(--al-ink-3);padding:8px 0;">No hay ciclos creados aún.</div>`
           : `<div class="team-list">
             ${state.cycles
               .map((c) => {
@@ -2101,7 +1813,7 @@ export function renderTeams() {
               .join('')}
           </div>`
       }
-      <p style="font-size:12px;color:var(--ink-faint);margin-top:12px;line-height:1.5;">Solo un ciclo puede estar activo a la vez. Las nuevas respuestas del assessment se asignan automáticamente al ciclo activo.</p>
+      <p style="font-size:12px;color:var(--al-ink-3);margin-top:12px;line-height:1.5;">Solo un ciclo puede estar activo a la vez. Las nuevas respuestas del assessment se asignan automáticamente al ciclo activo.</p>
     </div>`;
 
   const addForm = `
@@ -2130,7 +1842,7 @@ export function renderTeams() {
               const ownerUser =
                 state.currentRole === 'super_admin' && t.ownerId ? state.users.find((u) => u.id === t.ownerId) : null;
               const ownerLabel = ownerUser
-                ? `<span style="font-size:10px;background:var(--accent-light);color:var(--accent);padding:1px 7px;border-radius:99px;margin-left:6px;">${ownerUser.nombre || ownerUser.email}</span>`
+                ? `<span style="font-size:10px;background:var(--al-track);color:var(--al-ink);padding:1px 7px;border-radius:99px;margin-left:6px;">${ownerUser.nombre || ownerUser.email}</span>`
                 : '';
               const hasPortal = !!(state.portals && state.portals[t.id]);
               const portalBtn = hasPortal
@@ -2140,7 +1852,7 @@ export function renderTeams() {
               <div class="team-row-name">${t.name}${ownerLabel}</div>
               <span class="team-count-badge">${count} respuesta${count !== 1 ? 's' : ''}</span>
               <span class="${t.active ? 'badge-on' : 'badge-off'}">${t.active ? 'Activo' : 'Inactivo'}</span>
-              <select style="font-size:11px;border:1px solid var(--border);border-radius:6px;padding:2px 6px;color:${t.category ? 'var(--ink)' : 'var(--ink-faint)'};background:#fff;cursor:pointer;flex-shrink:0;"
+              <select style="font-size:11px;border:1px solid var(--al-line);border-radius:6px;padding:2px 6px;color:${t.category ? 'var(--al-ink)' : 'var(--al-ink-3)'};background:var(--al-card);cursor:pointer;flex-shrink:0;"
                 onchange="saveTeamCategory('${t.id}',this.value)" title="Categoría del equipo para benchmark segmentado">
                 <option value="">Categoría…</option>
                 ${['Software', 'Conocimiento', 'Operaciones', 'Otro']
@@ -2163,11 +1875,11 @@ export function renderTeams() {
 
   const marcaEsc = (state.marca || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const logoUrlEsc = (state.logoUrl || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const colorAcento = state.colorAcento || '#1a4fd6';
+  const colorAcento = state.colorAcento || '#C2441E';
   const brandSection = `
     <div class="section-card">
       <div class="section-title">Marca del workspace</div>
-      <p style="font-size:13px;color:var(--ink-faint);margin-bottom:16px;line-height:1.6;">
+      <p style="font-size:13px;color:var(--al-ink-3);margin-bottom:16px;line-height:1.6;">
         Personaliza la apariencia del formulario y los reportes compartidos con la identidad de tu consultora o cliente.
       </p>
       <div style="display:grid;gap:16px;">
@@ -2175,23 +1887,23 @@ export function renderTeams() {
           <label>Nombre de marca</label>
           <input class="field-input" type="text" placeholder="Ej. Agile Warriors" value="${marcaEsc}"
             oninput="saveBranding('marca',this.value)"/>
-          <span style="font-size:11px;color:var(--ink-faint);margin-top:4px;display:block;">Aparece en el encabezado del formulario y del reporte. Si se deja vacío, se usa el nombre por defecto.</span>
+          <span style="font-size:11px;color:var(--al-ink-3);margin-top:4px;display:block;">Aparece en el encabezado del formulario y del reporte. Si se deja vacío, se usa el nombre por defecto.</span>
         </div>
         <div class="field-group" style="margin-bottom:0;">
           <label>URL del logo</label>
           <input class="field-input" type="url" placeholder="https://ejemplo.com/logo.png" value="${logoUrlEsc}"
             oninput="saveBranding('logoUrl',this.value)"/>
-          <span style="font-size:11px;color:var(--ink-faint);margin-top:4px;display:block;">Reemplaza el título con una imagen. Tamaño recomendado: 180×48 px, formato PNG o SVG.</span>
+          <span style="font-size:11px;color:var(--al-ink-3);margin-top:4px;display:block;">Reemplaza el título con una imagen. Tamaño recomendado: 180×48 px, formato PNG o SVG.</span>
         </div>
         <div class="field-group" style="margin-bottom:0;">
           <label>Color de acento</label>
           <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;">
             <input type="color" value="${colorAcento}"
               oninput="saveBranding('colorAcento',this.value);this.nextElementSibling.textContent=this.value;"
-              style="width:36px;height:30px;padding:2px;border:1.5px solid var(--border);border-radius:6px;cursor:pointer;background:white;"/>
-            <span style="font-size:12px;font-family:monospace;color:var(--ink-muted);">${colorAcento}</span>
+              style="width:36px;height:30px;padding:2px;border:1.5px solid var(--al-line);border-radius:6px;cursor:pointer;background:var(--al-card);"/>
+            <span style="font-size:12px;font-family:monospace;color:var(--al-ink-2);">${colorAcento}</span>
           </div>
-          <span style="font-size:11px;color:var(--ink-faint);">Sustituye el azul (#1a4fd6) por defecto en el formulario y reportes.</span>
+          <span style="font-size:11px;color:var(--al-ink-3);">Sustituye el azul (var(--al-ink)) por defecto en el formulario y reportes.</span>
         </div>
       </div>
     </div>`;
@@ -2205,14 +1917,14 @@ export function renderTeams() {
   const briefingSection = `
     <div class="section-card">
       <div class="section-title">Briefing pre-assessment</div>
-      <p style="font-size:13px;color:var(--ink-faint);margin-bottom:12px;line-height:1.6;">
+      <p style="font-size:13px;color:var(--al-ink-3);margin-bottom:12px;line-height:1.6;">
         Texto que el participante ve antes de comenzar el formulario. Úsalo para encuadrar el propósito y la anonimidad del assessment.
       </p>
       <textarea id="briefing-textarea"
         placeholder="${BRIEFING_DEFAULT}"
         oninput="saveBriefing(this.value)"
-        style="width:100%;box-sizing:border-box;min-height:100px;font-size:13px;font-family:inherit;color:var(--ink);border:1.5px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;resize:vertical;background:#f9fafb;line-height:1.6;">${briefingEscaped}</textarea>
-      <p style="font-size:11px;color:var(--ink-faint);margin-top:6px;">Guardado automáticamente. Si lo dejas vacío, no se muestra pantalla de briefing.</p>
+        style="width:100%;box-sizing:border-box;min-height:100px;font-size:13px;font-family:inherit;color:var(--al-ink);border:1.5px solid var(--al-line);border-radius:var(--al-radius-control);padding:10px 12px;resize:vertical;background:var(--al-track);line-height:1.6;">${briefingEscaped}</textarea>
+      <p style="font-size:11px;color:var(--al-ink-3);margin-top:6px;">Guardado automáticamente. Si lo dejas vacío, no se muestra pantalla de briefing.</p>
     </div>`;
 
   const portalEntries = state.portals ? Object.entries(state.portals) : [];
@@ -2220,7 +1932,7 @@ export function renderTeams() {
     ? `
     <div class="section-card">
       <div class="section-title">Portales de equipo activos</div>
-      <p style="font-size:12px;color:var(--ink-faint);margin-bottom:14px;line-height:1.5;">Links permanentes para que el equipo vea sus resultados, evolución y plan de acción. Sin login ni controles de admin.</p>
+      <p style="font-size:12px;color:var(--al-ink-3);margin-bottom:14px;line-height:1.5;">Links permanentes para que el equipo vea sus resultados, evolución y plan de acción. Sin login ni controles de admin.</p>
       <div class="team-list">
         ${portalEntries
           .map(([tid, p]) => {
@@ -2238,7 +1950,7 @@ export function renderTeams() {
             const updStr = updAt ? updAt.toLocaleDateString('es') : '—';
             return `<div class="team-row">
             <div class="team-row-name" style="font-size:13px;">${team.name}</div>
-            <span style="font-size:11px;color:var(--ink-faint);">Actualizado: ${updStr}</span>
+            <span style="font-size:11px;color:var(--al-ink-3);">Actualizado: ${updStr}</span>
             <div style="display:flex;gap:6px;">
               <button class="btn sm" onclick="copyQRUrl('${escUrl}')">Copiar link</button>
               <button class="btn sm" onclick="syncPortalAndRefresh('${tid}')">Sincronizar</button>
@@ -2267,8 +1979,8 @@ export function renderTeams() {
             const expired = r.expiresAt && r.expiresAt < now;
             return `<div class="team-row">
             <div class="team-row-name" style="font-size:13px;">${label}</div>
-            <span style="font-size:11px;color:var(--ink-faint);">Generado: ${genStr}</span>
-            <span style="font-size:11px;color:${expired ? '#c0282a' : 'var(--ink-faint)'};">${expired ? '✕ Expirado' : 'Expira: ' + expStr}</span>
+            <span style="font-size:11px;color:var(--al-ink-3);">Generado: ${genStr}</span>
+            <span style="font-size:11px;color:${expired ? 'var(--al-on-action-soft)' : 'var(--al-ink-3)'};">${expired ? '✕ Expirado' : 'Expira: ' + expStr}</span>
             <div style="display:flex;gap:6px;">
               ${!expired ? `<button class="btn sm" onclick="copyQRUrl('${reportUrl}')">Copiar link</button>` : ''}
               <button class="btn sm danger" onclick="revokeReport('${r.id}','${escLabel}')">Revocar</button>
@@ -2349,9 +2061,9 @@ export function showDebriefGuide(tid, cycleFilter) {
         .map(
           (g) => `
         <div class="gap-row">
-          <span class="gap-dot" style="background:${g.dimColor}"></span>
+          <span class="gap-dot" style="background:var(--al-ink)"></span>
           <div>
-            <div class="gap-dim" style="color:${g.dimColor}">${esc(g.dimLabel)}</div>
+            <div class="gap-dim" style="color:var(--al-ink)">${esc(g.dimLabel)}</div>
             <div class="gap-meta">${esc(g.roleHigh)}: ${g.pctHigh}% · ${esc(g.roleLow)}: ${g.pctLow}% — diferencia de ${g.diff} puntos</div>
           </div>
         </div>`
@@ -2373,44 +2085,45 @@ export function showDebriefGuide(tid, cycleFilter) {
     : `<p class="no-data">Se necesitan al menos 2 ciclos con datos para mostrar puntos de celebración.</p>`;
 
   const html = `<!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-theme="light">
 <head>
 <meta charset="UTF-8">
 <title>Guía de Facilitación — ${esc(teamName)}</title>
 <style>
+  ${printRootCss()}
   *{margin:0;padding:0;box-sizing:border-box}
-  body{font-family:-apple-system,Arial,sans-serif;color:#111827;padding:32px 40px;font-size:13px;line-height:1.5}
-  .print-btn{display:inline-flex;align-items:center;gap:6px;background:#1a4fd6;color:#fff;border:none;border-radius:6px;padding:8px 18px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:22px}
-  .header{border-bottom:2.5px solid #1a56db;padding-bottom:14px;margin-bottom:20px}
-  .header h1{font-size:20px;font-weight:700;color:#1a56db}
-  .header .meta{font-size:11px;color:#6b7280;margin-top:3px}
+  body{font-family:-apple-system,Arial,sans-serif;color:var(--al-ink);padding:32px 40px;font-size:13px;line-height:1.5}
+  .print-btn{display:inline-flex;align-items:center;gap:6px;background:var(--al-ink);color:var(--al-card);border:none;border-radius:6px;padding:8px 18px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:22px}
+  .header{border-bottom:2.5px solid var(--al-ink);padding-bottom:14px;margin-bottom:20px}
+  .header h1{font-size:20px;font-weight:700;color:var(--al-ink)}
+  .header .meta{font-size:11px;color:var(--al-ink-2);margin-top:3px}
   .score-row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:24px}
-  .s-chip{background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:10px 16px}
+  .s-chip{background:var(--al-track);border:1px solid var(--al-line);border-radius:8px;padding:10px 16px}
   .s-chip .num{font-size:22px;font-weight:700}
-  .s-chip .lbl{font-size:10px;color:#6b7280;margin-top:2px}
+  .s-chip .lbl{font-size:10px;color:var(--al-ink-2);margin-top:2px}
   .sec{margin-bottom:28px}
-  .sec-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#6b7280;border-bottom:1px solid #e5e7eb;padding-bottom:7px;margin-bottom:14px}
+  .sec-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--al-ink-2);border-bottom:1px solid var(--al-line);padding-bottom:7px;margin-bottom:14px}
   .opp{margin-bottom:18px;padding:14px 16px;border-radius:8px;border:1px solid}
   .opp-header{display:flex;align-items:center;gap:10px;margin-bottom:10px}
   .opp-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
   .opp-name{font-size:15px;font-weight:700;flex:1}
   .opp-score{font-size:12px;font-weight:600}
   .opp-qs{}
-  .opp-q{display:flex;gap:8px;padding:7px 0;border-bottom:1px solid rgba(0,0,0,.06);font-size:12.5px;color:#374151}
+  .opp-q{display:flex;gap:8px;padding:7px 0;border-bottom:1px solid rgba(0,0,0,.06);font-size:12.5px;color:var(--al-ink)}
   .opp-q:last-child{border-bottom:none}
-  .opp-q-num{font-weight:700;flex-shrink:0;color:#9ca3af;min-width:18px}
-  .gap-row{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid #f3f4f6}
+  .opp-q-num{font-weight:700;flex-shrink:0;color:var(--al-ink-3);min-width:18px}
+  .gap-row{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid var(--al-track)}
   .gap-row:last-child{border-bottom:none}
   .gap-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:4px}
   .gap-dim{font-size:13px;font-weight:600}
-  .gap-meta{font-size:11px;color:#6b7280;margin-top:2px}
-  .cel-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #f3f4f6}
+  .gap-meta{font-size:11px;color:var(--al-ink-2);margin-top:2px}
+  .cel-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--al-track)}
   .cel-row:last-child{border-bottom:none}
   .cel-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
   .cel-name{flex:1;font-size:13px;font-weight:600}
-  .cel-delta{font-size:12px;font-weight:700;color:#0d7a52}
-  .no-data{font-size:12px;color:#9ca3af;font-style:italic}
-  .footer{margin-top:28px;font-size:10px;color:#9ca3af;border-top:1px solid #e5e7eb;padding-top:10px}
+  .cel-delta{font-size:12px;font-weight:700;color:var(--al-data-strong)}
+  .no-data{font-size:12px;color:var(--al-ink-3);font-style:italic}
+  .footer{margin-top:28px;font-size:10px;color:var(--al-ink-3);border-top:1px solid var(--al-line);padding-top:10px}
   @media print{.print-btn{display:none}body{padding:16px 24px}}
 </style>
 </head>
@@ -2421,8 +2134,8 @@ export function showDebriefGuide(tid, cycleFilter) {
     <div class="meta">${esc(cycleLabel)} · ${date} · ${count} respuesta${count !== 1 ? 's' : ''}</div>
   </div>
   <div class="score-row">
-    <div class="s-chip"><div class="num" style="color:${level.color}">${avgTotal}%</div><div class="lbl">Score total</div></div>
-    <div class="s-chip"><div class="num" style="color:${level.color}">${esc(level.label)}</div><div class="lbl">Nivel de madurez</div></div>
+    <div class="s-chip"><div class="num" style="color:var(--al-ink)">${avgTotal}%</div><div class="lbl">Score total</div></div>
+    <div class="s-chip"><div class="num" style="color:var(--al-ink)">${esc(level.label)}</div><div class="lbl">Nivel de madurez</div></div>
     <div class="s-chip"><div class="num">${count}</div><div class="lbl">Respuestas</div></div>
   </div>
   <div class="sec">
@@ -2499,9 +2212,9 @@ export function renderPlan() {
   if (state.loading) return `<div class="empty-state">Cargando datos…</div>`;
 
   const STATE = {
-    pendiente: { label: 'Pendiente', color: '#a05c0a', bg: '#fdefd6' },
-    'en-curso': { label: 'En curso', color: '#1a4fd6', bg: '#dce6ff' },
-    completado: { label: 'Completado', color: '#0d7a52', bg: '#d4f0e5' },
+    pendiente: { label: 'Pendiente', color: 'var(--al-on-action-soft)', bg: 'var(--al-action-soft)' },
+    'en-curso': { label: 'En curso', color: 'var(--al-ink)', bg: 'var(--al-track)' },
+    completado: { label: 'Completado', color: 'var(--al-data-strong)', bg: 'var(--al-data-soft)' },
   };
 
   const activeTeams = state.teams.filter((t) => t.active);
@@ -2521,7 +2234,7 @@ export function renderPlan() {
     teamNames.length > 1
       ? `
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-      <span style="font-size:11px;font-weight:600;color:var(--ink-faint);text-transform:uppercase;letter-spacing:0.06em;flex-shrink:0;">Equipo</span>
+      <span style="font-size:11px;font-weight:600;color:var(--al-ink-3);text-transform:uppercase;letter-spacing:0.06em;flex-shrink:0;">Equipo</span>
       ${['Todos', ...teamNames].map((n) => `<button class="role-pill ${n === state.planTeamFilter ? 'active' : ''}" onclick="setState({planTeamFilter:'${n.replace(/'/g, "\\'")}'})">${n}</button>`).join('')}
     </div>`
       : '';
@@ -2529,7 +2242,7 @@ export function renderPlan() {
   const cyclePills = availCycles.length
     ? `
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
-      <span style="font-size:11px;font-weight:600;color:var(--ink-faint);text-transform:uppercase;letter-spacing:0.06em;flex-shrink:0;">Ciclo</span>
+      <span style="font-size:11px;font-weight:600;color:var(--al-ink-3);text-transform:uppercase;letter-spacing:0.06em;flex-shrink:0;">Ciclo</span>
       ${['Todos', ...availCycles].map((c) => `<button class="role-pill ${c === state.planCycleFilter ? 'active' : ''}" onclick="setState({planCycleFilter:'${c.replace(/'/g, "\\'")}'})">${c}</button>`).join('')}
     </div>`
     : '';
@@ -2577,7 +2290,7 @@ export function renderPlan() {
           <input class="field-input" type="date" id="inputNewPlanFecha" value="${state.newPlanFecha}" oninput="setState({newPlanFecha:this.value})"/>
         </div>
         <div class="field-group" style="margin-bottom:0;">
-          <label>Dimensión <span style="color:var(--ink-faint);font-weight:400">(opcional)</span></label>
+          <label>Dimensión <span style="color:var(--al-ink-3);font-weight:400">(opcional)</span></label>
           <select class="field-input" onchange="setState({newPlanDimension:this.value})">
             <option value="">— General —</option>
             ${DIMS.map((d) => `<option value="${d.key}" ${state.newPlanDimension === d.key ? 'selected' : ''}>${d.label}</option>`).join('')}
@@ -2609,26 +2322,26 @@ export function renderPlan() {
             const sc = STATE[p.estado] || STATE['pendiente'];
             const otherStates = Object.entries(STATE).filter(([k]) => k !== p.estado);
             return `
-            <div style="background:var(--surface);border:1.5px solid var(--border);border-radius:var(--radius-sm);padding:14px 16px;">
+            <div style="background:var(--al-paper);border:1.5px solid var(--al-line);border-radius:var(--al-radius-control);padding:14px 16px;">
               <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">
                 <div style="flex:1;min-width:0;">
-                  <div style="font-size:14px;font-weight:500;color:var(--ink);margin-bottom:6px;">${p.iniciativa}</div>
+                  <div style="font-size:14px;font-weight:500;color:var(--al-ink);margin-bottom:6px;">${p.iniciativa}</div>
                   <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-                    ${p.equipoNombre ? `<span style="font-size:11px;font-weight:500;color:var(--ink-muted);">${p.equipoNombre}</span>` : ''}
-                    ${p.responsable ? `<span style="font-size:11px;color:var(--ink-faint);">· ${p.responsable}</span>` : ''}
-                    ${p.ciclo ? `<span style="font-size:11px;color:var(--ink-faint);background:var(--surface-2);border:1px solid var(--border);padding:1px 7px;border-radius:99px;">${p.ciclo}</span>` : ''}
-                    ${p.fechaObjetivo ? `<span style="font-size:11px;color:var(--ink-faint);">Fecha: ${p.fechaObjetivo}</span>` : ''}
+                    ${p.equipoNombre ? `<span style="font-size:11px;font-weight:500;color:var(--al-ink-2);">${p.equipoNombre}</span>` : ''}
+                    ${p.responsable ? `<span style="font-size:11px;color:var(--al-ink-3);">· ${p.responsable}</span>` : ''}
+                    ${p.ciclo ? `<span style="font-size:11px;color:var(--al-ink-3);background:var(--al-track);border:1px solid var(--al-line);padding:1px 7px;border-radius:99px;">${p.ciclo}</span>` : ''}
+                    ${p.fechaObjetivo ? `<span style="font-size:11px;color:var(--al-ink-3);">Fecha: ${p.fechaObjetivo}</span>` : ''}
                     ${(() => {
                       const dim = p.dimension ? DIMS.find((d) => d.key === p.dimension) : null;
                       return dim
-                        ? `<span class="plan-dim-badge" style="border-color:${dim.color};color:${dim.color};">${dim.label}</span>`
+                        ? `<span class="plan-dim-badge" style="border-color:var(--al-data-line);color:var(--al-data-line);">${dim.label}</span>`
                         : '';
                     })()}
                   </div>
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;">
                   <span style="font-size:11px;font-weight:600;padding:3px 10px;border-radius:99px;background:${sc.bg};color:${sc.color};">${sc.label}</span>
-                  ${p.updatedByTeam ? `<span style="font-size:10px;font-weight:600;padding:2px 8px;border-radius:99px;background:#f0fdf4;color:#0d7a52;border:1px solid #bbf7d0;">Actualizado por equipo</span>` : ''}
+                  ${p.updatedByTeam ? `<span style="font-size:10px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--al-data-soft);color:var(--al-data-strong);border:1px solid var(--al-data-soft);">Actualizado por equipo</span>` : ''}
                   <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
                     ${otherStates.map(([k, v]) => `<button class="btn sm" onclick="updatePlanStatus('${p.id}','${k}')" style="padding:3px 8px;font-size:11px;">${v.label}</button>`).join('')}
                     <button class="btn sm danger" onclick="deletePlan('${p.id}')" style="padding:3px 8px;font-size:11px;">✕</button>
@@ -2672,18 +2385,18 @@ export function renderConfig() {
         const displayTxt = ov.texto || q.text;
 
         return `
-        <div style="padding:14px 0;border-bottom:1px solid var(--border);${isDisabled ? 'opacity:0.5;' : ''}">
+        <div style="padding:14px 0;border-bottom:1px solid var(--al-line);${isDisabled ? 'opacity:0.5;' : ''}">
           <div style="display:flex;align-items:flex-start;gap:10px;">
             <button onclick="toggleQuestionDisabled('${qKey}')"
               title="${isDisabled ? 'Activar' : 'Desactivar'}"
               style="flex-shrink:0;margin-top:3px;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:600;cursor:pointer;
-                     border:1.5px solid ${isDisabled ? 'var(--border)' : 'var(--accent)'};
-                     background:${isDisabled ? 'white' : 'var(--accent-light)'};
-                     color:${isDisabled ? 'var(--ink-faint)' : 'var(--accent)'};">
+                     border:1.5px solid ${isDisabled ? 'var(--al-line)' : 'var(--al-ink)'};
+                     background:${isDisabled ? 'white' : 'var(--al-track)'};
+                     color:${isDisabled ? 'var(--al-ink-3)' : 'var(--al-ink)'};">
               ${isDisabled ? 'Desactivada' : 'Activa'}
             </button>
             <div style="flex:1;min-width:0;">
-              <div style="font-size:10px;font-weight:600;color:var(--ink-faint);letter-spacing:0.06em;text-transform:uppercase;margin-bottom:4px;">P${qi + 1}</div>
+              <div style="font-size:10px;font-weight:600;color:var(--al-ink-3);letter-spacing:0.06em;text-transform:uppercase;margin-bottom:4px;">P${qi + 1}</div>
               <textarea class="field-input" rows="2"
                 style="font-size:13px;resize:vertical;min-height:52px;"
                 ${isDisabled ? 'disabled' : ''}
@@ -2692,7 +2405,7 @@ export function renderConfig() {
               ${
                 hasCustom
                   ? `<button onclick="restoreQuestionText('${qKey}')"
-                style="font-size:11px;color:var(--ink-faint);background:none;border:none;cursor:pointer;text-decoration:underline;padding:0;margin-top:2px;">
+                style="font-size:11px;color:var(--al-ink-3);background:none;border:none;cursor:pointer;text-decoration:underline;padding:0;margin-top:2px;">
                 Restaurar texto original
               </button>`
                   : ''
@@ -2707,17 +2420,17 @@ export function renderConfig() {
     const cqRows = cqs
       .map(
         (cq, cqi) => `
-      <div style="background:var(--surface-2);border:1.5px solid var(--border);border-radius:var(--radius-sm);padding:14px;margin-top:10px;">
+      <div style="background:var(--al-track);border:1.5px solid var(--al-line);border-radius:var(--al-radius-control);padding:14px;margin-top:10px;">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-          <span style="font-size:11px;font-weight:600;color:var(--accent);text-transform:uppercase;letter-spacing:0.06em;">Pregunta personalizada ${cqi + 1}</span>
+          <span style="font-size:11px;font-weight:600;color:var(--al-ink);text-transform:uppercase;letter-spacing:0.06em;">Pregunta personalizada ${cqi + 1}</span>
           <button onclick="removeCustomQuestion('${sec.id}',${cqi})"
-            style="background:none;border:none;font-size:18px;cursor:pointer;color:var(--ink-faint);padding:0;line-height:1;">✕</button>
+            style="background:none;border:none;font-size:18px;cursor:pointer;color:var(--al-ink-3);padding:0;line-height:1;">✕</button>
         </div>
         <textarea class="field-input" rows="2" placeholder="Texto de la pregunta…"
           style="font-size:13px;resize:vertical;margin-bottom:10px;"
           oninput="saveCustomQuestionField('${sec.id}',${cqi},'texto',this.value)"
         >${e(cq.texto)}</textarea>
-        <div style="font-size:11px;color:var(--ink-faint);margin-bottom:6px;font-weight:500;">4 opciones de respuesta (de menor a mayor):</div>
+        <div style="font-size:11px;color:var(--al-ink-3);margin-bottom:6px;font-weight:500;">4 opciones de respuesta (de menor a mayor):</div>
         ${cq.opts
           .map(
             (opt, oi) => `
@@ -2737,15 +2450,15 @@ export function renderConfig() {
       <div class="section-card">
         <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:6px;">
           <div class="section-title" style="margin-bottom:0;">${sec.title}</div>
-          <span style="font-size:11px;color:var(--ink-faint);">${activeCount}/${sec.questions.length} activas</span>
+          <span style="font-size:11px;color:var(--al-ink-3);">${activeCount}/${sec.questions.length} activas</span>
         </div>
-        <p style="font-size:12px;color:var(--ink-faint);margin-bottom:12px;line-height:1.5;">Activa/desactiva preguntas o edita su texto. Guardado automático.</p>
+        <p style="font-size:12px;color:var(--al-ink-3);margin-bottom:12px;line-height:1.5;">Activa/desactiva preguntas o edita su texto. Guardado automático.</p>
         ${qRows}
         ${cqRows}
         ${
           canAdd
             ? `<button class="btn sm" onclick="addCustomQuestion('${sec.id}')" style="margin-top:14px;">+ Agregar pregunta personalizada</button>`
-            : `<p style="font-size:12px;color:var(--ink-faint);margin-top:10px;">Máximo 3 preguntas personalizadas por sección.</p>`
+            : `<p style="font-size:12px;color:var(--al-ink-3);margin-top:10px;">Máximo 3 preguntas personalizadas por sección.</p>`
         }
       </div>`;
   }).join('');
@@ -2771,47 +2484,47 @@ export function renderConfig() {
   return `
     <div class="section-card">
       <div class="section-title">Anonimato y privacidad</div>
-      <p style="font-size:13px;color:var(--ink-muted);line-height:1.6;margin-bottom:16px;">
+      <p style="font-size:13px;color:var(--al-ink-2);line-height:1.6;margin-bottom:16px;">
         Define qué información del participante se recolecta y cómo se comunica en el formulario.
         El modo aplica a todas las respuestas nuevas de este workspace.
       </p>
       <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px;">
         ${ANON_MODES.map(
           (m) => `
-          <label style="display:flex;align-items:flex-start;gap:10px;padding:10px 14px;border:1.5px solid ${state.anonymityMode === m.key ? 'var(--accent)' : 'var(--border)'};border-radius:var(--radius-sm);background:${state.anonymityMode === m.key ? 'var(--accent-light)' : 'white'};cursor:pointer;">
+          <label style="display:flex;align-items:flex-start;gap:10px;padding:10px 14px;border:1.5px solid ${state.anonymityMode === m.key ? 'var(--al-ink)' : 'var(--al-line)'};border-radius:var(--al-radius-control);background:${state.anonymityMode === m.key ? 'var(--al-track)' : 'white'};cursor:pointer;">
             <input type="radio" name="anonymityMode" value="${m.key}" ${state.anonymityMode === m.key ? 'checked' : ''}
               onchange="saveAnonymityMode('${m.key}')"
-              style="margin-top:2px;accent-color:var(--accent);flex-shrink:0;"/>
+              style="margin-top:2px;accent-color:var(--al-ink);flex-shrink:0;"/>
             <div>
-              <div style="font-size:13px;font-weight:600;color:${state.anonymityMode === m.key ? 'var(--accent-dark)' : 'var(--ink)'};">${m.label}${m.key === 'full' ? ' <span style="font-size:10px;font-weight:500;background:var(--surface-3);color:var(--ink-faint);padding:1px 6px;border-radius:99px;">Por defecto</span>' : ''}</div>
-              <div style="font-size:12px;color:var(--ink-muted);margin-top:2px;">${m.desc}</div>
+              <div style="font-size:13px;font-weight:600;color:${state.anonymityMode === m.key ? 'var(--al-ink)' : 'var(--al-ink)'};">${m.label}${m.key === 'full' ? ' <span style="font-size:10px;font-weight:500;background:var(--al-line);color:var(--al-ink-3);padding:1px 6px;border-radius:99px;">Por defecto</span>' : ''}</div>
+              <div style="font-size:12px;color:var(--al-ink-2);margin-top:2px;">${m.desc}</div>
             </div>
           </label>`
         ).join('')}
       </div>
-      <div style="padding-top:14px;border-top:1px solid var(--border);">
+      <div style="padding-top:14px;border-top:1px solid var(--al-line);">
         <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;">
           <input type="checkbox" ${state.aiEnabled ? 'checked' : ''} onchange="saveAiEnabled(this.checked)"
-            style="margin-top:3px;accent-color:var(--accent);flex-shrink:0;"/>
+            style="margin-top:3px;accent-color:var(--al-ink);flex-shrink:0;"/>
           <div>
-            <div style="font-size:13px;font-weight:600;color:var(--ink);">Análisis con IA <span style="font-size:10px;font-weight:500;background:#f0fdf4;color:#0d7a52;padding:1px 6px;border-radius:99px;margin-left:4px;">Próximamente</span></div>
-            <div style="font-size:12px;color:var(--ink-muted);margin-top:2px;">Si está activo, el formulario avisa a los participantes que sus comentarios pueden analizarse de forma agregada por IA para generar recomendaciones. Nunca se identifican autores individuales.</div>
+            <div style="font-size:13px;font-weight:600;color:var(--al-ink);">Análisis con IA <span style="font-size:10px;font-weight:500;background:var(--al-data-soft);color:var(--al-data-strong);padding:1px 6px;border-radius:99px;margin-left:4px;">Próximamente</span></div>
+            <div style="font-size:12px;color:var(--al-ink-2);margin-top:2px;">Si está activo, el formulario avisa a los participantes que sus comentarios pueden analizarse de forma agregada por IA para generar recomendaciones. Nunca se identifican autores individuales.</div>
           </div>
         </label>
       </div>
-      <div style="padding-top:14px;border-top:1px solid var(--border);margin-top:14px;">
+      <div style="padding-top:14px;border-top:1px solid var(--al-line);margin-top:14px;">
         <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;">
           <input type="checkbox" ${state.teamHealthEnabled ? 'checked' : ''} onchange="saveTeamHealthEnabled(this.checked)"
-            style="margin-top:3px;accent-color:var(--green);flex-shrink:0;"/>
+            style="margin-top:3px;accent-color:var(--al-data-strong);flex-shrink:0;"/>
           <div>
-            <div style="font-size:13px;font-weight:600;color:var(--ink);">Preguntas de salud del equipo</div>
-            <div style="font-size:12px;color:var(--ink-muted);margin-top:2px;">Añade 3 preguntas opcionales de seguridad psicológica al final del formulario. El resultado se guarda como <code style="background:var(--surface-2);padding:1px 4px;border-radius:3px;">teamHealthScore</code> independiente del score de madurez Scrum.</div>
+            <div style="font-size:13px;font-weight:600;color:var(--al-ink);">Preguntas de salud del equipo</div>
+            <div style="font-size:12px;color:var(--al-ink-2);margin-top:2px;">Añade 3 preguntas opcionales de seguridad psicológica al final del formulario. El resultado se guarda como <code style="background:var(--al-track);padding:1px 4px;border-radius:3px;">teamHealthScore</code> independiente del score de madurez Scrum.</div>
           </div>
         </label>
       </div>
-      <div style="padding-top:14px;border-top:1px solid var(--border);margin-top:14px;">
-        <div style="font-size:13px;font-weight:600;color:var(--ink);margin-bottom:6px;">Mensaje de llenado individual</div>
-        <div style="font-size:12px;color:var(--ink-muted);margin-bottom:8px;">Texto que aparece en la pantalla de inicio del formulario. Deja en blanco para usar el mensaje por defecto.</div>
+      <div style="padding-top:14px;border-top:1px solid var(--al-line);margin-top:14px;">
+        <div style="font-size:13px;font-weight:600;color:var(--al-ink);margin-bottom:6px;">Mensaje de llenado individual</div>
+        <div style="font-size:12px;color:var(--al-ink-2);margin-bottom:8px;">Texto que aparece en la pantalla de inicio del formulario. Deja en blanco para usar el mensaje por defecto.</div>
         <textarea class="field-input" rows="2" placeholder="Este assessment está diseñado para completarse de forma individual…"
           style="font-size:13px;resize:vertical;"
           oninput="saveGuidanceText(this.value)"
@@ -2820,11 +2533,11 @@ export function renderConfig() {
     </div>
     <div class="section-card">
       <div class="section-title">Cadencia de ciclos</div>
-      <p style="font-size:13px;color:var(--ink-muted);line-height:1.6;margin-bottom:14px;">
+      <p style="font-size:13px;color:var(--al-ink-2);line-height:1.6;margin-bottom:14px;">
         Recibe un recordatorio en el panel cuando ha pasado más tiempo del esperado sin nuevas respuestas.
       </p>
       <div style="display:flex;align-items:center;gap:12px;">
-        <label style="font-size:13px;color:var(--ink);font-weight:500;white-space:nowrap;">Recordar cada</label>
+        <label style="font-size:13px;color:var(--al-ink);font-weight:500;white-space:nowrap;">Recordar cada</label>
         <select class="field-input" onchange="saveCadenceWeeks(this.value)"
           style="width:auto;font-size:13px;padding:6px 10px;">
           <option value="0"  ${state.assessmentCadenceWeeks === 0 ? 'selected' : ''}>Desactivado</option>
@@ -2839,7 +2552,7 @@ export function renderConfig() {
     </div>
     <div class="section-card">
       <div class="section-title">Webhook</div>
-      <p style="font-size:12px;color:var(--ink-faint);margin-bottom:14px;line-height:1.5;">
+      <p style="font-size:12px;color:var(--al-ink-3);margin-bottom:14px;line-height:1.5;">
         Recibe un HTTP POST en tu URL cuando ocurren eventos clave. Útil para integraciones con Slack, Zapier, n8n, etc.
       </p>
       <div style="display:flex;gap:8px;align-items:center;">
@@ -2849,16 +2562,16 @@ export function renderConfig() {
           style="flex:1;font-size:13px;"/>
         <button class="btn sm" onclick="testWebhook()">Probar</button>
       </div>
-      <p style="font-size:11px;color:var(--ink-faint);margin-top:10px;line-height:1.6;">
-        Eventos: <code style="background:var(--surface-2);padding:1px 5px;border-radius:3px;">ciclo.abierto</code>
-        <code style="background:var(--surface-2);padding:1px 5px;border-radius:3px;">ciclo.cerrado</code>
-        <code style="background:var(--surface-2);padding:1px 5px;border-radius:3px;">reporte.generado</code>
-        <code style="background:var(--surface-2);padding:1px 5px;border-radius:3px;">plan.actualizado</code>
+      <p style="font-size:11px;color:var(--al-ink-3);margin-top:10px;line-height:1.6;">
+        Eventos: <code style="background:var(--al-track);padding:1px 5px;border-radius:3px;">ciclo.abierto</code>
+        <code style="background:var(--al-track);padding:1px 5px;border-radius:3px;">ciclo.cerrado</code>
+        <code style="background:var(--al-track);padding:1px 5px;border-radius:3px;">reporte.generado</code>
+        <code style="background:var(--al-track);padding:1px 5px;border-radius:3px;">plan.actualizado</code>
       </p>
     </div>
     <div class="section-card">
       <div class="section-title">Configuración de preguntas</div>
-      <p style="font-size:13px;color:var(--ink-muted);line-height:1.6;">
+      <p style="font-size:13px;color:var(--al-ink-2);line-height:1.6;">
         Personaliza el formulario para este workspace. Los cambios aplican a partir del próximo assessment.
         <strong>Las preguntas personalizadas no afectan el score total</strong> — sus respuestas se guardan por separado.
       </p>
@@ -2886,7 +2599,7 @@ export function renderUsuarios() {
             onkeydown="if(event.key==='Enter')createUser()"/>
         </div>
       </div>
-      <p style="font-size:12px;color:var(--ink-faint);margin-bottom:12px;">Se creará la cuenta y se enviará automáticamente un correo con un link para que el cliente defina su contraseña.</p>
+      <p style="font-size:12px;color:var(--al-ink-3);margin-bottom:12px;">Se creará la cuenta y se enviará automáticamente un correo con un link para que el cliente defina su contraseña.</p>
       <button class="btn primary" onclick="createUser()" ${!state.newUserNombre.trim() || !state.newUserEmail.trim() ? 'disabled' : ''}>Crear usuario y enviar invitación</button>
     </div>`;
 
@@ -2899,15 +2612,15 @@ export function renderUsuarios() {
             const esc = (u.nombre || '').replace(/'/g, "\\'");
             const escEmail = (u.email || '').replace(/'/g, "\\'");
             return `
-            <div style="background:var(--surface);border:1.5px solid var(--border);border-radius:var(--radius-sm);padding:14px 16px;">
+            <div style="background:var(--al-paper);border:1.5px solid var(--al-line);border-radius:var(--al-radius-control);padding:14px 16px;">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
                 <div>
-                  <div style="font-size:14px;font-weight:500;color:var(--ink);">${u.nombre || '—'}</div>
-                  <div style="font-size:12px;color:var(--ink-faint);">${u.email || ''}</div>
-                  ${u.creadoEn ? `<div style="font-size:11px;color:var(--ink-faint);margin-top:2px;">Creado: ${u.creadoEn.toDate ? u.creadoEn.toDate().toLocaleDateString('es') : ''}</div>` : ''}
+                  <div style="font-size:14px;font-weight:500;color:var(--al-ink);">${u.nombre || '—'}</div>
+                  <div style="font-size:12px;color:var(--al-ink-3);">${u.email || ''}</div>
+                  ${u.creadoEn ? `<div style="font-size:11px;color:var(--al-ink-3);margin-top:2px;">Creado: ${u.creadoEn.toDate ? u.creadoEn.toDate().toLocaleDateString('es') : ''}</div>` : ''}
                 </div>
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                  <span style="font-size:11px;font-weight:600;padding:3px 10px;border-radius:99px;background:${u.activo ? 'var(--green-light)' : 'var(--red-light)'};color:${u.activo ? 'var(--green)' : 'var(--red)'};">
+                  <span style="font-size:11px;font-weight:600;padding:3px 10px;border-radius:99px;background:${u.activo ? 'var(--al-data-soft)' : 'var(--al-action-soft)'};color:${u.activo ? 'var(--al-data-strong)' : 'var(--al-on-action-soft)'};">
                     ${u.activo ? 'Activo' : 'Suspendido'}
                   </span>
                   ${

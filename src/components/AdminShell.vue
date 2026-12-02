@@ -1,8 +1,18 @@
 <template>
   <div class="shell">
+    <!-- Portada del informe (solo al imprimir / exportar PDF) -->
+    <div class="print-only print-cover">
+      <div class="print-cover-brand">
+        <img v-if="state.logoUrl" :src="state.logoUrl" :alt="reportBrand" class="print-cover-logo" />
+        <span v-else v-html="logo" style="display:inline-flex;"></span>
+        <span>{{ reportBrand }}</span>
+      </div>
+      <h1 class="print-cover-title">Informe de madurez ágil</h1>
+      <p class="print-cover-meta">{{ reportDate }} · Ciclo: {{ state.cycleFilter === 'Todos' ? 'todos los ciclos' : state.cycleFilter }}</p>
+    </div>
     <div class="header">
-      <div class="header-eyebrow">Panel de Administración</div>
-      <h1>Assessment Agile</h1>
+      <div class="header-eyebrow">Panel del coach</div>
+      <h1 style="display:flex;align-items:center;gap:12px;"><span v-html="logo" style="display:inline-flex;"></span>{{ BRAND_NAME }}</h1>
       <p>Análisis comparativo de madurez por equipo</p>
     </div>
     <!-- Tab bar -->
@@ -23,11 +33,12 @@
           class="search-input"
           type="text"
           placeholder="Buscar equipo…"
-          style="font-size:12px;padding:4px 8px;border:1px solid var(--border);border-radius:4px;width:160px;"
+          style="font-size:12px;padding:4px 8px;border:1px solid var(--al-line);border-radius:4px;width:160px;"
         />
-        <span v-if="state.currentUserName" style="font-size:12px;color:var(--ink-faint);margin-right:4px;">
+        <span v-if="state.currentUserName" style="font-size:12px;color:var(--al-ink-3);margin-right:4px;">
           {{ state.currentUserName }}
         </span>
+        <ThemeSwitch />
         <button class="btn sm" @click="refresh">↺ Actualizar</button>
         <button class="btn sm danger" @click="doLogout">Cerrar sesión</button>
       </div>
@@ -35,11 +46,11 @@
 
     <!-- Banner de cadencia -->
     <div v-if="showCadenceBanner"
-      style="background:var(--amber-light);border-bottom:1px solid #e0c06a;padding:11px 20px;font-size:13px;color:var(--amber);display:flex;align-items:center;gap:8px;">
+      style="background:var(--al-action-soft);border-bottom:1px solid var(--al-on-action-soft);padding:11px 20px;font-size:13px;color:var(--al-on-action-soft);display:flex;align-items:center;gap:8px;">
       <span style="font-size:15px;">⏰</span>
       <span>Han pasado <strong>{{ weeksSinceLast === 1 ? '1 semana' : weeksSinceLast + ' semanas' }}</strong> desde la última respuesta — cadencia configurada cada <strong>{{ state.assessmentCadenceWeeks === 1 ? '1 semana' : state.assessmentCadenceWeeks + ' semanas' }}</strong>. ¿Ya abriste el nuevo ciclo?</span>
       <button @click="state.cadenceBannerDismissed = true" title="Descartar"
-        style="margin-left:auto;background:none;border:none;cursor:pointer;font-size:18px;color:var(--amber);line-height:1;padding:0 2px;flex-shrink:0;">✕</button>
+        style="margin-left:auto;background:none;border:none;cursor:pointer;font-size:18px;color:var(--al-on-action-soft);line-height:1;padding:0 2px;flex-shrink:0;">✕</button>
     </div>
 
     <!-- Contenido principal -->
@@ -58,10 +69,16 @@
     <!-- Modales Vue -->
     <QRModal         v-if="state.qrModal"         />
     <CloseCycleModal v-if="state.closeCycleModal"  />
+    <div class="print-only print-footer">{{ reportBrand }} · Informe de madurez ágil · {{ MADE_WITH }}</div>
   </div>
 </template>
 
 <script setup>
+import ThemeSwitch from './ui/ThemeSwitch.vue';
+import { BRAND_NAME, MADE_WITH, logoSvg } from '../../shared/brand.js';
+const logo = logoSvg({ size: 36, themed: true });
+const reportBrand = computed(() => state.marca || BRAND_NAME);
+const reportDate = new Date().toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' });
 import { computed, ref } from 'vue';
 import { state } from '../../assets/admin-state.js';
 import { logout } from '../../assets/admin-auth.js';

@@ -8,6 +8,7 @@ import {
   Filler,
   Tooltip,
 } from 'chart.js';
+import { chartColors, radarScale, shortDimLabel, useThemedChart, chartAnimation } from './chartTheme.js';
 
 Chart.register(RadarController, RadialLinearScale, PointElement, LineElement, Filler, Tooltip);
 
@@ -17,17 +18,18 @@ export function useRadarChart(canvasRef, dataRef) {
   function create(canvas, data) {
     if (chart) { chart.destroy(); chart = null; }
     if (!canvas || !data?.radarValues?.length) return;
+    const c = chartColors();
     chart = new Chart(canvas, {
       type: 'radar',
       data: {
-        labels: data.radarLabels,
+        labels: data.radarLabels.map(shortDimLabel),
         datasets: [{
           data: data.radarValues,
-          backgroundColor: 'rgba(26, 86, 219, 0.10)',
-          borderColor: 'rgba(26, 86, 219, 0.75)',
+          backgroundColor: c.dataFill,
+          borderColor: c.dataLine,
           borderWidth: 2,
-          pointBackgroundColor: data.radarColors,
-          pointBorderColor: '#fff',
+          pointBackgroundColor: c.dataLine,
+          pointBorderColor: c.card,
           pointBorderWidth: 1.5,
           pointRadius: 4,
           pointHoverRadius: 5,
@@ -36,25 +38,19 @@ export function useRadarChart(canvasRef, dataRef) {
       options: {
         responsive: true,
         maintainAspectRatio: true,
-        scales: {
-          r: {
-            min: 0, max: 100,
-            ticks: { stepSize: 25, display: false, backdropColor: 'transparent' },
-            grid: { color: 'rgba(0,0,0,0.07)' },
-            angleLines: { color: 'rgba(0,0,0,0.07)' },
-            pointLabels: { font: { size: 10, family: "'DM Sans', sans-serif" }, color: '#374151' },
-          },
-        },
+        scales: { r: radarScale(c, 10) },
+        layout: { padding: 6 },
         plugins: {
           legend: { display: false },
           tooltip: { callbacks: { label: (ctx) => ' ' + ctx.raw + '%' } },
         },
-        animation: { duration: 350 },
+        animation: chartAnimation(),
       },
     });
   }
 
   watch([canvasRef, dataRef], ([canvas, data]) => create(canvas, data), { flush: 'post' });
+  useThemedChart(() => create(canvasRef.value, dataRef.value));
 
   onUnmounted(() => { if (chart) { chart.destroy(); chart = null; } });
 }

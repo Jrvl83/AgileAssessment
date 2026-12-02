@@ -1,7 +1,10 @@
 <template>
   <div class="shell">
     <div class="header">
-      <div class="header-eyebrow">{{ branding.marca || 'Portal del Equipo' }}</div>
+      <div class="header-eyebrow" style="display:flex;align-items:center;gap:8px;">
+        <span v-if="!branding.marca && !branding.logoUrl" v-html="logo" style="display:inline-flex;"></span>
+        {{ branding.marca || `${BRAND_NAME} · Portal del equipo` }}
+      </div>
       <h1>
         <template v-if="branding.logoUrl">
           <img :src="branding.logoUrl" :alt="branding.marca || ''" style="max-height:40px;max-width:180px;object-fit:contain;display:block;margin-bottom:4px;" />
@@ -21,13 +24,13 @@
       <div class="section-card">
         <div v-if="hasData" class="score-hero">
           <div style="flex:1;min-width:160px;">
-            <div class="score-big" :style="{ color: d.level ? d.level.color : levelColor(d.avgTotal) }">{{ d.avgTotal }}%</div>
+            <div class="score-big al-num" style="color:var(--al-ink);font-family:var(--al-font-display);">{{ d.avgTotal }}%</div>
             <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-              <span v-if="d.level" class="level-badge" :style="{ background: d.level.bg, color: d.level.color }">{{ d.level.label }}</span>
+              <LevelMeter :step="level.step" size="md" /> <LevelChip :level="level" />
             </div>
-            <div style="margin-top:10px;font-size:12px;color:var(--ink-faint);">{{ d.count }} respuesta{{ d.count !== 1 ? 's' : '' }}</div>
-            <div v-if="d.activeCycle" style="margin-top:4px;font-size:12px;color:var(--ink-faint);">Ciclo activo: {{ d.activeCycle }}</div>
-            <div v-if="d.level?.desc" style="margin-top:12px;font-size:13px;color:var(--ink-muted);line-height:1.5;">{{ d.level.desc }}</div>
+            <div style="margin-top:10px;font-size:12px;color:var(--al-ink-3);">{{ d.count }} respuesta{{ d.count !== 1 ? 's' : '' }}</div>
+            <div v-if="d.activeCycle" style="margin-top:4px;font-size:12px;color:var(--al-ink-3);">Ciclo activo: {{ d.activeCycle }}</div>
+            <div v-if="d.level?.desc" style="margin-top:12px;font-size:13px;color:var(--al-ink-2);line-height:1.5;">{{ d.level.desc }}</div>
           </div>
           <div style="flex:0 0 auto;width:220px;">
             <canvas ref="radarCanvasRef" style="display:block;width:100%;max-height:220px;"></canvas>
@@ -35,8 +38,8 @@
         </div>
         <div v-else style="text-align:center;padding:24px 0;">
           <div style="font-size:32px;margin-bottom:12px;">📊</div>
-          <div style="font-size:14px;color:var(--ink-muted);">No hay respuestas registradas todavía.<br />Completa el assessment para ver los resultados.</div>
-          <div v-if="d.activeCycle" style="margin-top:12px;font-size:13px;font-weight:500;color:var(--accent);">Ciclo activo: {{ d.activeCycle }}</div>
+          <div style="font-size:14px;color:var(--al-ink-2);">No hay respuestas registradas todavía.<br />Completa el assessment para ver los resultados.</div>
+          <div v-if="d.activeCycle" style="margin-top:12px;font-size:13px;font-weight:500;color:var(--al-ink);">Ciclo activo: {{ d.activeCycle }}</div>
         </div>
       </div>
 
@@ -45,11 +48,11 @@
         <div class="section-title">Resultados por dimensión</div>
         <div v-for="dim in dims" :key="dim.key" class="dim-row">
           <div class="dim-row-header">
-            <span class="dim-label" :style="{ color: dim.color }">{{ dim.label }}</span>
-            <span class="dim-pct" :style="{ color: dim.color }">{{ dimPct(dim.key) }}%</span>
+            <span class="dim-label">{{ dim.label }}</span>
+            <span class="dim-pct al-num">{{ dimPct(dim.key) }}%</span>
           </div>
           <div class="dim-bar-wrap">
-            <div class="dim-bar" :style="{ width: dimPct(dim.key) + '%', background: dim.color }"></div>
+            <div class="dim-bar" :style="{ width: dimPct(dim.key) + '%', background: 'var(--al-data-line)' }"></div>
           </div>
         </div>
       </div>
@@ -59,38 +62,38 @@
         <div class="section-title">Evolución histórica</div>
         <div v-for="(ev, i) in evol" :key="ev.cycleName" class="evol-row">
           <div style="width:110px;font-size:13px;font-weight:500;flex-shrink:0;">{{ ev.cycleName }}</div>
-          <div style="flex:1;min-width:80px;background:var(--surface-2);border-radius:99px;height:8px;overflow:hidden;">
-            <div :style="{ width: ev.avgTotal + '%', height: '100%', background: levelColor(ev.avgTotal), borderRadius: '99px' }"></div>
+          <div style="flex:1;min-width:80px;background:var(--al-track);border-radius:99px;height:8px;overflow:hidden;">
+            <div :style="{ width: ev.avgTotal + '%', height: '100%', background: 'var(--al-data-line)', borderRadius: '99px' }"></div>
           </div>
-          <div style="font-size:13px;font-weight:600;width:44px;text-align:right;flex-shrink:0;" :style="{ color: levelColor(ev.avgTotal) }">{{ ev.avgTotal }}%</div>
+          <div style="font-size:13px;font-weight:600;width:44px;text-align:right;flex-shrink:0;color:var(--al-ink);">{{ ev.avgTotal }}%</div>
           <div style="width:64px;flex-shrink:0;text-align:right;">
-            <span v-if="i > 0" style="font-size:11px;font-weight:600;" :style="{ color: delta(ev, evol[i-1]) >= 0 ? '#0d7a52' : '#c0282a' }">
+            <span v-if="i > 0" style="font-size:11px;font-weight:600;" :style="{ color: delta(ev, evol[i-1]) >= 0 ? 'var(--al-data-strong)' : 'var(--al-on-action-soft)' }">
               {{ delta(ev, evol[i-1]) >= 0 ? '▲ +' : '▼ ' }}{{ delta(ev, evol[i-1]) }}%
             </span>
           </div>
-          <div style="font-size:11px;color:var(--ink-faint);flex-shrink:0;">{{ ev.count }} resp.</div>
+          <div style="font-size:11px;color:var(--al-ink-3);flex-shrink:0;">{{ ev.count }} resp.</div>
         </div>
       </div>
 
       <!-- Plan de acción -->
       <div v-if="plans.length" class="section-card">
         <div class="section-title">Plan de acción</div>
-        <p style="font-size:12px;color:var(--ink-faint);margin-bottom:14px;">Puedes actualizar el estado de las acciones que te corresponden.</p>
+        <p style="font-size:12px;color:var(--al-ink-3);margin-bottom:14px;">Puedes actualizar el estado de las acciones que te corresponden.</p>
         <div v-for="p in plans" :key="p.id" class="plan-item">
           <div style="display:flex;flex-direction:column;align-items:flex-start;gap:4px;flex-shrink:0;">
             <span class="plan-status" :style="{ background: planSt(p).bg, color: planSt(p).color }">{{ planSt(p).label }}</span>
-            <span v-if="planStates[p.id]?.saving" style="font-size:10px;color:var(--ink-faint);">Guardando…</span>
-            <span v-else-if="planStates[p.id]?.saved" style="font-size:10px;color:#0d7a52;">Guardado</span>
+            <span v-if="planStates[p.id]?.saving" style="font-size:10px;color:var(--al-ink-3);">Guardando…</span>
+            <span v-else-if="planStates[p.id]?.saved" style="font-size:10px;color:var(--al-data-strong);">Guardado</span>
           </div>
           <div style="flex:1;min-width:0;">
             <div style="font-size:13px;font-weight:500;line-height:1.4;">
               {{ p.iniciativa }}
-              <span v-if="p.dimension" style="font-size:10px;color:var(--ink-faint);margin-left:6px;">{{ p.dimension }}</span>
+              <span v-if="p.dimension" style="font-size:10px;color:var(--al-ink-3);margin-left:6px;">{{ p.dimension }}</span>
             </div>
             <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px;align-items:center;">
-              <span v-if="p.responsable" style="font-size:11px;color:var(--ink-muted);">{{ p.responsable }}</span>
-              <span v-if="p.fechaObjetivo" style="font-size:11px;color:var(--ink-faint);">Fecha: {{ p.fechaObjetivo }}</span>
-              <span v-if="p.ciclo" style="font-size:10px;color:var(--ink-faint);">{{ p.ciclo }}</span>
+              <span v-if="p.responsable" style="font-size:11px;color:var(--al-ink-2);">{{ p.responsable }}</span>
+              <span v-if="p.fechaObjetivo" style="font-size:11px;color:var(--al-ink-3);">Fecha: {{ p.fechaObjetivo }}</span>
+              <span v-if="p.ciclo" style="font-size:10px;color:var(--al-ink-3);">{{ p.ciclo }}</span>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
               <button
@@ -107,7 +110,7 @@
 
     <div class="footer" v-if="status !== 'loading'">
       <template v-if="updatedAtStr">Datos actualizados el {{ updatedAtStr }}<br /></template>
-      Vista de solo lectura · Assessment Agile
+      Vista de solo lectura · {{ MADE_WITH }}
     </div>
   </div>
 </template>
@@ -117,11 +120,17 @@ import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue';
 import { doc, onSnapshot, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../firebase.js';
 import { useRadarChart } from '../composables/useRadarChart.js';
+import { applyAccent, BRAND_NAME, MADE_WITH, logoSvg } from '../../shared/brand.js';
+import { getLevel } from '../../assessment-config.js';
+import LevelMeter from './ui/LevelMeter.vue';
+import LevelChip from './ui/LevelChip.vue';
+
+const logo = logoSvg({ size: 22, themed: true });
 
 const PLAN_STATE = {
-  pendiente:  { label: 'Pendiente',  color: '#a05c0a', bg: '#fdefd6' },
-  'en-curso': { label: 'En curso',   color: '#1a4fd6', bg: '#dce6ff' },
-  completado: { label: 'Completado', color: '#0d7a52', bg: '#d4f0e5' },
+  pendiente:  { label: 'Pendiente',  color: 'var(--al-on-action-soft)', bg: 'var(--al-action-soft)' },
+  'en-curso': { label: 'En curso',   color: 'var(--al-ink)', bg: 'var(--al-track)' },
+  completado: { label: 'Completado', color: 'var(--al-data-strong)', bg: 'var(--al-data-soft)' },
 };
 
 const status = ref('loading');
@@ -140,13 +149,12 @@ const updatedAtStr = computed(() => {
   const ts = portal.value?.updatedAt;
   return ts ? ts.toDate().toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' }) : null;
 });
+// El nivel se recalcula: los portales guardados antes traen colores del sistema anterior.
+const level = computed(() => getLevel(d.value.avgTotal ?? 0));
 const radarData = computed(() => (hasData.value ? d.value : null));
 
 useRadarChart(radarCanvasRef, radarData);
 
-function levelColor(pct) {
-  return pct >= 83 ? '#0d7a52' : pct >= 66 ? '#1a4fd6' : pct >= 41 ? '#a05c0a' : '#c0282a';
-}
 function dimPct(key) {
   return (d.value.avgDims?.[key] ?? { pct: 0 }).pct;
 }
@@ -181,8 +189,10 @@ async function changePlanStatus(planId, newEstado) {
   }
 }
 
+let offAccent = null;
 watch(branding, (b) => {
-  if (b.colorAcento) document.documentElement.style.setProperty('--accent', b.colorAcento);
+  if (offAccent) offAccent();
+  offAccent = applyAccent(b.colorAcento);
 }, { immediate: true });
 
 let unsubscribe = null;
@@ -211,31 +221,19 @@ onMounted(() => {
     }
   );
 });
-onUnmounted(() => unsubscribe?.());
+onUnmounted(() => { unsubscribe?.(); offAccent?.(); });
 </script>
 
 <style>
-:root {
-  --ink: #0f1117;
-  --ink-muted: #5a5f72;
-  --ink-faint: #9198aa;
-  --surface: #fafaf8;
-  --surface-2: #f2f1ed;
-  --accent: #1a4fd6;
-  --accent-light: #dce6ff;
-  --border: #dddbd4;
-  --radius: 12px;
-  --radius-sm: 8px;
-}
 * { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: 'DM Sans', sans-serif; background: var(--surface); color: var(--ink); min-height: 100vh; font-size: 16px; line-height: 1.6; }
+body { font-family: var(--al-font-body); background: var(--al-paper); color: var(--al-ink); min-height: 100vh; font-size: 16px; line-height: 1.6; }
 .shell { max-width: 720px; margin: 0 auto; padding: 0 20px 80px; }
-.header { padding: 48px 0 32px; border-bottom: 1px solid var(--border); margin-bottom: 32px; }
-.header-eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); margin-bottom: 12px; }
-.header h1 { font-family: 'DM Serif Display', serif; font-size: clamp(22px, 4vw, 32px); line-height: 1.1; margin-bottom: 6px; }
-.header p { font-size: 14px; color: var(--ink-muted); }
-.section-card { background: white; border: 1.5px solid var(--border); border-radius: var(--radius); padding: 24px; margin-bottom: 20px; }
-.section-title { font-size: 15px; font-weight: 600; color: var(--ink); margin-bottom: 16px; }
+.header { padding: 48px 0 32px; border-bottom: 1px solid var(--al-line); margin-bottom: 32px; }
+.header-eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--al-ink-2); margin-bottom: 12px; }
+.header h1 { font-family: var(--al-font-display); font-size: clamp(22px, 4vw, 32px); line-height: 1.1; margin-bottom: 6px; }
+.header p { font-size: 14px; color: var(--al-ink-2); }
+.section-card { background: var(--al-card); border: 1.5px solid var(--al-line); border-radius: var(--al-radius-card); padding: 24px; margin-bottom: 20px; }
+.section-title { font-size: 15px; font-weight: 600; color: var(--al-ink); margin-bottom: 16px; }
 .score-hero { display: flex; align-items: flex-start; gap: 24px; flex-wrap: wrap; }
 .score-big { font-size: 52px; font-weight: 600; line-height: 1; }
 .level-badge { font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 99px; display: inline-block; }
@@ -243,14 +241,14 @@ body { font-family: 'DM Sans', sans-serif; background: var(--surface); color: va
 .dim-row-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
 .dim-label { font-size: 13px; font-weight: 500; }
 .dim-pct { font-size: 13px; font-weight: 600; }
-.dim-bar-wrap { height: 8px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
+.dim-bar-wrap { height: 8px; background: var(--al-track); border-radius: 99px; overflow: hidden; }
 .dim-bar { height: 100%; border-radius: 99px; transition: width 0.4s ease; }
-.evol-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #f3f4f6; flex-wrap: wrap; }
+.evol-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--al-track); flex-wrap: wrap; }
 .evol-row:last-child { border-bottom: none; }
-.plan-item { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.plan-item { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--al-line); }
 .plan-item:last-child { border-bottom: none; }
 .plan-status { font-size: 11px; font-weight: 600; padding: 2px 10px; border-radius: 99px; white-space: nowrap; flex-shrink: 0; margin-top: 2px; }
-.footer { text-align: center; font-size: 12px; color: var(--ink-faint); padding: 24px 0; border-top: 1px solid var(--border); margin-top: 20px; line-height: 1.8; }
-.error-state { text-align: center; padding: 80px 20px; font-size: 15px; color: var(--ink-muted); }
-.loading-state { text-align: center; padding: 60px 20px; color: var(--ink-faint); font-size: 14px; }
+.footer { text-align: center; font-size: 12px; color: var(--al-ink-3); padding: 24px 0; border-top: 1px solid var(--al-line); margin-top: 20px; line-height: 1.8; }
+.error-state { text-align: center; padding: 80px 20px; font-size: 15px; color: var(--al-ink-2); }
+.loading-state { text-align: center; padding: 60px 20px; color: var(--al-ink-3); font-size: 14px; }
 </style>

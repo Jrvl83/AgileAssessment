@@ -1,14 +1,9 @@
 <template>
   <div class="login-page">
     <div class="login-card fade-in">
-      <div class="login-logo">
-        <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M14 2L26 14L14 26L2 14L14 2Z" fill="var(--accent-light)" stroke="var(--accent)" stroke-width="1.5" stroke-linejoin="round"/>
-          <path d="M14 8L20 14L14 20L8 14L14 8Z" fill="var(--accent)" stroke="var(--accent)" stroke-width="1" stroke-linejoin="round"/>
-        </svg>
-      </div>
-      <div class="login-eyebrow">Panel de Administración</div>
-      <h1 class="login-title">Assessment Agile</h1>
+      <div class="login-logo" v-html="logo" style="background:none;"></div>
+      <div class="login-eyebrow">Panel del coach</div>
+      <h1 class="login-title">{{ BRAND_NAME }}</h1>
       <div class="login-divider"></div>
       <div class="field-group">
         <label>Email</label>
@@ -61,6 +56,8 @@
 </template>
 
 <script setup>
+import { BRAND_NAME, logoSvg } from '../../shared/brand.js';
+const logo = logoSvg({ size: 48, themed: true });
 import { ref } from 'vue';
 import { state } from '../../assets/admin-state.js';
 import { login } from '../../assets/admin-auth.js';

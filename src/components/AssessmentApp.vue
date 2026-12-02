@@ -1,7 +1,10 @@
 <template>
   <div class="shell">
     <div class="header">
-      <div class="header-eyebrow">{{ branding.marca || 'Scrum Guide Standard' }}</div>
+      <div class="header-eyebrow" style="display:flex;align-items:center;gap:8px;">
+        <span v-if="!branding.marca && !branding.logoUrl" v-html="logo" style="display:inline-flex;"></span>
+        {{ branding.marca || BRAND_NAME }}
+      </div>
       <h1>
         <img v-if="branding.logoUrl" :src="branding.logoUrl" :alt="branding.marca || ''"
           style="max-height:48px;max-width:200px;object-fit:contain;display:block;" />
@@ -12,26 +15,26 @@
     </div>
 
     <!-- Loading -->
-    <div v-if="screen === 'loading'" style="text-align:center;padding:80px 20px;color:var(--ink-faint);font-size:15px;">
+    <div v-if="screen === 'loading'" style="text-align:center;padding:80px 20px;color:var(--al-ink-3);font-size:15px;">
       Cargando…
     </div>
 
     <!-- Link inválido -->
     <div v-else-if="screen === 'invalid'" style="text-align:center;padding:64px 20px;">
       <div style="font-size:40px;margin-bottom:20px;">🔗</div>
-      <h2 style="font-family:'DM Serif Display',serif;font-size:22px;margin-bottom:12px;">Link incompleto</h2>
-      <p style="font-size:15px;color:var(--ink-muted);max-width:380px;margin:0 auto;line-height:1.7;">
+      <h2 style="font-family:var(--al-font-display);font-size:22px;margin-bottom:12px;">Link incompleto</h2>
+      <p style="font-size:15px;color:var(--al-ink-2);max-width:380px;margin:0 auto;line-height:1.7;">
         Para completar el assessment, usa el link específico que te envió tu coach.<br />
-        <span style="font-size:13px;color:var(--ink-faint);">Ese link incluye el código de tu equipo y workspace.</span>
+        <span style="font-size:13px;color:var(--al-ink-3);">Ese link incluye el código de tu equipo y workspace.</span>
       </p>
     </div>
 
     <!-- Briefing -->
     <div v-else-if="screen === 'briefing'" style="padding:8px 0;">
-      <div style="font-size:12px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:var(--accent);margin-bottom:16px;">
+      <div style="font-size:12px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:var(--al-ink);margin-bottom:16px;">
         Antes de comenzar
       </div>
-      <div style="font-size:16px;line-height:1.75;color:var(--ink-muted);white-space:pre-wrap;">{{ briefingTexto }}</div>
+      <div style="font-size:16px;line-height:1.75;color:var(--al-ink-2);white-space:pre-wrap;">{{ briefingTexto }}</div>
       <div class="nav" style="border-top:none;padding-top:0;margin-top:32px;">
         <button class="btn primary" @click="screen = 'intro'">Entendido, comenzar →</button>
       </div>
@@ -66,7 +69,7 @@
         <label>¿A qué equipo perteneces?</label>
         <div v-if="teams.length === 0" class="teams-loading">Cargando equipos…</div>
         <div v-else-if="teamLocked"
-          style="padding:10px 14px;background:var(--surface-2);border:1.5px solid var(--border);border-radius:var(--radius-sm);font-size:15px;color:var(--ink);font-weight:500;">
+          style="padding:10px 14px;background:var(--al-track);border:1.5px solid var(--al-line);border-radius:var(--al-radius-control);font-size:15px;color:var(--al-ink);font-weight:500;">
           {{ teamName }}
         </div>
         <select v-else class="field-input" :value="teamId" @change="onTeamChange">
@@ -78,7 +81,7 @@
       <div v-if="anonymityMode !== 'full'" class="field-group">
         <label>
           {{ anonymityMode === 'nominal' ? 'Tu nombre' : 'Identificador de rol' }}
-          <span style="color:var(--ink-faint);font-weight:400">(opcional)</span>
+          <span style="color:var(--al-ink-3);font-weight:400">(opcional)</span>
         </label>
         <input class="field-input" type="text"
           :placeholder="anonymityMode === 'nominal' ? 'Ej. María García' : 'Ej. Dev1, Dev2'"
@@ -91,15 +94,15 @@
           <button v-for="r in ['Product Owner', 'Dev Team', 'Scrum Master', 'Otro']" :key="r"
             class="role-btn" :class="{ selected: role === r }" @click="role = r">{{ r }}</button>
         </div>
-        <p v-if="role === 'Scrum Master'" style="margin-top:12px;font-size:13px;color:var(--amber);background:var(--amber-light);border-radius:var(--radius-sm);padding:10px 14px;">
+        <p v-if="role === 'Scrum Master'" style="margin-top:12px;font-size:13px;color:var(--al-on-action-soft);background:var(--al-action-soft);border-radius:var(--al-radius-control);padding:10px 14px;">
           Como Scrum Master, responde desde la perspectiva del equipo completo. Las preguntas evalúan las prácticas del equipo, no solo las tuyas.
         </p>
-        <p v-if="alreadyAnswered" style="margin-top:10px;font-size:13px;color:var(--accent);background:var(--accent-light);border-radius:var(--radius-sm);padding:10px 14px;">
+        <p v-if="alreadyAnswered" style="margin-top:10px;font-size:13px;color:var(--al-ink);background:var(--al-track);border-radius:var(--al-radius-control);padding:10px 14px;">
           Ya respondiste el assessment en el ciclo <strong>{{ cicloNombre }}</strong>. Puedes volver a responder si quieres actualizar tu respuesta.
         </p>
       </div>
 
-      <div style="background:var(--surface-2);border-left:3px solid var(--accent);border-radius:0 var(--radius-sm) var(--radius-sm) 0;padding:10px 14px;margin-top:16px;font-size:13px;color:var(--ink-muted);line-height:1.6;">
+      <div style="background:var(--al-track);border-left:3px solid var(--al-ink);border-radius:0 var(--al-radius-control) var(--al-radius-control) 0;padding:10px 14px;margin-top:16px;font-size:13px;color:var(--al-ink-2);line-height:1.6;">
         <template v-if="guidanceText">{{ guidanceText }}</template>
         <template v-else>
           Este assessment está diseñado para completarse de forma <strong>individual</strong>, sin coordinarlo con tus compañeros.
@@ -114,14 +117,14 @@
 
     <!-- Contexto del equipo -->
     <div v-else-if="screen === 'context'" class="intro">
-      <div style="font-size:12px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:var(--accent);margin-bottom:12px;">Contexto del equipo</div>
-      <p style="font-size:15px;color:var(--ink-muted);margin-bottom:28px;line-height:1.65;">
+      <div style="font-size:12px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:var(--al-ink);margin-bottom:12px;">Contexto del equipo</div>
+      <p style="font-size:15px;color:var(--al-ink-2);margin-bottom:28px;line-height:1.65;">
         Estas preguntas ayudan a personalizar el assessment. La primera adapta la sección Excelencia Técnica a tu tipo de equipo.
       </p>
 
       <div class="field-group">
         <label>¿El equipo trabaja en desarrollo de software?
-          <span style="background:#eef2ff;color:#1a4fd6;font-size:10px;font-weight:600;padding:1px 8px;border-radius:99px;margin-left:6px;">Adapta las preguntas técnicas</span>
+          <span style="background:var(--al-track);color:var(--al-ink);font-size:10px;font-weight:600;padding:1px 8px;border-radius:99px;margin-left:6px;">Adapta las preguntas técnicas</span>
         </label>
         <div class="role-opts" style="flex-wrap:wrap;margin-top:6px;">
           <button v-for="o in ['Sí', 'No']" :key="o" class="role-btn" :class="{ selected: teamType === o }" @click="teamType = o">{{ o }}</button>
@@ -129,7 +132,7 @@
       </div>
 
       <div v-for="{ label, opts, model } in contextFields" :key="label" class="field-group">
-        <label>{{ label }} <span style="color:var(--ink-faint);font-weight:400">(opcional)</span></label>
+        <label>{{ label }} <span style="color:var(--al-ink-3);font-weight:400">(opcional)</span></label>
         <div class="role-opts" style="flex-wrap:wrap;margin-top:6px;">
           <button v-for="o in opts" :key="o" class="role-btn" :class="{ selected: contextValues[model] === o }"
             @click="contextValues[model] = o">{{ o }}</button>
@@ -158,13 +161,13 @@
       <div class="section-title">
         {{ sec.title }}
         <span v-if="sec.id === 'tecnico' && teamType === 'No'"
-          style="display:inline-block;background:#eef2ff;color:#1a4fd6;font-size:11px;font-weight:600;padding:1px 8px;border-radius:99px;margin-left:8px;vertical-align:middle;">
+          style="display:inline-block;background:var(--al-track);color:var(--al-ink);font-size:11px;font-weight:600;padding:1px 8px;border-radius:99px;margin-left:8px;vertical-align:middle;">
           Equipo no-software
         </span>
       </div>
       <div class="section-desc">{{ secDesc }}</div>
 
-      <p v-if="sectionNote" style="margin:0 0 20px;font-size:13px;color:var(--accent-dark);background:var(--accent-light);border-radius:var(--radius-sm);padding:10px 14px;">
+      <p v-if="sectionNote" style="margin:0 0 20px;font-size:13px;color:var(--al-ink);background:var(--al-track);border-radius:var(--al-radius-control);padding:10px 14px;">
         <strong>Nota:</strong> {{ sectionNote }}
       </p>
 
@@ -185,8 +188,8 @@
 
       <!-- Preguntas personalizadas -->
       <div v-for="(cq, cidx) in customQs" :key="cq.id"
-        class="question" style="border-top:2px dashed var(--border);padding-top:20px;margin-top:4px;">
-        <div style="font-size:10px;font-weight:600;color:var(--accent);letter-spacing:0.08em;text-transform:uppercase;margin-bottom:6px;">Pregunta adicional</div>
+        class="question" style="border-top:2px dashed var(--al-line);padding-top:20px;margin-top:4px;">
+        <div style="font-size:10px;font-weight:600;color:var(--al-ink);letter-spacing:0.08em;text-transform:uppercase;margin-bottom:6px;">Pregunta adicional</div>
         <div class="question-text">
           <span class="question-num">P{{ activeQs.length + cidx + 1 }}</span>{{ cq.texto }}
         </div>
@@ -203,8 +206,8 @@
 
       <div class="open-question">
         <label style="font-size:14px;display:block;margin-bottom:8px;">
-          <strong style="font-weight:500;color:var(--ink);">Comentario abierto</strong>
-          <span style="color:var(--ink-faint);font-weight:400;"> — ¿Qué está bloqueando más a tu equipo en esta área? (opcional)</span>
+          <strong style="font-weight:500;color:var(--al-ink);">Comentario abierto</strong>
+          <span style="color:var(--al-ink-3);font-weight:400;"> — ¿Qué está bloqueando más a tu equipo en esta área? (opcional)</span>
         </label>
         <textarea class="field-input" placeholder="Escribe tu observación aquí…" maxlength="2000"
           :value="openTexts[sec.id] || ''"
@@ -223,16 +226,16 @@
     <div v-else-if="screen === 'health'">
       <div class="progress-wrap">
         <div class="progress-meta">
-          <span class="progress-label" style="color:var(--green);">Salud del equipo</span>
+          <span class="progress-label" style="color:var(--al-data-strong);">Salud del equipo</span>
           <span class="progress-count">{{ Object.keys(healthAnswers).length }}/{{ HEALTH_QUESTIONS.length }} respondidas</span>
         </div>
         <div class="progress-track">
-          <div class="progress-fill" style="width:100%;background:var(--green);"></div>
+          <div class="progress-fill" style="width:100%;background:var(--al-data-strong);"></div>
         </div>
       </div>
 
-      <div class="section-chip" style="background:var(--green-light);color:var(--green);">
-        Sección adicional<span class="role-tag" style="background:var(--green);color:#fff;">Todo el equipo</span>
+      <div class="section-chip" style="background:var(--al-data-soft);color:var(--al-data-strong);">
+        Sección adicional<span class="role-tag" style="background:var(--al-data-strong);color:var(--al-card);">Todo el equipo</span>
       </div>
       <div class="section-title">Seguridad psicológica del equipo</div>
       <div class="section-desc">Estas 3 preguntas son opcionales. Evalúan el clima de confianza del equipo. Los resultados son independientes del score de madurez Scrum.</div>
@@ -258,12 +261,12 @@
 
     <!-- Resultados / gracias -->
     <div v-else-if="screen === 'results'" style="text-align:center;padding:56px 0 40px;">
-      <div style="width:72px;height:72px;border-radius:50%;background:var(--green-light);display:flex;align-items:center;justify-content:center;margin:0 auto 28px;font-size:32px;color:var(--green);">✓</div>
-      <h2 style="font-family:'DM Serif Display',serif;font-size:clamp(24px,4vw,32px);line-height:1.15;margin-bottom:14px;">¡Gracias por completar<br>el assessment!</h2>
-      <p style="font-size:15px;color:var(--ink-muted);max-width:420px;margin:0 auto 32px;line-height:1.7;">Tu respuesta ha sido registrada. El líder del equipo tendrá acceso al análisis de resultados y las recomendaciones de mejora.</p>
-      <p v-if="submitStatus === 'sending'" style="font-size:13px;color:var(--ink-faint);margin-bottom:20px;">Guardando respuesta…</p>
-      <p v-else-if="submitStatus === 'ok'" style="font-size:13px;color:var(--green);margin-bottom:20px;">✓ Respuesta guardada correctamente.</p>
-      <p v-else-if="submitStatus === 'error'" style="font-size:13px;color:var(--red);margin-bottom:20px;">
+      <div style="width:72px;height:72px;border-radius:50%;background:var(--al-data-soft);display:flex;align-items:center;justify-content:center;margin:0 auto 28px;font-size:32px;color:var(--al-data-strong);">✓</div>
+      <h2 style="font-family:var(--al-font-display);font-size:clamp(24px,4vw,32px);line-height:1.15;margin-bottom:14px;">¡Gracias por completar<br>el assessment!</h2>
+      <p style="font-size:15px;color:var(--al-ink-2);max-width:420px;margin:0 auto 32px;line-height:1.7;">Tu respuesta ha sido registrada. El líder del equipo tendrá acceso al análisis de resultados y las recomendaciones de mejora.</p>
+      <p v-if="submitStatus === 'sending'" style="font-size:13px;color:var(--al-ink-3);margin-bottom:20px;">Guardando respuesta…</p>
+      <p v-else-if="submitStatus === 'ok'" style="font-size:13px;color:var(--al-data-strong);margin-bottom:20px;">✓ Respuesta guardada correctamente.</p>
+      <p v-else-if="submitStatus === 'error'" style="font-size:13px;color:var(--al-on-action-soft);margin-bottom:20px;">
         Error al guardar.
         <button class="btn" @click="submitResults" style="padding:3px 10px;font-size:12px;margin-left:6px;">Reintentar</button>
       </p>
@@ -273,13 +276,16 @@
     <!-- Footer de anonimato (fixed) -->
     <div v-if="showAnonFooter" class="anon-footer">
       <span style="margin-right:6px;">🔒</span>{{ anonMsg }}
-      <span v-if="aiEnabled" style="color:var(--ink-faint);"> · Los comentarios pueden analizarse de forma agregada por IA para generar recomendaciones. Nunca se identifican autores.</span>
+      <span v-if="aiEnabled" style="color:var(--al-ink-3);"> · Los comentarios pueden analizarse de forma agregada por IA para generar recomendaciones. Nunca se identifican autores.</span>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch, onMounted } from 'vue';
+import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue';
+import { applyAccent, BRAND_NAME, logoSvg } from '../../shared/brand.js';
+
+const logo = logoSvg({ size: 22, themed: true });
 import { collection, query, where, getDocs, getDoc, doc, addDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../firebase.js';
 import { SECTIONS, HEALTH_QUESTIONS, getLevel } from '../../assessment-config.js';
@@ -574,9 +580,12 @@ async function submitResults() {
 }
 
 // ── Init ───────────────────────────────────────────────────────────────
+let offAccent = null;
 watch(() => branding.colorAcento, (c) => {
-  if (c) document.documentElement.style.setProperty('--accent', c);
+  if (offAccent) offAccent();
+  offAccent = applyAccent(c);
 }, { immediate: true });
+onUnmounted(() => { if (offAccent) offAccent(); });
 
 onMounted(async () => {
   const params = new URLSearchParams(window.location.search);
@@ -637,79 +646,60 @@ onMounted(async () => {
 </script>
 
 <style>
-:root {
-  --ink: #0f1117;
-  --ink-muted: #5a5f72;
-  --ink-faint: #9198aa;
-  --surface: #fafaf8;
-  --surface-2: #f2f1ed;
-  --surface-3: #e8e7e1;
-  --accent: #1a4fd6;
-  --accent-light: #dce6ff;
-  --accent-dark: #0f35a0;
-  --green: #0d7a52;
-  --green-light: #d4f0e5;
-  --amber: #a05c0a;
-  --amber-light: #fdefd6;
-  --red: #c0282a;
-  --red-light: #fce8e8;
-  --border: #dddbd4;
-  --radius: 12px;
-  --radius-sm: 8px;
-}
 * { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: 'DM Sans', sans-serif; background: var(--surface); color: var(--ink); min-height: 100vh; font-size: 16px; line-height: 1.6; }
+body { font-family: var(--al-font-body); background: var(--al-paper); color: var(--al-ink); min-height: 100vh; font-size: 16px; line-height: 1.6; }
 .shell { max-width: 720px; margin: 0 auto; padding: 0 20px 100px; }
-.header { padding: 48px 0 40px; border-bottom: 1px solid var(--border); margin-bottom: 40px; }
-.header-eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); margin-bottom: 12px; }
-.header h1 { font-family: 'DM Serif Display', serif; font-size: clamp(28px, 5vw, 44px); line-height: 1.1; color: var(--ink); margin-bottom: 14px; }
-.header p { font-size: 16px; color: var(--ink-muted); max-width: 520px; line-height: 1.65; }
+.header { padding: 48px 0 40px; border-bottom: 1px solid var(--al-line); margin-bottom: 40px; }
+.header-eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--al-ink-2); margin-bottom: 12px; }
+.header h1 { font-family: var(--al-font-display); font-size: clamp(28px, 5vw, 44px); line-height: 1.1; color: var(--al-ink); margin-bottom: 14px; }
+.header p { font-size: 16px; color: var(--al-ink-2); max-width: 520px; line-height: 1.65; }
 .progress-wrap { margin-bottom: 36px; }
 .progress-meta { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
-.progress-label { font-size: 13px; font-weight: 500; color: var(--ink-muted); }
-.progress-count { font-size: 13px; color: var(--ink-faint); }
-.progress-track { height: 3px; background: var(--surface-3); border-radius: 99px; overflow: hidden; }
-.progress-fill { height: 100%; background: var(--accent); border-radius: 99px; transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1); }
-.section-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); background: var(--accent-light); padding: 4px 10px; border-radius: 99px; margin-bottom: 10px; }
-.section-title { font-family: 'DM Serif Display', serif; font-size: 22px; color: var(--ink); margin-bottom: 6px; }
-.section-desc { font-size: 14px; color: var(--ink-muted); margin-bottom: 28px; }
-.role-tag { font-size: 11px; font-weight: 500; color: var(--ink-faint); background: var(--surface-2); border: 1px solid var(--border); padding: 2px 8px; border-radius: 99px; margin-left: 8px; }
+.progress-label { font-size: 13px; font-weight: 500; color: var(--al-ink-2); }
+.progress-count { font-size: 13px; color: var(--al-ink-3); }
+.progress-track { height: 3px; background: var(--al-line); border-radius: 99px; overflow: hidden; }
+.progress-fill { height: 100%; background: var(--al-action); border-radius: 99px; transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1); }
+.section-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--al-ink); background: var(--al-track); padding: 4px 10px; border-radius: 99px; margin-bottom: 10px; }
+.section-title { font-family: var(--al-font-display); font-size: 22px; color: var(--al-ink); margin-bottom: 6px; }
+.section-desc { font-size: 14px; color: var(--al-ink-2); margin-bottom: 28px; }
+.role-tag { font-size: 11px; font-weight: 500; color: var(--al-ink-3); background: var(--al-track); border: 1px solid var(--al-line); padding: 2px 8px; border-radius: 99px; margin-left: 8px; }
 .question { margin-bottom: 24px; }
-.question-text { font-size: 15px; font-weight: 500; color: var(--ink); margin-bottom: 12px; line-height: 1.5; }
-.question-num { font-size: 11px; font-weight: 600; color: var(--accent); margin-right: 6px; }
+.question-text { font-size: 15px; font-weight: 500; color: var(--al-ink); margin-bottom: 12px; line-height: 1.5; }
+.question-num { font-size: 11px; font-weight: 600; color: var(--al-ink); margin-right: 6px; }
 .options { display: flex; flex-direction: column; gap: 8px; }
-.option { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; background: white; border: 1.5px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; transition: border-color 0.15s, background 0.15s, transform 0.1s; text-align: left; width: 100%; font-family: 'DM Sans', sans-serif; }
-.option:hover { border-color: var(--accent); background: var(--accent-light); transform: translateX(2px); }
-.option.selected { border-color: var(--accent); background: var(--accent-light); }
-.option-score { width: 22px; height: 22px; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: var(--ink-faint); flex-shrink: 0; margin-top: 1px; transition: background 0.15s, color 0.15s, border-color 0.15s; }
-.option.selected .option-score { background: var(--accent); color: white; border-color: var(--accent); }
-.option-label { font-size: 14px; color: var(--ink); line-height: 1.5; }
-.nav { display: flex; gap: 10px; margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--border); }
-.btn { padding: 11px 22px; border-radius: var(--radius-sm); font-size: 14px; font-weight: 500; cursor: pointer; border: 1.5px solid var(--border); background: white; color: var(--ink); font-family: 'DM Sans', sans-serif; transition: all 0.15s; }
-.btn:hover { background: var(--surface-2); border-color: var(--ink-faint); }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: white; margin-left: auto; }
-.btn.primary:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
+.option { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; background: var(--al-card); border: 1.5px solid var(--al-line); border-radius: var(--al-radius-control); cursor: pointer; transition: border-color 0.15s, background 0.15s, transform 0.1s; text-align: left; width: 100%; font-family: var(--al-font-body); }
+.option:hover { border-color: var(--al-ink); background: var(--al-track); transform: translateX(2px); }
+.option.selected { border-color: var(--al-ink); background: var(--al-track); }
+.option-score { width: 22px; height: 22px; border-radius: 50%; background: var(--al-track); border: 1px solid var(--al-line); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: var(--al-ink-3); flex-shrink: 0; margin-top: 1px; transition: background 0.15s, color 0.15s, border-color 0.15s; }
+.option.selected .option-score { background: var(--al-ink); color: var(--al-card); border-color: var(--al-ink); }
+.option-label { font-size: 14px; color: var(--al-ink); line-height: 1.5; }
+.nav { display: flex; gap: 10px; margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--al-line); }
+.btn { padding: 11px 22px; border-radius: var(--al-radius-control); font-size: 14px; font-weight: 500; cursor: pointer; border: 1.5px solid var(--al-line); background: var(--al-card); color: var(--al-ink); font-family: var(--al-font-body); transition: all 0.15s; }
+.btn:hover { background: var(--al-track); border-color: var(--al-ink-3); }
+.btn.primary { background: var(--al-action); border-color: var(--al-action); color: var(--al-on-action); margin-left: auto; }
+.btn.primary:hover { filter: brightness(0.92); }
 .btn:disabled { opacity: 0.35; cursor: not-allowed; }
-.btn:disabled:hover { background: white; border-color: var(--border); }
+.btn:disabled:hover { background: var(--al-card); border-color: var(--al-line); }
 .intro { padding: 8px 0; }
 .intro-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 28px 0; }
 @media (max-width: 500px) { .intro-cards { grid-template-columns: 1fr; } }
-.intro-card { background: white; border: 1.5px solid var(--border); border-radius: var(--radius-sm); padding: 16px 18px; }
+.intro-card { background: var(--al-card); border: 1.5px solid var(--al-line); border-radius: var(--al-radius-control); padding: 16px 18px; }
 .intro-card-icon { font-size: 20px; margin-bottom: 8px; }
-.intro-card-title { font-size: 13px; font-weight: 600; color: var(--ink); margin-bottom: 4px; }
-.intro-card-desc { font-size: 13px; color: var(--ink-muted); }
+.intro-card-title { font-size: 13px; font-weight: 600; color: var(--al-ink); margin-bottom: 4px; }
+.intro-card-desc { font-size: 13px; color: var(--al-ink-2); }
 .role-select { margin-bottom: 0; }
-.role-select label { font-size: 15px; font-weight: 500; color: var(--ink); display: block; margin-bottom: 10px; }
+.role-select label { font-size: 15px; font-weight: 500; color: var(--al-ink); display: block; margin-bottom: 10px; }
 .role-opts { display: flex; gap: 10px; flex-wrap: wrap; }
-.role-btn { padding: 9px 18px; border: 1.5px solid var(--border); border-radius: 99px; background: white; font-size: 13px; font-weight: 500; cursor: pointer; color: var(--ink); font-family: 'DM Sans', sans-serif; transition: all 0.15s; }
-.role-btn:hover, .role-btn.selected { background: var(--accent-light); border-color: var(--accent); color: var(--accent-dark); }
+.role-btn { padding: 9px 18px; border: 1.5px solid var(--al-line); border-radius: 99px; background: var(--al-card); font-size: 13px; font-weight: 500; cursor: pointer; color: var(--al-ink); font-family: var(--al-font-body); transition: all 0.15s; }
+.role-btn:hover { border-color: var(--al-ink); }
+.role-btn.selected { background: var(--al-ink); border-color: var(--al-ink); color: var(--al-card); }
 .field-group { margin-bottom: 20px; }
-.field-group > label { font-size: 15px; font-weight: 500; color: var(--ink); display: block; margin-bottom: 10px; }
-.field-input { width: 100%; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); font-size: 14px; font-family: 'DM Sans', sans-serif; background: white; color: var(--ink); outline: none; transition: border-color 0.15s; appearance: none; -webkit-appearance: none; }
-.field-input:focus { border-color: var(--accent); }
+.field-group > label { font-size: 15px; font-weight: 500; color: var(--al-ink); display: block; margin-bottom: 10px; }
+.field-input { width: 100%; padding: 10px 12px; border: 1.5px solid var(--al-line); border-radius: var(--al-radius-control); font-size: 14px; font-family: var(--al-font-body); background: var(--al-card); color: var(--al-ink); outline: none; transition: border-color 0.15s; appearance: none; -webkit-appearance: none; }
+.field-input:focus { border-color: var(--al-ink); }
 select.field-input { cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%239198aa' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px; }
-.teams-loading { font-size: 13px; color: var(--ink-faint); padding: 10px 0; }
+.teams-loading { font-size: 13px; color: var(--al-ink-3); padding: 10px 0; }
 textarea.field-input { resize: vertical; min-height: 72px; line-height: 1.5; }
-.open-question { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
-.anon-footer { position: fixed; bottom: 0; left: 0; right: 0; background: rgba(250,250,248,0.96); border-top: 1px solid var(--border); padding: 10px 20px; font-size: 12px; color: var(--ink-muted); text-align: center; backdrop-filter: blur(4px); z-index: 100; line-height: 1.5; }
+.open-question { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--al-line); }
+.anon-footer { position: fixed; bottom: 0; left: 0; right: 0; background: rgba(250,250,248,0.96); border-top: 1px solid var(--al-line); padding: 10px 20px; font-size: 12px; color: var(--al-ink-2); text-align: center; backdrop-filter: blur(4px); z-index: 100; line-height: 1.5; }
 </style>

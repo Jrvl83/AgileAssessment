@@ -13,10 +13,10 @@ export function calcDispersion(pctArr) {
   const max = Math.max(...pctArr);
   const align =
     sd < 15
-      ? { label: 'Alta', color: '#0d7a52', bg: '#d4f0e5' }
+      ? { label: 'Alta', color: 'var(--al-data-strong)', bg: 'var(--al-data-soft)' }
       : sd < 25
-        ? { label: 'Media', color: '#a05c0a', bg: '#fdefd6' }
-        : { label: 'Baja', color: '#c0282a', bg: '#fce8e8' };
+        ? { label: 'Media', color: 'var(--al-on-action-soft)', bg: 'var(--al-action-soft)' }
+        : { label: 'Baja', color: 'var(--al-on-action-soft)', bg: 'var(--al-action-soft)' };
   return { sd, min, max, align };
 }
 
@@ -74,7 +74,7 @@ export function detectRoleGaps(tid, cycleFilter, threshold) {
       gaps.push({
         dimKey: d.key,
         dimLabel: d.label,
-        dimColor: d.color,
+        dimColor: DIM_COLORS[d.key],
         roleHigh: byRole.find((r) => r.pct === maxPct).role,
         pctHigh: maxPct,
         roleLow: byRole.find((r) => r.pct === minPct).role,
@@ -92,7 +92,7 @@ export function detectRoleGaps(tid, cycleFilter, threshold) {
 export function groupCommentsBySection(teamResps) {
   return SECTIONS.map((sec) => {
     const dim = DIMS.find((d) => d.key === sec.id);
-    const secColor = dim ? dim.color : '#374151';
+    const secColor = dim ? DIM_COLORS[dim.key] : '#6B7080';
     const comments = teamResps
       .map((r) => ({ text: ((r.fields.Comments || {})[sec.id] || '').trim(), rol: r.fields.Rol || '' }))
       .filter((c) => c.text.length > 0);
@@ -787,7 +787,7 @@ export async function generateReport(teamId, cycleFilter) {
   const recommendations = recDims.map((d) => ({
     dimKey: d.key,
     dimLabel: d.label,
-    dimColor: d.color,
+    dimColor: DIM_COLORS[d.key],
     pct: ds.avgDims[d.key].pct,
     text: getRec(d.key, ds.avgDims[d.key].pct, majorityRole),
   }));
@@ -812,10 +812,9 @@ export async function generateReport(teamId, cycleFilter) {
       count: ds.count,
       level: ds.level,
       avgDims: ds.avgDims,
-      dims: DIMS.map((d) => ({ key: d.key, label: d.label, color: d.color, max: d.max })),
+      dims: DIMS.map((d) => ({ key: d.key, label: d.label, color: DIM_COLORS[d.key], max: d.max })),
       radarValues: DIMS.map((d) => ds.avgDims[d.key].pct),
       radarLabels: DIMS.map((d) => d.label),
-      radarColors: DIMS.map((d) => d.color),
       roleStats,
       dispersion: ds.dispersion || {},
       recommendations,
@@ -1044,7 +1043,7 @@ export function generateDebriefGuide(tid, cycleFilter) {
   const dimScores = DIMS.map((d) => ({
     key: d.key,
     label: d.label,
-    color: d.color,
+    color: DIM_COLORS[d.key],
     pct: ds.avgDims[d.key].pct,
     prevPct: prevDimPcts ? prevDimPcts[d.key].pct : null,
   }));
@@ -1214,16 +1213,15 @@ export async function syncPortalData(teamId) {
           count: ds.count,
           level: ds.level,
           avgDims: ds.avgDims,
-          dims: DIMS.map((d) => ({ key: d.key, label: d.label, color: d.color, max: d.max })),
+          dims: DIMS.map((d) => ({ key: d.key, label: d.label, color: DIM_COLORS[d.key], max: d.max })),
           radarValues: DIMS.map((d) => ds.avgDims[d.key].pct),
           radarLabels: DIMS.map((d) => d.label),
-          radarColors: DIMS.map((d) => d.color),
           evolutionData: evData.map((e) => ({ cycleName: e.cycleName, avgTotal: e.avgTotal, count: e.count })),
           plans: teamPlans,
           activeCycle,
         }
       : {
-          dims: DIMS.map((d) => ({ key: d.key, label: d.label, color: d.color })),
+          dims: DIMS.map((d) => ({ key: d.key, label: d.label })),
           plans: teamPlans,
           activeCycle,
         },

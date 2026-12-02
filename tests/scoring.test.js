@@ -1,4 +1,5 @@
-import { getLevel, getRec, detectPatterns, getContextNote } from '../assessment-config.js';
+import { getLevel, getRec, detectPatterns, getContextNote, LEVELS, DIMS, DIM_COLORS } from '../assessment-config.js';
+import { levels, series } from '../shared/tokens.js';
 
 // ── getLevel ──────────────────────────────────────────────────────
 
@@ -21,6 +22,21 @@ describe('getLevel', () => {
     expect(level).toHaveProperty('color');
     expect(level).toHaveProperty('bg');
     expect(level).toHaveProperty('desc');
+  });
+});
+
+describe('niveles con la escala AgileLabs', () => {
+  test.each([[40, 1], [41, 2], [82, 3], [83, 4]])('pct=%i → step %i', (pct, step) => {
+    expect(getLevel(pct).step).toBe(step);
+  });
+  test('LEVELS[].color coincide con tokens claros', () => {
+    expect(LEVELS.map((l) => l.color)).toEqual(levels.light);
+  });
+  test('DIMS ya no tienen color propio', () => {
+    DIMS.forEach((d) => expect(d).not.toHaveProperty('color'));
+  });
+  test('DIM_COLORS usa la paleta categórica en el orden de DIMS (para exports)', () => {
+    expect(DIMS.map((d) => DIM_COLORS[d.key])).toEqual(series.light);
   });
 });
 
