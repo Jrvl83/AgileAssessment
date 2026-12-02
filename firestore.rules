@@ -42,8 +42,9 @@ service cloud.firestore {
     // ── Respuestas ───────────────────────────────────────────────
     // Creación pública (formulario anónimo) con validación de forma y rangos.
     // El ownerId debe coincidir con el dueño de un equipo activo.
-    // Nota: las reglas no pueden recorrer mapas; el rango 0–3 de cada valor de
-    // answers se valida en servidor en el proyecto 2 (submitResponse).
+    // Nota: las reglas no pueden recorrer mapas de claves variables; el rango 0–3 de cada
+    // valor de answers se valida en servidor en el proyecto 2 (submitResponse).
+    // comments sí se valida clave a clave (claves fijas = ids de sección).
     function isShortString(v) {
       return v is string && v.size() <= 200;
     }
@@ -52,6 +53,15 @@ service cloud.firestore {
     }
     function isSmallMap(v) {
       return v is map && v.size() <= 100;
+    }
+    function isComment(c, key) {
+      return !(key in c) || (c[key] is string && c[key].size() <= 2000);
+    }
+    function validComments(c) {
+      return c is map
+        && c.keys().hasOnly(['eventos', 'backlog', 'devteam', 'transparencia', 'tecnico', 'cliente'])
+        && isComment(c, 'eventos') && isComment(c, 'backlog') && isComment(c, 'devteam')
+        && isComment(c, 'transparencia') && isComment(c, 'tecnico') && isComment(c, 'cliente');
     }
     function optional(d, key, ok) {
       return !(key in d) || ok;
@@ -79,7 +89,7 @@ service cloud.firestore {
         && optional(d, 'dedicatedPO', isShortString(d.get('dedicatedPO', '')))
         && optional(d, 'workMode', isShortString(d.get('workMode', '')))
         && optional(d, 'teamType', d.get('teamType', '') in ['software', 'knowledge'])
-        && optional(d, 'comments', isSmallMap(d.get('comments', {})))
+        && optional(d, 'comments', validComments(d.get('comments', {})))
         && optional(d, 'customAnswers', isSmallMap(d.get('customAnswers', {})))
         && optional(d, 'healthAnswers', isSmallMap(d.get('healthAnswers', {})))
         && optional(d, 'scoreEventos', isIntIn(d.get('scoreEventos', 0), 0, 12))
@@ -89,7 +99,7 @@ service cloud.firestore {
         && optional(d, 'scoreTecnico', isIntIn(d.get('scoreTecnico', 0), 0, 9))
         && optional(d, 'scoreCliente', isIntIn(d.get('scoreCliente', 0), 0, 9))
         && optional(d, 'teamHealthScore', isIntIn(d.get('teamHealthScore', 0), 0, 100))
-        && optional(d, 'completionSeconds', d.get('completionSeconds', 0) is int)
+        && optional(d, 'completionSeconds', isIntIn(d.get('completionSeconds', 0), 0, 86400 * 30))
         && optional(d, 'flaggedFast', d.get('flaggedFast', false) is bool)
         && exists(/databases/$(database)/documents/equipos/$(d.equipoId))
         && get(/databases/$(database)/documents/equipos/$(d.equipoId)).data.activo == true

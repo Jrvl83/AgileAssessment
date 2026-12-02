@@ -84,6 +84,23 @@ describe('respuestas — creación anónima', () => {
   it('rechaza fecha puesta por el cliente', async () => {
     await assertFails(send(validResp({ fecha: new Date(0) })));
   });
+  it('acepta comentarios de hasta 2000 caracteres en todas las secciones', async () => {
+    const c = 'x'.repeat(2000);
+    const comments = { eventos: c, backlog: c, devteam: c, transparencia: c, tecnico: c, cliente: c };
+    await assertSucceeds(send(validResp({ comments })));
+  });
+  it('rechaza comentario de más de 2000 caracteres', async () => {
+    await assertFails(send(validResp({ comments: { eventos: 'x'.repeat(2001) } })));
+  });
+  it('rechaza comentario que no es texto', async () => {
+    await assertFails(send(validResp({ comments: { eventos: { nested: true } } })));
+  });
+  it('rechaza comentario con sección desconocida', async () => {
+    await assertFails(send(validResp({ comments: { zz: 'x' } })));
+  });
+  it('rechaza completionSeconds negativo', async () => {
+    await assertFails(send(validResp({ completionSeconds: -5 })));
+  });
   it('rechaza answers con más de 100 claves', async () => {
     const answers = {};
     for (let i = 0; i < 101; i++) answers[`k_${i}`] = 1;
@@ -114,5 +131,37 @@ describe('respuestas — lectura', () => {
   });
   it('anónimo no lee respuestas', async () => {
     await assertFails(getDocs(query(collection(asAnon(env), 'respuestas'), where('ownerId', '==', 'coachA'))));
+  });
+});
+
+describe('respuestas — documento real del formulario', () => {
+  it('el documento generado por buildResponseDoc pasa las reglas', async () => {
+    const { SECTIONS } = await import('../../assessment-config.js');
+    const { calcResults, buildResponseDoc } = await import('../../src/lib/assessment-scoring.js');
+    const answers = {};
+    SECTIONS.forEach((s) => s.questions.forEach((_, qi) => (answers[`${s.id}_${qi}`] = qi % 4)));
+    const results = calcResults(answers);
+    const d = buildResponseDoc({
+      wsId: 'coachA',
+      teamId: 'teamA',
+      teamName: 'Team A',
+      participant: 'x'.repeat(200),
+      role: 'Scrum Master',
+      ciclo: '',
+      teamAge: '',
+      teamSize: '',
+      dedicatedPO: '',
+      workMode: '',
+      teamTypeAnswer: 'No',
+      answers,
+      openTexts: { eventos: 'y'.repeat(2000), cliente: '' },
+      customAnswers: { cq1: 2 },
+      healthAnswers: { health_0: 3, health_1: 0, health_2: 2 },
+      completionSeconds: 90,
+      results,
+      levelLabel: 'En desarrollo',
+      fecha: serverTimestamp(),
+    });
+    await assertSucceeds(send(d));
   });
 });

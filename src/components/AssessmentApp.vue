@@ -82,7 +82,7 @@
         </label>
         <input class="field-input" type="text"
           :placeholder="anonymityMode === 'nominal' ? 'Ej. María García' : 'Ej. Dev1, Dev2'"
-          v-model="participantName" autocomplete="off" />
+          v-model="participantName" autocomplete="off" maxlength="200" />
       </div>
 
       <div class="role-select">
@@ -206,7 +206,7 @@
           <strong style="font-weight:500;color:var(--ink);">Comentario abierto</strong>
           <span style="color:var(--ink-faint);font-weight:400;"> — ¿Qué está bloqueando más a tu equipo en esta área? (opcional)</span>
         </label>
-        <textarea class="field-input" placeholder="Escribe tu observación aquí…"
+        <textarea class="field-input" placeholder="Escribe tu observación aquí…" maxlength="2000"
           :value="openTexts[sec.id] || ''"
           @input="openTexts[sec.id] = $event.target.value"></textarea>
       </div>
