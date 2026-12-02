@@ -8,6 +8,8 @@ export const SERIES_POINT_STYLES = ['circle', 'rect', 'triangle', 'rectRot', 'st
 
 // Al imprimir, los gráficos se redibujan en claro aunque la página esté en oscuro.
 let printing = false;
+/** Animación de los gráficos: desactivada al imprimir (Chrome captura antes de que termine). */
+export const chartAnimation = () => (printing ? false : { duration: 350 });
 const activeTheme = () => (printing ? 'light' : currentTheme());
 
 const alpha = (hex, a) => hex + Math.round(a * 255).toString(16).padStart(2, '0');

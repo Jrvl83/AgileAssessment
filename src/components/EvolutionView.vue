@@ -192,7 +192,7 @@
 <script setup>
 import { computed, watch, ref, onUnmounted } from 'vue';
 import Chart from 'chart.js/auto';
-import { chartColors, chartFont, lineScales, seriesStyle, useThemedChart } from '../composables/chartTheme.js';
+import { chartColors, chartFont, lineScales, seriesStyle, useThemedChart, chartAnimation } from '../composables/chartTheme.js';
 import { state } from '../../assets/admin-state.js';
 import { getEvolutionData, getMajorityRole } from '../../assets/admin-api.js';
 import { prefillPlan } from '../../assets/admin-render.js';
@@ -317,7 +317,7 @@ function buildTrend() {
         legend: { display: true, position: 'bottom', labels: { font: chartFont(11), color: c.ink2, usePointStyle: true, pointStyleWidth: 8, padding: 14 } },
         tooltip: { callbacks: { label: (ctx) => ` ${ctx.dataset.label}: ${ctx.raw}%` } },
       },
-      animation: { duration: 350 },
+      animation: chartAnimation(),
     },
   });
 }

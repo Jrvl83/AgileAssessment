@@ -8,7 +8,7 @@ import {
   Filler,
   Tooltip,
 } from 'chart.js';
-import { chartColors, radarScale, shortDimLabel, useThemedChart } from './chartTheme.js';
+import { chartColors, radarScale, shortDimLabel, useThemedChart, chartAnimation } from './chartTheme.js';
 
 Chart.register(RadarController, RadialLinearScale, PointElement, LineElement, Filler, Tooltip);
 
@@ -44,7 +44,7 @@ export function useRadarChart(canvasRef, dataRef) {
           legend: { display: false },
           tooltip: { callbacks: { label: (ctx) => ' ' + ctx.raw + '%' } },
         },
-        animation: { duration: 350 },
+        animation: chartAnimation(),
       },
     });
   }

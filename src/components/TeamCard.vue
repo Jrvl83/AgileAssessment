@@ -383,7 +383,7 @@
 <script setup>
 import { computed, ref, watch, onUnmounted } from 'vue';
 import Chart from 'chart.js/auto';
-import { chartColors, chartFont, radarScale, useThemedChart } from '../composables/chartTheme.js';
+import { chartColors, chartFont, radarScale, useThemedChart, chartAnimation } from '../composables/chartTheme.js';
 import { state } from '../../assets/admin-state.js';
 import { MIN_ROLE_RESPONSES } from '../../assets/admin-state.js';
 import {
@@ -578,7 +578,7 @@ function buildRadar() {
       responsive: true, maintainAspectRatio: true,
       scales: { r: radarScale(c) },
       plugins: { legend: { display: !!radarBenchmark.value, position: 'bottom', labels: { color: c.ink2, font: chartFont(11) } }, tooltip: { callbacks: { label: (ctx) => ` ${ctx.dataset.label}: ${ctx.raw}%` } } },
-      animation: { duration: 350 },
+      animation: chartAnimation(),
     },
   });
 }

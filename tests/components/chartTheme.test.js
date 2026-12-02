@@ -75,4 +75,16 @@ describe('chartTheme', () => {
     expect(['Ceremonias', 'Product Backlog', 'Dev Team', 'Transparencia', 'Exc. Técnica', 'Orient. Cliente'].map(ct.shortDimLabel))
       .toEqual(['Ceremonias', 'Backlog', 'Dev Team', 'Transparencia', 'Técnica', 'Cliente']);
   });
+
+  test('al imprimir los gráficos se dibujan sin animación (si no, salen en blanco)', async () => {
+    const { ct } = await load();
+    const anims = [];
+    const build = vi.fn(() => anims.push(ct.chartAnimation()));
+    const C = defineComponent({ setup() { ct.useThemedChart(build); return () => h('div'); } });
+    const w = mount(C);
+    window.dispatchEvent(new Event('beforeprint'));
+    window.dispatchEvent(new Event('afterprint'));
+    expect(anims).toEqual([false, { duration: 350 }]);
+    w.unmount();
+  });
 });

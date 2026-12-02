@@ -171,7 +171,7 @@
       </div>
 
       <!-- Detalle por equipo -->
-      <div class="section-title">Detalle por equipo</div>
+      <div class="section-title no-print">Detalle por equipo</div>
       <div class="team-grid">
         <TeamCard
           v-for="s in allSorted" :key="s.id"
@@ -199,7 +199,7 @@ import { exportPDF, exportSummary, exportRaw } from '../../assets/admin-export.j
 import { DIMS, getLevel } from '../../assessment-config.js';
 import TeamCard from './TeamCard.vue';
 import LevelMeter from './ui/LevelMeter.vue';
-import { chartColors, lineScales, radarScale, seriesStyle, shortDimLabel, useThemedChart, MAX_SERIES } from '../composables/chartTheme.js';
+import { chartColors, lineScales, radarScale, seriesStyle, shortDimLabel, useThemedChart, MAX_SERIES, chartAnimation } from '../composables/chartTheme.js';
 
 
 const compareCanvas  = ref(null);
@@ -313,7 +313,7 @@ function buildCompare() {
       scales: { r: radarScale(c, 10) },
       layout: { padding: 6 },
       plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => ` ${ctx.dataset.label}: ${ctx.raw}%` } } },
-      animation: { duration: 350 },
+      animation: chartAnimation(),
     },
   });
 }
@@ -353,7 +353,7 @@ function buildOrgTrend() {
         legend: { display: false },
         tooltip: { callbacks: { label: (ctx) => { const pt = pts[ctx.dataIndex]; return ` ${ctx.raw}%  ·  ${pt.count} resp. · ${pt.teamCount} equipo${pt.teamCount !== 1 ? 's' : ''}`; } } },
       },
-      animation: { duration: 350 },
+      animation: chartAnimation(),
     },
   });
 }
