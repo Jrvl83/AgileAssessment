@@ -132,13 +132,10 @@ exports.deleteWorkspaceAdmin = functions.https.onCall(async (data, context) => {
 });
 
 // ── getWebhookUrl ───────────────────────────────────────────────
-// La URL vive en workspaces_privado/{uid}. Fallback temporal a workspaces/{uid}
-// hasta ejecutar runSecurityMigration (se elimina después).
+// La URL vive solo en workspaces_privado/{uid} (migrada el 2026-12-02).
 async function getWebhookUrl(uid) {
   const priv = await db.collection('workspaces_privado').doc(uid).get();
-  if (priv.exists && priv.data().webhookUrl) return priv.data().webhookUrl;
-  const ws = await db.collection('workspaces').doc(uid).get();
-  return ws.exists ? ws.data().webhookUrl || null : null;
+  return priv.exists ? priv.data().webhookUrl || null : null;
 }
 
 // ── dispatchWebhook ───────────────────────────────────────────────
