@@ -1339,3 +1339,14 @@ if (typeof module !== 'undefined' && module.exports) {
     calcOrgTrend,
   };
 }
+
+// ── Migración de seguridad (temporal, 2026-12) ────────────────────
+// Uso: con sesión de super_admin, en la consola del navegador del admin:
+//   await runSecurityMigration()
+// La CF verifica el rol; ejecutarla dos veces debe devolver contadores en 0
+// (salvo `huerfanos`, que es informativo). Eliminar tras la migración.
+export async function runSecurityMigration() {
+  const res = await fns.httpsCallable('runSecurityMigration', { timeout: 540000 })();
+  return res.data;
+}
+if (typeof window !== 'undefined') window.runSecurityMigration = runSecurityMigration;
