@@ -17,6 +17,10 @@ service cloud.firestore {
     // ── Equipos ──────────────────────────────────────────────────
     // Lectura pública: el formulario de assessment carga equipos sin login.
     // Los nombres de equipos no son datos sensibles.
+    // RIESGO RESIDUAL (D11): equipos, ciclos y configuraciones son legibles sin login
+    // porque el formulario público los necesita. Conociendo un workspaceId se pueden
+    // enumerar nombres de equipos/ciclos. Se elimina en el proyecto 2 (formulario vía
+    // Cloud Functions + App Check).
     match /equipos/{id} {
       allow read: if true;
       allow create: if request.auth != null

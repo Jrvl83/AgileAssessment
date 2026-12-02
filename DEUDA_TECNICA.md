@@ -22,6 +22,13 @@ Backlog vivo de hallazgos de auditorías tácticas. Complementa a `PLAN_ARQUITEC
 
 ---
 
+### D11 — Enumeración pública de equipos/ciclos/configuraciones
+
+**Contexto:** el formulario anónimo lee , ,  y  sin login. Quien conozca un workspaceId puede listar los nombres de equipos y ciclos de ese cliente (no puntajes ni respuestas).
+
+**Propuesta:** proyecto 2 de la hoja de ruta (): el formulario obtiene su contexto y envía respuestas vía Cloud Functions con App Check; las colecciones dejan de ser públicas. Incluye validar cada valor de  (0–3) y recalcular el puntaje en servidor.
+
+**Esfuerzo:** M.
 
 ---
 
