@@ -605,6 +605,7 @@ exports.runSecurityMigration = functions
 // La ficha pública portales/{token} solo la escriben las funciones (lib/portal-service).
 const portalService = require('./lib/portal-service');
 const { mapPortalError } = require('./lib/portal-errors');
+const { closedCycleExclusions, planChangeAffectsFicha } = require('./lib/publicacion');
 
 function validId(v) {
   return typeof v === 'string' && v.length > 0 && v.length <= 128;
@@ -714,11 +715,11 @@ exports.migrarPublicaciones = functions
   });
 
 // Asegura y reconstruye la ficha de cada equipo; el fallo de uno no bloquea a los demás.
-async function ensureTeams(teamIds, origen) {
+async function ensureTeams(teamIds, origen, opts = {}) {
   const results = await Promise.allSettled(
     teamIds.map(async (id) => {
       try {
-        await portalService.ensurePortal(db, id);
+        await portalService.ensurePortal(db, id, opts);
       } catch (e) {
         if (e && e.code === 'equipo-no-existe') return;
         throw e;
@@ -753,13 +754,15 @@ exports.onEquipoWrite = functions.firestore.document('equipos/{id}').onWrite(asy
   return null;
 });
 
-exports.onCicloWrite = functions.firestore.document('ciclos/{id}').onWrite(async (change) => {
+exports.onCicloWrite = functions.firestore.document('ciclos/{id}').onWrite(async (change, context) => {
   const after = change.after.exists ? change.after.data() : null;
   const before = change.before.exists ? change.before.data() : null;
   const ownerId = (after && after.ownerId) || (before && before.ownerId);
   if (!ownerId) return null;
+  // Si este cambio cierra el ciclo, la migración perezosa de fichas legadas no debe publicarlo.
+  const excludeFromMigration = closedCycleExclusions(context.params.id, before, after);
   try {
-    await ensureTeams(await teamIdsOfOwner(ownerId), 'onCicloWrite');
+    await ensureTeams(await teamIdsOfOwner(ownerId), 'onCicloWrite', { excludeFromMigration });
   } catch (e) {
     logger.error('onCicloWrite.failed', { ownerId, error: e.message });
   }
@@ -790,7 +793,8 @@ exports.onPlanWrite = functions.firestore.document('planes/{id}').onWrite(async 
   if (after && after.equipoId) ids.add(after.equipoId);
   if (before && before.equipoId) ids.add(before.equipoId);
   // Primero se asegura la ficha (si faltaba) y luego se sincroniza el token del plan.
-  await ensureTeams([...ids], 'onPlanWrite');
+  // Si solo cambiaron portalToken/updatedAt (no forman parte de ficha.plans) no se reconstruye.
+  if (planChangeAffectsFicha(before, after)) await ensureTeams([...ids], 'onPlanWrite');
   if (after) {
     try {
       // Solo escribe en planes si el token difiere, así no entra en bucle.

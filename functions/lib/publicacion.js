@@ -11,7 +11,7 @@ function getLevel(pct) {
 function orderCycles(cycles) {
   const sinFecha = cycles
     .filter((c) => c.creadoEn == null)
-    .sort((a, b) => String(a.nombre).localeCompare(String(b.nombre)));
+    .sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
   const conFecha = cycles.filter((c) => c.creadoEn != null).sort((a, b) => a.creadoEn - b.creadoEn);
   return [...sinFecha, ...conFecha];
 }
@@ -53,13 +53,17 @@ function aggregateResponses(responses, dims) {
   };
 }
 
+// El resultado publicado se congela al publicar: cada entrada de `publicaciones` guarda su
+// `snapshot` (el agregado de aggregateResponses). Solo las entradas sin snapshot se calculan
+// con las respuestas actuales.
 function buildPublication({ cycles, responses, publicaciones, dims }) {
   const useDims = dims || require('../assessment-config').DIMS;
   const pubs = publicaciones || {};
   const rows = [];
   orderCycles(cycles).forEach((c) => {
-    if (!pubs[c.id]) return;
-    const agg = aggregateResponses(responsesForCycle(responses, c), useDims);
+    const entry = pubs[c.id];
+    if (!entry) return;
+    const agg = entry.snapshot || aggregateResponses(responsesForCycle(responses, c), useDims);
     if (!agg) return;
     rows.push({ cycle: c, agg });
   });
@@ -79,6 +83,25 @@ function buildPublication({ cycles, responses, publicaciones, dims }) {
       }
     : null;
   return { publicado, evolucion };
+}
+
+// Agregado de un ciclo para congelarlo en publicaciones[cicloId].snapshot (null si no hay respuestas).
+function snapshotForCycle(cycles, responses, cicloId, dims) {
+  const useDims = dims || require('../assessment-config').DIMS;
+  const cycle = cycles.find((c) => c.id === cicloId);
+  if (!cycle) return null;
+  return aggregateResponses(responsesForCycle(responses, cycle), useDims);
+}
+
+// Congela las entradas publicadas que aún no tienen snapshot (publicadas antes de existir el campo).
+function withSnapshots(publicaciones, cycles, responses, dims) {
+  const out = { ...(publicaciones || {}) };
+  Object.keys(out).forEach((id) => {
+    if (!out[id] || out[id].snapshot) return;
+    const snap = snapshotForCycle(cycles, responses, id, dims);
+    if (snap) out[id] = { ...out[id], snapshot: snap };
+  });
+  return out;
 }
 
 function selectPortalPlans(plans, publishedCycleNames) {
@@ -105,14 +128,57 @@ function buildEncuesta({ cycles, workspace, teamActive }) {
   };
 }
 
-function migrationPublicaciones(cycles, responses) {
+// Ciclos cerrados con respuestas que la migración marca como publicados. `exclude` deja fuera
+// ciclos que no deben auto-publicarse (p. ej. el que se acaba de cerrar).
+function migrationPublicaciones(cycles, responses, { dims, exclude = [] } = {}) {
+  const useDims = dims || require('../assessment-config').DIMS;
+  const skip = new Set(exclude);
   const out = {};
   cycles.forEach((c) => {
-    if (!c.activo && responsesForCycle(responses, c).length > 0) {
-      out[c.id] = { publicadoPor: 'migracion' };
-    }
+    if (c.activo || skip.has(c.id)) return;
+    const snapshot = aggregateResponses(responsesForCycle(responses, c), useDims);
+    if (snapshot) out[c.id] = { publicadoPor: 'migracion', snapshot };
   });
   return out;
+}
+
+// Ciclo que una escritura en ciclos/{id} acaba de cerrar (activo true → false): la migración
+// perezosa disparada por ese cierre no debe publicarlo.
+function closedCycleExclusions(cicloId, before, after) {
+  return before && before.activo === true && after && after.activo === false ? [cicloId] : [];
+}
+
+function sameValue(a, b) {
+  if (a === b) return true;
+  if (a == null || b == null) return false;
+  if (typeof a.isEqual === 'function') {
+    try {
+      return a.isEqual(b);
+    } catch {
+      return false;
+    }
+  }
+  if (typeof a !== 'object' || typeof b !== 'object') return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a);
+  const kb = Object.keys(b);
+  if (ka.length !== kb.length) return false;
+  return ka.every((k) => Object.prototype.hasOwnProperty.call(b, k) && sameValue(a[k], b[k]));
+}
+
+// Claves cuyo valor cambió entre dos versiones de un documento (compara por valor).
+function changedKeys(before, after) {
+  const b = before || {};
+  const a = after || {};
+  const keys = new Set([...Object.keys(b), ...Object.keys(a)]);
+  return [...keys].filter((k) => !sameValue(b[k], a[k]));
+}
+
+// portalToken y updatedAt no forman parte de ficha.plans: cambiarlos no exige reconstruir la ficha.
+const PLAN_KEYS_SIN_FICHA = ['portalToken', 'updatedAt'];
+function planChangeAffectsFicha(before, after) {
+  if (!before || !after) return true;
+  return changedKeys(before, after).some((k) => !PLAN_KEYS_SIN_FICHA.includes(k));
 }
 
 module.exports = {
@@ -121,7 +187,12 @@ module.exports = {
   responsesForCycle,
   aggregateResponses,
   buildPublication,
+  snapshotForCycle,
+  withSnapshots,
   selectPortalPlans,
   buildEncuesta,
   migrationPublicaciones,
+  closedCycleExclusions,
+  changedKeys,
+  planChangeAffectsFicha,
 };
