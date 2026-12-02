@@ -138,4 +138,45 @@ describe('portal-service', () => {
     await svc.syncPlanToken(db, 'p1', { equipoId: 'teamA', portalToken: 'tok' });
     expect((await db.doc('planes/p1').get()).updateTime.toMillis()).toBe(before);
   });
+
+  it('migrateAll no re-publica ciclos de equipos con ficha creada despues de migrar', async () => {
+    await svc.migrateAll(db);
+    await db.doc('equipos/teamB').set({ nombre: 'Team B', activo: true, ownerId: 'coachA' });
+    await db.doc('respuestas/rb').set({ ...resp('Q1', 'c1', 60), equipoId: 'teamB' });
+    const token = await svc.ensurePortal(db, 'teamB');
+    await svc.migrateAll(db);
+    expect((await get(`portales/${token}`)).publicaciones).toEqual({});
+    expect((await get(`portales/${token}`)).publicado).toBeNull();
+  });
+
+  it('migrateAll no migra una ficha con publicaciones aunque falte migradoEn', async () => {
+    await db.doc('portales/tok').set({ teamId: 'teamA', ownerId: 'coachA', publicaciones: {} });
+    await svc.migrateAll(db);
+    expect((await get('portales/tok')).publicaciones).toEqual({});
+  });
+
+  it('rebuild sobre una ficha eliminada no la recrea', async () => {
+    await svc.migrateAll(db);
+    const nuevo = await svc.regenerate(db, 'teamA');
+    const team = { id: 'teamA', ...(await get('equipos/teamA')) };
+    await svc._rebuildRef(db, db.doc('portales/tok'), team);
+    expect((await db.doc('portales/tok').get()).exists).toBe(false);
+    expect((await db.doc(`portales/${nuevo}`).get()).exists).toBe(true);
+  });
+
+  it('plans excluye planes de ciclos no publicados', async () => {
+    await db.doc('planes/p2').set({ equipoId: 'teamA', ownerId: 'coachA', iniciativa: 'j', ciclo: 'Q2' });
+    await svc.migrateAll(db);
+    const ids = (await get('portales/tok')).plans.map((p) => p.id);
+    expect(ids).toContain('p1');
+    expect(ids).not.toContain('p2');
+  });
+
+  it('publicado no expone campos a nivel de respuesta', async () => {
+    await db.doc('respuestas/r1').set({ ...resp('Q1', 'c1', 50), participante: 'Ana', comentarios: 'secreto', respuestas: { a: 1 } });
+    await svc.migrateAll(db);
+    const pub = (await get('portales/tok')).publicado;
+    expect(JSON.stringify(pub)).not.toMatch(/Ana|secreto/);
+    ['participante', 'comentarios', 'respuestas'].forEach((k) => expect(pub[k]).toBeUndefined());
+  });
 });

@@ -2,7 +2,7 @@
 // I/O de "Publicar al equipo": mantiene la ficha pública portales/{token} de cada equipo.
 // Solo la escriben Cloud Functions (Admin SDK).
 const crypto = require('crypto');
-const { FieldValue, FieldPath, Timestamp } = require('firebase-admin/firestore');
+const { FieldValue, Timestamp } = require('firebase-admin/firestore');
 const {
   buildPublication,
   selectPortalPlans,
@@ -37,67 +37,80 @@ async function loadTeam(db, teamId) {
   return { id: snap.id, ...snap.data() };
 }
 
-async function loadCycles(db, ownerId) {
-  const snap = await db.collection('ciclos').where('ownerId', '==', ownerId).get();
+const plainGet = (q) => q.get();
+
+async function loadCycles(db, ownerId, get = plainGet) {
+  const snap = await get(db.collection('ciclos').where('ownerId', '==', ownerId));
   return snap.docs.map((d) => {
     const x = d.data();
     return { id: d.id, nombre: x.nombre, activo: !!x.activo, creadoEn: toMillis(x.creadoEn) };
   });
 }
 
-async function loadResponses(db, teamId) {
-  const snap = await db.collection('respuestas').where('equipoId', '==', teamId).get();
+async function loadResponses(db, teamId, get = plainGet) {
+  const snap = await get(db.collection('respuestas').where('equipoId', '==', teamId));
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
-async function createFicha(db, team) {
+// markMigrated=false solo lo usa migrateAll, que aplica la migración él mismo.
+async function createFicha(db, team, { markMigrated = true } = {}) {
   const ref = db.collection('portales').doc(crypto.randomBytes(16).toString('hex'));
-  await ref.set({
+  const data = {
     teamId: team.id,
     ownerId: team.ownerId,
     teamName: team.nombre,
     createdAt: FieldValue.serverTimestamp(),
-  });
+  };
+  if (markMigrated) data.migradoEn = FieldValue.serverTimestamp();
+  await ref.set(data);
   return ref;
 }
 
-async function rebuildRef(db, ref, team) {
-  const ficha = (await ref.get()).data() || {};
-  const ownerId = ficha.ownerId || team.ownerId;
-  const [cycles, wsSnap, responses, plansSnap] = await Promise.all([
-    loadCycles(db, ownerId),
-    db.collection('workspaces').doc(ownerId).get(),
-    loadResponses(db, team.id),
-    db.collection('planes').where('equipoId', '==', team.id).get(),
-  ]);
-  const ws = wsSnap.exists ? wsSnap.data() : {};
-  const publicaciones = ficha.publicaciones || {};
-  const { publicado, evolucion } = buildPublication({ cycles, responses, publicaciones });
-  const pubCycleNames = cycles.filter((c) => publicaciones[c.id]).map((c) => c.nombre);
-  const plans = selectPortalPlans(
-    plansSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
-    pubCycleNames
-  ).map(clean);
+// Reconstruye la ficha dentro de una transacción: si la ficha ya no existe (p. ej. regenerada)
+// no escribe nada. `mutate` permite cambiar publicaciones de forma atómica con la reconstrucción.
+async function rebuildRef(db, ref, team, mutate) {
+  await db.runTransaction(async (tx) => {
+    const get = (q) => tx.get(q);
+    const snap = await tx.get(ref);
+    if (!snap.exists) return;
+    const ficha = snap.data() || {};
+    const ownerId = team.ownerId || ficha.ownerId;
+    const [cycles, wsSnap, responses, plansSnap] = await Promise.all([
+      loadCycles(db, ownerId, get),
+      tx.get(db.collection('workspaces').doc(ownerId)),
+      loadResponses(db, team.id, get),
+      tx.get(db.collection('planes').where('equipoId', '==', team.id)),
+    ]);
+    const ws = wsSnap.exists ? wsSnap.data() : {};
+    const base = { ...(ficha.publicaciones || {}) };
+    const publicaciones = mutate ? mutate(base) : base;
+    const { publicado, evolucion } = buildPublication({ cycles, responses, publicaciones });
+    const pubCycleNames = cycles.filter((c) => publicaciones[c.id]).map((c) => c.nombre);
+    const plans = selectPortalPlans(
+      plansSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
+      pubCycleNames
+    ).map(clean);
 
-  const next = {
-    teamId: ficha.teamId || team.id,
-    ownerId,
-    teamName: team.nombre,
-    branding: {
-      marca: ws.marca || null,
-      logoUrl: ws.logoUrl || null,
-      colorAcento: ws.colorAcento || null,
-    },
-    encuesta: buildEncuesta({ cycles, workspace: ws, teamActive: team.activo }),
-    publicado: publicado ? { ...publicado, publicadoAt: publicado.publicadoAt || null } : null,
-    evolucion,
-    publicaciones,
-    plans,
-    updatedAt: FieldValue.serverTimestamp(),
-  };
-  if (ficha.createdAt) next.createdAt = ficha.createdAt;
-  if (ficha.migradoEn) next.migradoEn = ficha.migradoEn;
-  await ref.set(next); // sin merge: descarta campos heredados (p. ej. data)
+    const next = {
+      teamId: ficha.teamId || team.id,
+      ownerId,
+      teamName: team.nombre,
+      branding: {
+        marca: ws.marca || null,
+        logoUrl: ws.logoUrl || null,
+        colorAcento: ws.colorAcento || null,
+      },
+      encuesta: buildEncuesta({ cycles, workspace: ws, teamActive: team.activo }),
+      publicado: publicado ? { ...publicado, publicadoAt: publicado.publicadoAt || null } : null,
+      evolucion,
+      publicaciones,
+      plans,
+      updatedAt: FieldValue.serverTimestamp(),
+    };
+    if (ficha.createdAt) next.createdAt = ficha.createdAt;
+    if (ficha.migradoEn) next.migradoEn = ficha.migradoEn;
+    tx.set(ref, next); // sin merge: descarta campos heredados (p. ej. data)
+  });
 }
 
 async function ensurePortal(db, teamId) {
@@ -127,8 +140,8 @@ async function publish(db, { teamId, cicloId, uid }) {
   }
   const existing = await findFicha(db, teamId);
   const ref = existing ? existing.ref : await createFicha(db, team);
-  await ref.set({ publicaciones: { [cicloId]: { publicadoAt: Timestamp.now(), publicadoPor: uid } } }, { merge: true });
-  await rebuildRef(db, ref, team);
+  const entry = { publicadoAt: Timestamp.now(), publicadoPor: uid };
+  await rebuildRef(db, ref, team, (pubs) => ({ ...pubs, [cicloId]: entry }));
   return { participantes };
 }
 
@@ -136,8 +149,10 @@ async function unpublish(db, { teamId, cicloId }) {
   const team = await loadTeam(db, teamId);
   const existing = await findFicha(db, teamId);
   if (!existing) return;
-  await existing.ref.update(new FieldPath('publicaciones', cicloId), FieldValue.delete());
-  await rebuildRef(db, existing.ref, team);
+  await rebuildRef(db, existing.ref, team, (pubs) => {
+    delete pubs[cicloId];
+    return pubs;
+  });
 }
 
 async function regenerate(db, teamId) {
@@ -183,22 +198,27 @@ async function migrateAll(db) {
     if (!team.ownerId) continue;
     const prev = await findFicha(db, team.id);
     const prevData = prev ? prev.data() : null;
-    const needsMigration = !prevData || !prevData.migradoEn;
-    if (!prev) out.fichas += 1;
+    // Solo se migra si no había ficha, o la ficha es legada (sin migradoEn ni publicaciones).
+    const needsMigration = !prevData || (!prevData.migradoEn && !prevData.publicaciones);
     if (prevData && prevData.data !== undefined) out.limpiadas += 1;
 
-    const token = await ensurePortal(db, team.id);
-    if (!needsMigration) continue;
-
-    const ref = db.collection('portales').doc(token);
-    const [cycles, responses] = await Promise.all([loadCycles(db, team.ownerId), loadResponses(db, team.id)]);
-    const publicaciones = migrationPublicaciones(cycles, responses);
-    const now = Timestamp.now();
-    Object.keys(publicaciones).forEach((id) => {
-      publicaciones[id] = { ...publicaciones[id], publicadoAt: now };
-    });
-    await ref.update({ publicaciones, migradoEn: FieldValue.serverTimestamp() });
-    out.publicados += Object.keys(publicaciones).length;
+    let ref;
+    if (prev) {
+      ref = prev.ref;
+    } else {
+      ref = await createFicha(db, team, { markMigrated: false });
+      out.fichas += 1;
+    }
+    if (needsMigration) {
+      const [cycles, responses] = await Promise.all([loadCycles(db, team.ownerId), loadResponses(db, team.id)]);
+      const publicaciones = migrationPublicaciones(cycles, responses);
+      const now = Timestamp.now();
+      Object.keys(publicaciones).forEach((id) => {
+        publicaciones[id] = { ...publicaciones[id], publicadoAt: now };
+      });
+      await ref.update({ publicaciones, migradoEn: FieldValue.serverTimestamp() });
+      out.publicados += Object.keys(publicaciones).length;
+    }
     await rebuildRef(db, ref, team);
   }
   return out;
@@ -212,4 +232,5 @@ module.exports = {
   regenerate,
   syncPlanToken,
   migrateAll,
+  _rebuildRef: rebuildRef, // solo para tests
 };
