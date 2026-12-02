@@ -28,12 +28,7 @@ async function writeAudit({ accion, realizadoPor, detalles, severity }) {
 
 const { DIMS: DIMS_CFG, SECTIONS: SECTIONS_CFG } = require('./assessment-config');
 
-function getLevel(pct) {
-  if (pct <= 40) return 'Inicial';
-  if (pct <= 65) return 'En desarrollo';
-  if (pct <= 82) return 'Maduro';
-  return 'Avanzado';
-}
+const { getLevel } = require('./lib/publicacion');
 
 // ── Guard: verifica que el llamador sea super_admin ───────────────
 async function assertSuperAdmin(context) {
