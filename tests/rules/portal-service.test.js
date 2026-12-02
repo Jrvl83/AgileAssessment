@@ -1,0 +1,141 @@
+import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest';
+import { createRequire } from 'node:module';
+
+process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080';
+const req = createRequire(new URL('../../functions/package.json', import.meta.url));
+const admin = req('firebase-admin');
+const { FieldValue, Timestamp } = req('firebase-admin/firestore');
+const svc = req('./lib/portal-service.js');
+
+let db;
+beforeAll(() => {
+  if (!admin.apps.length) admin.initializeApp({ projectId: 'demo-assessment' });
+  db = admin.firestore();
+});
+afterAll(async () => {
+  await clear();
+  await Promise.all(admin.apps.map((a) => a.delete()));
+});
+
+async function clear() {
+  for (const c of ['equipos', 'ciclos', 'workspaces', 'respuestas', 'planes', 'portales']) {
+    const snap = await db.collection(c).get();
+    await Promise.all(snap.docs.map((d) => d.ref.delete()));
+  }
+}
+
+const resp = (ciclo, cicloId, pct) => ({
+  equipoId: 'teamA',
+  ownerId: 'coachA',
+  ciclo,
+  cicloId,
+  scoreTotalPct: pct,
+  scoreEventos: 3,
+  scoreEquipo: 3,
+  scoreArtefactos: 3,
+  scoreMejora: 3,
+  scoreRoles: 3,
+});
+
+beforeEach(async () => {
+  await clear();
+  await db.doc('equipos/teamA').set({ nombre: 'Team A', activo: true, ownerId: 'coachA' });
+  await db.doc('ciclos/c1').set({ nombre: 'Q1', activo: false, ownerId: 'coachA', creadoEn: Timestamp.fromMillis(1000) });
+  await db.doc('ciclos/c2').set({ nombre: 'Q2', activo: true, ownerId: 'coachA', creadoEn: Timestamp.fromMillis(2000) });
+  await db.doc('workspaces/coachA').set({ anonymityMode: 'anonimo', marca: 'M' });
+  await db.doc('respuestas/r1').set(resp('Q1', 'c1', 50));
+  await db.doc('respuestas/r2').set(resp('Q1', 'c1', 70));
+  await db.doc('respuestas/r3').set(resp('Q2', 'c2', 80));
+  await db.doc('planes/p1').set({ equipoId: 'teamA', ownerId: 'coachA', iniciativa: 'i', ciclo: 'Q1' });
+  await db.doc('portales/tok').set({ teamId: 'teamA', ownerId: 'coachA', data: { avgTotal: 99 } });
+});
+
+const get = async (p) => (await db.doc(p).get()).data();
+
+describe('portal-service', () => {
+  it('migrateAll limpia data, publica ciclos cerrados y es idempotente', async () => {
+    const r = await svc.migrateAll(db);
+    expect(r).toEqual({ fichas: 0, publicados: 1, limpiadas: 1 });
+    const f = await get('portales/tok');
+    expect(f.data).toBeUndefined();
+    expect(Object.keys(f.publicaciones)).toEqual(['c1']);
+    expect(f.publicado.cicloId).toBe('c1');
+    expect(f.publicado.participantes).toBe(2);
+    expect(f.encuesta.cicloAbierto.id).toBe('c2');
+    expect(f.encuesta.anonymityMode).toBe('anonimo');
+    expect(f.branding.marca).toBe('M');
+    expect(f.plans).toHaveLength(1);
+    expect(f.createdAt).toBeUndefined();
+    await svc.migrateAll(db);
+    const g = await get('portales/tok');
+    expect(Object.keys(g.publicaciones)).toEqual(['c1']);
+    expect(g.publicaciones.c1.publicadoPor).toBe('migracion');
+  });
+
+  it('migrateAll crea ficha para equipos sin ella', async () => {
+    await db.doc('portales/tok').delete();
+    const r = await svc.migrateAll(db);
+    expect(r.fichas).toBe(1);
+    expect(r.limpiadas).toBe(0);
+    const snap = await db.collection('portales').where('teamId', '==', 'teamA').get();
+    expect(snap.size).toBe(1);
+  });
+
+  it('publish y unpublish alternan el resultado visible', async () => {
+    await svc.migrateAll(db);
+    const r = await svc.publish(db, { teamId: 'teamA', cicloId: 'c2', uid: 'coachA' });
+    expect(r.participantes).toBe(1);
+    let f = await get('portales/tok');
+    expect(f.publicado.cicloId).toBe('c2');
+    expect(f.evolucion).toHaveLength(2);
+    expect(typeof f.publicado.publicadoAt.toDate).toBe('function');
+    await svc.unpublish(db, { teamId: 'teamA', cicloId: 'c2' });
+    f = await get('portales/tok');
+    expect(f.publicado.cicloId).toBe('c1');
+  });
+
+  it('despublicar todo deja publicado null y evolucion vacia', async () => {
+    await svc.migrateAll(db);
+    await svc.publish(db, { teamId: 'teamA', cicloId: 'c2', uid: 'coachA' });
+    await svc.unpublish(db, { teamId: 'teamA', cicloId: 'c1' });
+    await svc.unpublish(db, { teamId: 'teamA', cicloId: 'c2' });
+    const f = await get('portales/tok');
+    expect(f.publicado).toBeNull();
+    expect(f.evolucion).toEqual([]);
+  });
+
+  it('publish sin respuestas rechaza con sin-respuestas', async () => {
+    await db.doc('ciclos/c3').set({ nombre: 'Q3', activo: false, ownerId: 'coachA' });
+    await expect(svc.publish(db, { teamId: 'teamA', cicloId: 'c3', uid: 'coachA' })).rejects.toMatchObject({
+      code: 'sin-respuestas',
+    });
+  });
+
+  it('regenerate cambia el token y conserva publicaciones', async () => {
+    await svc.migrateAll(db);
+    const nuevo = await svc.regenerate(db, 'teamA');
+    expect(nuevo).not.toBe('tok');
+    expect((await db.doc('portales/tok').get()).exists).toBe(false);
+    expect((await get('planes/p1')).portalToken).toBe(nuevo);
+    const f = await get(`portales/${nuevo}`);
+    expect(Object.keys(f.publicaciones)).toEqual(['c1']);
+    expect(f.publicado.cicloId).toBe('c1');
+    expect(f.createdAt).toBeDefined();
+  });
+
+  it('ensurePortal dos veces devuelve el mismo token', async () => {
+    const a = await svc.ensurePortal(db, 'teamA');
+    const b = await svc.ensurePortal(db, 'teamA');
+    expect(a).toBe('tok');
+    expect(b).toBe(a);
+  });
+
+  it('syncPlanToken solo escribe si difiere', async () => {
+    await svc.ensurePortal(db, 'teamA');
+    await svc.syncPlanToken(db, 'p1', { equipoId: 'teamA', portalToken: 'otro' });
+    expect((await get('planes/p1')).portalToken).toBe('tok');
+    const before = (await db.doc('planes/p1').get()).updateTime.toMillis();
+    await svc.syncPlanToken(db, 'p1', { equipoId: 'teamA', portalToken: 'tok' });
+    expect((await db.doc('planes/p1').get()).updateTime.toMillis()).toBe(before);
+  });
+});
