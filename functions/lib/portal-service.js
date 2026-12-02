@@ -349,14 +349,22 @@ async function migrateAll(db) {
         out.huerfanas += 1;
         continue;
       }
-      if (resueltos.has(teamId)) {
-        if (await deleteIfNotIndexed(db, doc, teamId)) out.duplicadas += 1;
+      if (resueltos.has(teamId) && (await deleteIfNotIndexed(db, doc, teamId))) {
+        out.duplicadas += 1;
         continue;
       }
-      const eq = await db.collection('equipos').doc(teamId).get();
-      if (!eq.exists) {
-        await doc.ref.delete();
-        out.huerfanas += 1;
+      if (!resueltos.has(teamId)) {
+        const eq = await db.collection('equipos').doc(teamId).get();
+        if (!eq.exists) {
+          await doc.ref.delete();
+          out.huerfanas += 1;
+          continue;
+        }
+      }
+      // Ficha que se conserva (p. ej. equipo con error o sin ownerId): sin los datos legados públicos.
+      if (doc.data().data !== undefined) {
+        await doc.ref.update({ data: FieldValue.delete() });
+        out.limpiadas += 1;
       }
     } catch (e) {
       out.errores += 1;

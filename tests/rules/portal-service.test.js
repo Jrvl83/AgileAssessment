@@ -301,14 +301,27 @@ describe('portal-service', () => {
 
   it('migrateAll sigue con los demás equipos si uno falla y no borra sus fichas', async () => {
     await db.doc('equipos/teamBad').set({ nombre: 'Bad', activo: true, ownerId: 5 });
-    await db.doc('portales/bad1').set({ teamId: 'teamBad', ownerId: 5 });
-    await db.doc('portales/bad2').set({ teamId: 'teamBad', ownerId: 5 });
+    await db.doc('portales/bad1').set({ teamId: 'teamBad', ownerId: 5, data: { avgTotal: 1 } });
+    await db.doc('portales/bad2').set({ teamId: 'teamBad', ownerId: 5, data: { avgTotal: 2 } });
     const r = await svc.migrateAll(db);
     expect(r.errores).toBe(1);
     expect(r.publicados).toBe(1);
     expect((await get('portales/tok')).data).toBeUndefined();
     const bad = await db.collection('portales').where('teamId', '==', 'teamBad').get();
     expect(bad.size).toBeGreaterThanOrEqual(1);
+    bad.docs.forEach((d) => expect(d.data().data).toBeUndefined());
+  });
+
+  it('migrateAll conserva la ficha de un equipo sin ownerId pero le quita data', async () => {
+    await db.doc('equipos/teamSinOwner').set({ nombre: 'X', activo: true });
+    await db.doc('portales/so').set({ teamId: 'teamSinOwner', data: { avgTotal: 3 } });
+    const r = await svc.migrateAll(db);
+    expect(r.errores).toBe(0);
+    expect(r.limpiadas).toBe(2);
+    const f = await db.doc('portales/so').get();
+    expect(f.exists).toBe(true);
+    expect(f.data().data).toBeUndefined();
+    expect(f.data().teamId).toBe('teamSinOwner');
   });
 
   // I3: cerrar el ciclo no lo auto-publica en una ficha legada.
