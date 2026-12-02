@@ -1,6 +1,7 @@
 const functions = require('firebase-functions/v1');
 const logger = require('firebase-functions/logger');
 const admin = require('firebase-admin');
+const { postWebhook } = require('./lib/safe-webhook');
 
 admin.initializeApp();
 
@@ -158,12 +159,7 @@ exports.dispatchWebhook = functions.https.onCall(async (data, context) => {
   };
 
   try {
-    const res = await fetch(webhookUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    return { status: res.status };
+    return await postWebhook(webhookUrl, payload);
   } catch (e) {
     logger.error('dispatchWebhook.fetchFailed', { workspaceId: uid, event: data.event, error: e.message });
     throw new functions.https.HttpsError('internal', 'Error al enviar webhook: ' + e.message);
@@ -198,11 +194,7 @@ exports.onPlanUpdatedByTeam = functions.firestore.document('planes/{planId}').on
   };
 
   try {
-    await fetch(webhookUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
+    await postWebhook(webhookUrl, payload);
   } catch (e) {
     logger.error('onPlanUpdatedByTeam.webhookFailed', {
       planId: context.params.planId,
