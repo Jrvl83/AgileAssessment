@@ -490,6 +490,9 @@ exports.analyzeTeamWithClaude = functions
 
       // Guardar en caché (admin SDK — sin pasar por reglas)
       if (contextoCoach) parsed.contextoCoach = contextoCoach;
+      // ownerId/teamId: las reglas solo dejan leer el análisis a su dueño
+      parsed.ownerId = ownerId;
+      parsed.teamId = teamId;
       await cacheRef.set(parsed);
 
       logger.info('analyzeTeamWithClaude.generated', {
