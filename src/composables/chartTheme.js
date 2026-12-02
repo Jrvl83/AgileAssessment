@@ -33,20 +33,25 @@ export function seriesStyle(i, theme = activeTheme()) {
     backgroundColor: alpha(col, 0.1),
     pointStyle: SERIES_POINT_STYLES[i % MAX_SERIES],
     pointBackgroundColor: col,
+    pointBorderColor: col,
   };
 }
+
+const SHORT_LABELS = { 'Product Backlog': 'Backlog', 'Exc. Técnica': 'Técnica', 'Orient. Cliente': 'Cliente' };
+/** Nombre corto de una dimensión para radares pequeños (evita etiquetas cortadas). */
+export const shortDimLabel = (label) => SHORT_LABELS[label] ?? label;
 
 export const chartFont = (size = 11) => ({ size, family: font.body });
 
 /** Escala radial 0–100 con colores del tema. */
-export function radarScale(c = chartColors()) {
+export function radarScale(c = chartColors(), labelSize = 11) {
   return {
     min: 0,
     max: 100,
     ticks: { stepSize: 25, display: false, backdropColor: 'transparent' },
     grid: { color: c.grid },
     angleLines: { color: c.grid },
-    pointLabels: { font: chartFont(11), color: c.ink2 },
+    pointLabels: { font: chartFont(labelSize), color: c.ink2, padding: 4 },
   };
 }
 

@@ -8,7 +8,7 @@ import {
   Filler,
   Tooltip,
 } from 'chart.js';
-import { chartColors, radarScale, useThemedChart } from './chartTheme.js';
+import { chartColors, radarScale, shortDimLabel, useThemedChart } from './chartTheme.js';
 
 Chart.register(RadarController, RadialLinearScale, PointElement, LineElement, Filler, Tooltip);
 
@@ -22,7 +22,7 @@ export function useRadarChart(canvasRef, dataRef) {
     chart = new Chart(canvas, {
       type: 'radar',
       data: {
-        labels: data.radarLabels,
+        labels: data.radarLabels.map(shortDimLabel),
         datasets: [{
           data: data.radarValues,
           backgroundColor: c.dataFill,
@@ -38,7 +38,8 @@ export function useRadarChart(canvasRef, dataRef) {
       options: {
         responsive: true,
         maintainAspectRatio: true,
-        scales: { r: radarScale(c) },
+        scales: { r: radarScale(c, 10) },
+        layout: { padding: 6 },
         plugins: {
           legend: { display: false },
           tooltip: { callbacks: { label: (ctx) => ' ' + ctx.raw + '%' } },

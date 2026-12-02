@@ -199,7 +199,7 @@ import { exportPDF, exportSummary, exportRaw } from '../../assets/admin-export.j
 import { DIMS, getLevel } from '../../assessment-config.js';
 import TeamCard from './TeamCard.vue';
 import LevelMeter from './ui/LevelMeter.vue';
-import { chartColors, lineScales, radarScale, seriesStyle, useThemedChart, MAX_SERIES } from '../composables/chartTheme.js';
+import { chartColors, lineScales, radarScale, seriesStyle, shortDimLabel, useThemedChart, MAX_SERIES } from '../composables/chartTheme.js';
 
 
 const compareCanvas  = ref(null);
@@ -278,8 +278,8 @@ const orgTrendDelta = computed(() => {
   return pts.length >= 2 ? pts[pts.length - 1].avg - pts[0].avg : 0;
 });
 
-function cellBg(p)  { return p >= 80 ? 'var(--al-data-soft)' : p >= 60 ? 'var(--al-action-soft)' : 'var(--al-action-soft)'; }
-function cellClr(p) { return p >= 80 ? 'var(--al-data-strong)' : p >= 60 ? 'var(--al-on-action-soft)' : 'var(--al-on-action-soft)'; }
+function cellBg(p)  { return p >= 80 ? 'var(--al-data-soft)' : p >= 60 ? 'var(--al-track)' : 'var(--al-action-soft)'; }
+function cellClr(p) { return p >= 80 ? 'var(--al-data-strong)' : p >= 60 ? 'var(--al-ink)' : 'var(--al-on-action-soft)'; }
 
 // Compare radar
 const compareKey = computed(() =>
@@ -297,13 +297,12 @@ function buildCompare() {
   compareChart = new Chart(canvas, {
     type: 'radar',
     data: {
-      labels: DIMS.map((d) => d.label),
+      labels: DIMS.map((d) => shortDimLabel(d.label)),
       datasets: compSorted.value.slice(0, MAX_SERIES).map((s, i) => ({
         label: s.name,
         data: DIMS.map((d) => s.avgDims[d.key].pct),
         ...seriesStyle(i),
         borderWidth: 2,
-        pointBorderColor: c.card,
         pointBorderWidth: 1.5,
         pointRadius: 4,
         pointHoverRadius: 5,
@@ -311,7 +310,8 @@ function buildCompare() {
     },
     options: {
       responsive: true, maintainAspectRatio: true,
-      scales: { r: radarScale(c) },
+      scales: { r: radarScale(c, 10) },
+      layout: { padding: 6 },
       plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => ` ${ctx.dataset.label}: ${ctx.raw}%` } } },
       animation: { duration: 350 },
     },

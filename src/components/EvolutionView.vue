@@ -302,7 +302,6 @@ function buildTrend() {
         data: data.value.map((cycle) => cycle.avgDims[d.key].pct),
         ...seriesStyle(i),
         borderWidth: 2,
-        pointBorderColor: c.card,
         pointBorderWidth: 1.5,
         pointRadius: 4,
         pointHoverRadius: 5,

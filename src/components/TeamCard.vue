@@ -28,7 +28,7 @@
           </template>
           <!-- healthBadge -->
           <span v-if="healthBadge"
-            :style="`background:${healthBadge.bg};color:${healthBadge.color};font-size:10px;font-weight:700;padding:1px 7px;border-radius:99px;margin-left:6px;`"
+            :style="`background:${healthBadge.bg};color:${healthBadge.color};font-size:10px;font-weight:700;padding:1px 7px;border-radius:99px;margin-left:6px;white-space:nowrap;`"
             :title="`Seguridad psicológica · ${healthBadge.count} resp.`">
             Salud {{ healthBadge.label }} · {{ healthBadge.avg }}%
           </span>

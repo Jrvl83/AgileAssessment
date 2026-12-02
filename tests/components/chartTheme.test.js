@@ -57,4 +57,22 @@ describe('chartTheme', () => {
     expect(seen).toEqual(['#1F7A6C', '#4FB9A6']);
     w.unmount();
   });
+
+  test('todas las formas de punto llevan borde del color de la serie (estrella y cruz no tienen relleno)', async () => {
+    const { ct } = await load();
+    for (let i = 0; i < 6; i++) {
+      expect(ct.seriesStyle(i, 'light').pointBorderColor).toBe(series.light[i]);
+    }
+  });
+
+  test('radar compacto: etiquetas de 10 px', async () => {
+    const { ct } = await load();
+    expect(ct.radarScale(ct.chartColors('light'), 10).pointLabels.font.size).toBe(10);
+  });
+
+  test('etiquetas cortas para radares compactos', async () => {
+    const { ct } = await load();
+    expect(['Ceremonias', 'Product Backlog', 'Dev Team', 'Transparencia', 'Exc. Técnica', 'Orient. Cliente'].map(ct.shortDimLabel))
+      .toEqual(['Ceremonias', 'Backlog', 'Dev Team', 'Transparencia', 'Técnica', 'Cliente']);
+  });
 });
