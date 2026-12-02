@@ -32,6 +32,16 @@ API por Cloud Functions) llega en el proyecto 2; esto es el parche sólido sobre
 | S9 | `equipos`, `ciclos`, `configuraciones` con list público | Baja (residual) | `get` público se mantiene; `list` se mantiene solo con filtro por `ownerId` (no se puede exigir el valor en reglas). Riesgo residual documentado: nombres de equipos enumerables conociendo el ID de workspace. Se elimina en proyecto 2 al pasar el formulario a Cloud Functions |
 | S10 | Sin App Check | Media | Activar Firebase App Check (reCAPTCHA Enterprise en web) en modo monitor primero, luego enforcement. **Requiere que el usuario cree la clave en la consola** |
 
+### Añadidos tras revisar el código (2026-12-02)
+| # | Hallazgo | Cambio |
+|---|---|---|
+| S11 | `respuestas` no tiene `ownerId`; el admin hace `respuestas.get()` sin filtro y filtra en cliente (con las reglas actuales un admin no-super no puede listar; un super_admin descarga todo) | Añadir `ownerId` a cada respuesta (validado en regla contra `equipos/{equipoId}.ownerId`), queries de admin/facilitar filtradas por `ownerId`, backfill |
+| B1 | Bug de la migración a Vue (`99b227e`): `AssessmentApp.vue` guarda los puntajes por dimensión como `eventos`, `backlog`… en vez de `scoreEventos`, `scoreBacklog`… → el admin lee 0 | Usar `DIMS[].storeKey` al guardar; la migración copia los campos mal nombrados a los correctos |
+
+**Ajuste a S3:** las reglas de Firestore no pueden recorrer un mapa, así que no pueden verificar que *cada* valor de `answers` esté entre 0 y 3. Se valida tipo, tamaño de mapas, campos permitidos y rangos de los puntajes; la validación valor a valor llega con `submitResponse` en el proyecto 2.
+
+**Migración:** se ejecuta con una Cloud Function invocable solo por super_admin (`runSecurityMigration`), idempotente, para no requerir credenciales de servicio en el PC.
+
 ## Restricciones
 - La web actual (admin, assessment, reporte, portal, facilitar) debe seguir funcionando.
 - Datos históricos no se pierden: migraciones idempotentes, ejecutadas con Admin SDK.
