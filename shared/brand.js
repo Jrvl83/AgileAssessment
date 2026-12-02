@@ -10,10 +10,11 @@ export const MADE_WITH = `Hecho con ${BRAND_NAME}`;
 const LEGACY_DEFAULTS = ['#1a4fd6', '#1a56db'];
 
 /** Logo provisional: 4 barras (niveles), la última en coral. */
-export function logoSvg({ size = 32, inverted = false } = {}) {
-  const bg = inverted ? color.light.paper : color.light.ink;
-  const bar = inverted ? color.light.ink : color.light.paper;
-  const last = inverted ? color.light.action : '#E8693F';
+export function logoSvg({ size = 32, inverted = false, themed = false } = {}) {
+  // themed: colores por variables CSS, se invierte solo en modo oscuro (para usar dentro de la web).
+  const bg = themed ? 'var(--al-ink)' : inverted ? color.light.paper : color.light.ink;
+  const bar = themed ? 'var(--al-paper)' : inverted ? color.light.ink : color.light.paper;
+  const last = themed ? 'var(--al-action)' : inverted ? color.light.action : '#E8693F';
   const bars = [
     [9.5, 27, 8, bar],
     [17.5, 22, 13, bar],

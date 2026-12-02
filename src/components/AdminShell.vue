@@ -65,7 +65,7 @@
 <script setup>
 import ThemeSwitch from './ui/ThemeSwitch.vue';
 import { BRAND_NAME, logoSvg } from '../../shared/brand.js';
-const logo = logoSvg({ size: 36 });
+const logo = logoSvg({ size: 36, themed: true });
 import { computed, ref } from 'vue';
 import { state } from '../../assets/admin-state.js';
 import { logout } from '../../assets/admin-auth.js';

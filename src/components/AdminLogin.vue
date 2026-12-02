@@ -57,7 +57,7 @@
 
 <script setup>
 import { BRAND_NAME, logoSvg } from '../../shared/brand.js';
-const logo = logoSvg({ size: 48 });
+const logo = logoSvg({ size: 48, themed: true });
 import { ref } from 'vue';
 import { state } from '../../assets/admin-state.js';
 import { login } from '../../assets/admin-auth.js';

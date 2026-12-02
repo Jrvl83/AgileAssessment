@@ -103,4 +103,32 @@ describe('EquipoApp', () => {
     const [, patch] = vi.mocked(updateDoc).mock.calls[0];
     expect(patch).toMatchObject({ estado: 'en-curso', updatedByTeam: true });
   });
+
+  describe('marca del coach', () => {
+    beforeEach(() => document.documentElement.removeAttribute('style'));
+
+    it('acento muy claro lleva texto oscuro', async () => {
+      const wrapper = mount(EquipoApp);
+      await wrapper.vm.$nextTick();
+      fireSnapshot({ exists: () => true, data: () => ({ ...portalData, branding: { colorAcento: '#FFFF00' } }) });
+      await wrapper.vm.$nextTick();
+      expect(document.documentElement.style.getPropertyValue('--al-on-action')).toBe('#15171F');
+    });
+
+    it('acento inválido no sobrescribe el color de acción', async () => {
+      const wrapper = mount(EquipoApp);
+      await wrapper.vm.$nextTick();
+      fireSnapshot({ exists: () => true, data: () => ({ ...portalData, branding: { colorAcento: 'azul' } }) });
+      await wrapper.vm.$nextTick();
+      expect(document.documentElement.style.getPropertyValue('--al-action')).toBe('');
+    });
+
+    it('sin marca del coach muestra AgileLabs', async () => {
+      const wrapper = mount(EquipoApp);
+      await wrapper.vm.$nextTick();
+      fireSnapshot({ exists: () => true, data: () => portalData });
+      await wrapper.vm.$nextTick();
+      expect(wrapper.text()).toContain('AgileLabs');
+    });
+  });
 });

@@ -44,3 +44,10 @@ test('public/favicon.svg coincide con el logo', async () => {
   const svg = readFileSync(new URL('../public/favicon.svg', import.meta.url), 'utf8').trim();
   expect(svg).toBe(logoSvg({ size: 48 }));
 });
+
+test('logo con tema usa variables y se invierte en oscuro', () => {
+  const svg = logoSvg({ themed: true });
+  expect(svg).toContain('fill="var(--al-ink)"');
+  expect(svg).toContain('fill="var(--al-paper)"');
+  expect(svg).toContain('fill="var(--al-action)"');
+});
