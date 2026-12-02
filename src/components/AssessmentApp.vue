@@ -19,14 +19,62 @@
       Cargando…
     </div>
 
-    <!-- Link inválido -->
-    <div v-else-if="screen === 'invalid'" style="text-align:center;padding:64px 20px;">
+    <!-- Link inválido (token inexistente/regenerado, equipo borrado o link sin datos) -->
+    <div v-else-if="screen === 'invalid'" class="state-msg">
       <div style="font-size:40px;margin-bottom:20px;">🔗</div>
-      <h2 style="font-family:var(--al-font-display);font-size:22px;margin-bottom:12px;">Link incompleto</h2>
-      <p style="font-size:15px;color:var(--al-ink-2);max-width:380px;margin:0 auto;line-height:1.7;">
-        Para completar el assessment, usa el link específico que te envió tu coach.<br />
-        <span style="font-size:13px;color:var(--al-ink-3);">Ese link incluye el código de tu equipo y workspace.</span>
-      </p>
+      <p>Este link ya no es válido. Pide el link actualizado a tu coach.</p>
+    </div>
+
+    <!-- Error de carga -->
+    <div v-else-if="screen === 'error'" class="state-msg">
+      <p>No se pudo cargar la página del equipo. Revisa tu conexión e inténtalo de nuevo.</p>
+    </div>
+
+    <!-- Equipo inactivo -->
+    <div v-else-if="screen === 'inactive'" class="state-msg">
+      <h2>{{ teamName || 'Equipo' }}</h2>
+      <p>Este equipo no está activo en este momento. Si crees que es un error, avísale a tu coach.</p>
+    </div>
+
+    <!-- Sin ciclo abierto ni resultado publicado -->
+    <div v-else-if="screen === 'none'" class="state-msg">
+      <h2>{{ teamName || 'Equipo' }}</h2>
+      <p>No hay evaluación abierta en este momento. Tu coach te avisará cuando empiece el próximo ciclo.</p>
+    </div>
+
+    <!-- Ya respondió este ciclo -->
+    <div v-else-if="screen === 'thanks'">
+      <div class="state-msg" style="padding-bottom:40px;">
+        <div style="width:72px;height:72px;border-radius:50%;background:var(--al-data-soft);display:flex;align-items:center;justify-content:center;margin:0 auto 28px;font-size:32px;color:var(--al-data-strong);">✓</div>
+        <h2 style="font-size:clamp(24px,4vw,32px);line-height:1.15;">¡Gracias por responder!</h2>
+        <p>Ya respondiste el ciclo <strong>{{ cicloAbierto?.nombre }}</strong> desde este dispositivo. Verán los resultados juntos en la Retro.</p>
+        <p v-if="submitStatus === 'ok'" style="font-size:13px;color:var(--al-data-strong);margin-top:12px;">✓ Respuesta guardada correctamente.</p>
+      </div>
+      <template v-if="portal?.publicado">
+        <div class="results-heading">Último resultado publicado</div>
+        <TeamResults :publicado="portal.publicado" :evolucion="portal.evolucion || []" :plans="portal.plans || []" />
+      </template>
+    </div>
+
+    <!-- Resultado publicado -->
+    <div v-else-if="screen === 'results'">
+      <div class="results-heading">{{ teamName }} · Resultado publicado</div>
+      <TeamResults :publicado="portal.publicado" :evolucion="portal.evolucion || []" :plans="portal.plans || []" />
+    </div>
+
+    <!-- Link viejo sin equipo: selector -->
+    <div v-else-if="screen === 'picker'" class="intro">
+      <div class="field-group">
+        <label>¿A qué equipo perteneces?</label>
+        <div v-if="teams.length === 0" class="teams-loading">Cargando equipos…</div>
+        <select v-else class="field-input" :value="teamId" @change="onTeamChange">
+          <option value="">— Selecciona tu equipo —</option>
+          <option v-for="t in teams" :key="t.id" :value="t.id">{{ t.name }}</option>
+        </select>
+      </div>
+      <div class="nav" style="border-top:none;padding-top:0;margin-top:28px;">
+        <button class="btn primary" @click="pickTeam" :disabled="!teamId || resolving">Comenzar assessment →</button>
+      </div>
     </div>
 
     <!-- Briefing -->
@@ -36,7 +84,7 @@
       </div>
       <div style="font-size:16px;line-height:1.75;color:var(--al-ink-2);white-space:pre-wrap;">{{ briefingTexto }}</div>
       <div class="nav" style="border-top:none;padding-top:0;margin-top:32px;">
-        <button class="btn primary" @click="screen = 'intro'">Entendido, comenzar →</button>
+        <button class="btn primary" @click="stage = 'intro'">Entendido, comenzar →</button>
       </div>
     </div>
 
@@ -55,8 +103,8 @@
         </div>
         <div class="intro-card">
           <div class="intro-card-icon">📊</div>
-          <div class="intro-card-title">Resultado inmediato</div>
-          <div class="intro-card-desc">Score por dimensión + recomendaciones</div>
+          <div class="intro-card-title">Resultados en equipo</div>
+          <div class="intro-card-desc">Tu coach los comparte en la Retro</div>
         </div>
         <div class="intro-card">
           <div class="intro-card-icon">☁️</div>
@@ -81,7 +129,7 @@
       <div v-if="anonymityMode !== 'full'" class="field-group">
         <label>
           {{ anonymityMode === 'nominal' ? 'Tu nombre' : 'Identificador de rol' }}
-          <span style="color:var(--al-ink-3);font-weight:400">(opcional)</span>
+          <span v-if="anonymityMode !== 'nominal'" style="color:var(--al-ink-3);font-weight:400">(opcional)</span>
         </label>
         <input class="field-input" type="text"
           :placeholder="anonymityMode === 'nominal' ? 'Ej. María García' : 'Ej. Dev1, Dev2'"
@@ -97,9 +145,6 @@
         <p v-if="role === 'Scrum Master'" style="margin-top:12px;font-size:13px;color:var(--al-on-action-soft);background:var(--al-action-soft);border-radius:var(--al-radius-control);padding:10px 14px;">
           Como Scrum Master, responde desde la perspectiva del equipo completo. Las preguntas evalúan las prácticas del equipo, no solo las tuyas.
         </p>
-        <p v-if="alreadyAnswered" style="margin-top:10px;font-size:13px;color:var(--al-ink);background:var(--al-track);border-radius:var(--al-radius-control);padding:10px 14px;">
-          Ya respondiste el assessment en el ciclo <strong>{{ cicloNombre }}</strong>. Puedes volver a responder si quieres actualizar tu respuesta.
-        </p>
       </div>
 
       <div style="background:var(--al-track);border-left:3px solid var(--al-ink);border-radius:0 var(--al-radius-control) var(--al-radius-control) 0;padding:10px 14px;margin-top:16px;font-size:13px;color:var(--al-ink-2);line-height:1.6;">
@@ -112,6 +157,15 @@
 
       <div class="nav" style="border-top:none;padding-top:0;margin-top:28px;">
         <button class="btn primary" @click="startAssessment" :disabled="!canStart">Comenzar assessment →</button>
+      </div>
+
+      <div v-if="portal?.publicado" style="margin-top:36px;padding-top:20px;border-top:1px solid var(--al-line);">
+        <button class="btn" type="button" @click="showLastResult = !showLastResult" :aria-expanded="showLastResult">
+          {{ showLastResult ? 'Ocultar último resultado' : 'Ver último resultado' }}
+        </button>
+        <div v-if="showLastResult" style="margin-top:20px;">
+          <TeamResults :publicado="portal.publicado" :evolucion="portal.evolucion || []" :plans="portal.plans || []" />
+        </div>
       </div>
     </div>
 
@@ -140,7 +194,7 @@
       </div>
 
       <div class="nav" style="border-top:none;padding-top:0;margin-top:8px;">
-        <button class="btn" @click="screen = 'intro'">← Volver</button>
+        <button class="btn" @click="stage = 'intro'">← Volver</button>
         <button class="btn primary" @click="startContext">Comenzar assessment →</button>
       </div>
     </div>
@@ -255,22 +309,20 @@
 
       <div class="nav">
         <button class="btn" @click="backFromHealth">← Volver</button>
-        <button class="btn primary" :disabled="!healthDone" @click="showResults">Ver resultados →</button>
+        <button class="btn primary" :disabled="!healthDone" @click="submitSurvey">Enviar</button>
       </div>
     </div>
 
-    <!-- Resultados / gracias -->
-    <div v-else-if="screen === 'results'" style="text-align:center;padding:56px 0 40px;">
-      <div style="width:72px;height:72px;border-radius:50%;background:var(--al-data-soft);display:flex;align-items:center;justify-content:center;margin:0 auto 28px;font-size:32px;color:var(--al-data-strong);">✓</div>
-      <h2 style="font-family:var(--al-font-display);font-size:clamp(24px,4vw,32px);line-height:1.15;margin-bottom:14px;">¡Gracias por completar<br>el assessment!</h2>
-      <p style="font-size:15px;color:var(--al-ink-2);max-width:420px;margin:0 auto 32px;line-height:1.7;">Tu respuesta ha sido registrada. El líder del equipo tendrá acceso al análisis de resultados y las recomendaciones de mejora.</p>
-      <p v-if="submitStatus === 'sending'" style="font-size:13px;color:var(--al-ink-3);margin-bottom:20px;">Guardando respuesta…</p>
-      <p v-else-if="submitStatus === 'ok'" style="font-size:13px;color:var(--al-data-strong);margin-bottom:20px;">✓ Respuesta guardada correctamente.</p>
-      <p v-else-if="submitStatus === 'error'" style="font-size:13px;color:var(--al-on-action-soft);margin-bottom:20px;">
+    <!-- Envío de la respuesta -->
+    <div v-else-if="screen === 'submit'" class="state-msg">
+      <p v-if="submitStatus === 'sending'">Enviando tu respuesta…</p>
+      <p v-else-if="submitStatus === 'denied' && cycleClosed" style="color:var(--al-on-action-soft);">
+        El ciclo se cerró antes de que enviaras tu respuesta. Avísale a tu coach.
+      </p>
+      <p v-else-if="submitStatus === 'error' || submitStatus === 'denied'" style="color:var(--al-on-action-soft);">
         Error al guardar.
         <button class="btn" @click="submitResults" style="padding:3px 10px;font-size:12px;margin-left:6px;">Reintentar</button>
       </p>
-      <button class="btn" @click="restart">← Hacer otro assessment</button>
     </div>
 
     <!-- Footer de anonimato (fixed) -->
@@ -286,12 +338,26 @@ import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue';
 import { applyAccent, BRAND_NAME, logoSvg } from '../../shared/brand.js';
 
 const logo = logoSvg({ size: 22, themed: true });
-import { collection, query, where, getDocs, getDoc, doc, addDoc, serverTimestamp } from 'firebase/firestore';
-import { db } from '../firebase.js';
+import { collection, query, where, getDocs, getDoc, doc, addDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
+import { db, fns } from '../firebase.js';
 import { SECTIONS, HEALTH_QUESTIONS, getLevel } from '../../assessment-config.js';
 import { calcResults as calcScores, buildResponseDoc } from '../lib/assessment-scoring.js';
+import { teamPageView } from '../lib/team-page-state.js';
+import TeamResults from './TeamResults.vue';
 
-const screen = ref('loading');
+// mode: cómo se abrió la página. 'team' = /e/<token>; 'picker' = link viejo sin equipo.
+const mode = ref('loading'); // 'loading' | 'team' | 'picker' | 'invalid' | 'error'
+const portal = ref(null);
+const portalLoaded = ref(false);
+const wsReady = ref(false);
+// Paso de la encuesta dentro de la vista 'survey' (o en curso aunque la ficha cambie).
+const stage = ref('intro'); // 'briefing' | 'intro' | 'context' | 'section' | 'health' | 'submit'
+const showLastResult = ref(false);
+const resolving = ref(false);
+const submitCiclo = ref(null); // ciclo con el que se respondió: {id, nombre}
+const answeredTick = ref(0);
+const answeredLocal = new Set();
 const currentSection = ref(0);
 const answers = reactive({});
 const customAnswers = reactive({});
@@ -302,7 +368,6 @@ const teamName = ref('');
 const teamLocked = ref(false);
 const participantName = ref('');
 const submitStatus = ref('');
-const cicloNombre = ref('');
 const teamSize = ref('');
 const teamAge = ref('');
 const dedicatedPO = ref('');
@@ -311,7 +376,7 @@ const teamType = ref('');
 const openTexts = reactive({});
 const startedAt = ref(null);
 const briefingTexto = ref('');
-const anonymityMode = ref('full');
+const anonymityMode = ref('nominal');
 const aiEnabled = ref(false);
 const healthEnabled = ref(false);
 const healthAnswers = reactive({});
@@ -383,16 +448,50 @@ const isLastSection = computed(() => currentSection.value === SECTIONS.length - 
 
 const nextLabel = computed(() => {
   if (!isLastSection.value) return 'Siguiente →';
-  return healthEnabled.value ? 'Siguiente: Salud del equipo →' : 'Ver resultados →';
+  return healthEnabled.value ? 'Siguiente: Salud del equipo →' : 'Enviar';
 });
 
-const canStart = computed(() => !!(role.value && teamId.value));
+const canStart = computed(() => !!(
+  role.value && teamId.value &&
+  (anonymityMode.value !== 'nominal' || participantName.value.trim())
+));
 
-const alreadyAnswered = computed(() => {
-  try {
-    return !!(teamId.value && cicloNombre.value &&
-      localStorage.getItem(`assessment_${cicloNombre.value}_${teamId.value}`));
-  } catch { return false; }
+const cicloAbierto = computed(() => portal.value?.encuesta?.cicloAbierto || null);
+
+function answerKey(cicloId, tId) {
+  return `assessment_${cicloId}_${tId}`;
+}
+
+// "Ya respondió" se detecta por dispositivo. Si localStorage falla (modo privado) cuenta como no respondido,
+// salvo que haya respondido en esta misma sesión.
+const answered = computed(() => {
+  answeredTick.value; // localStorage no es reactivo
+  const c = cicloAbierto.value;
+  if (!c || !teamId.value) return false;
+  const key = answerKey(c.id, teamId.value);
+  if (answeredLocal.has(key)) return true;
+  try { return !!localStorage.getItem(key); } catch { return false; }
+});
+
+const pageView = computed(() => teamPageView({ portal: portal.value, answered: answered.value }));
+
+// Pasos ya empezados de la encuesta: no se interrumpen aunque la ficha cambie (p. ej. se cierra el ciclo).
+const IN_PROGRESS = ['context', 'section', 'health', 'submit'];
+
+const screen = computed(() => {
+  if (mode.value !== 'team') return mode.value;
+  if (!portalLoaded.value) return 'loading';
+  if (IN_PROGRESS.includes(stage.value)) return stage.value;
+  if (!portal.value) return 'invalid';
+  if (!wsReady.value) return 'loading';
+  const v = pageView.value;
+  return v === 'survey' ? stage.value : v;
+});
+
+// El envío fue rechazado porque el ciclo con el que se respondió ya no es el abierto.
+const cycleClosed = computed(() => {
+  const c = cicloAbierto.value;
+  return !c || c.id !== submitCiclo.value?.id;
 });
 
 const healthDone = computed(() => HEALTH_QUESTIONS.every(q => healthAnswers[q.id] !== undefined));
@@ -463,11 +562,13 @@ function pickCustom(cqId, val) {
 
 function startAssessment() {
   if (!canStart.value) return;
-  screen.value = 'context';
+  stage.value = 'context';
 }
 
 function startContext() {
-  screen.value = 'section';
+  const c = cicloAbierto.value;
+  submitCiclo.value = c ? { id: c.id, nombre: c.nombre || '' } : null;
+  stage.value = 'section';
   currentSection.value = 0;
   startedAt.value = Date.now();
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -485,41 +586,37 @@ function prev() {
 
 function onNext() {
   if (isLastSection.value) {
-    healthEnabled.value ? goToHealth() : showResults();
+    healthEnabled.value ? goToHealth() : submitSurvey();
   } else {
     next();
   }
 }
 
 function goToHealth() {
-  screen.value = 'health';
+  stage.value = 'health';
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function backFromHealth() {
-  screen.value = 'section';
+  stage.value = 'section';
   currentSection.value = SECTIONS.length - 1;
 }
 
-function showResults() {
-  screen.value = 'results';
+function submitSurvey() {
+  stage.value = 'submit';
   submitStatus.value = '';
   window.scrollTo({ top: 0, behavior: 'smooth' });
   submitResults();
 }
 
-function restart() {
-  screen.value = briefingTexto.value.trim() ? 'briefing' : 'intro';
+function clearSurvey() {
   currentSection.value = 0;
   Object.keys(answers).forEach(k => delete answers[k]);
   Object.keys(customAnswers).forEach(k => delete customAnswers[k]);
   Object.keys(openTexts).forEach(k => delete openTexts[k]);
   Object.keys(healthAnswers).forEach(k => delete healthAnswers[k]);
   role.value = '';
-  teamId.value = '';
-  teamName.value = '';
   participantName.value = '';
-  submitStatus.value = '';
   teamSize.value = '';
   teamAge.value = '';
   dedicatedPO.value = '';
@@ -536,17 +633,13 @@ async function submitResults() {
   if (submitStatus.value === 'ok' || submitStatus.value === 'sending') return;
   submitStatus.value = 'sending';
 
+  const ciclo = submitCiclo.value;
+  if (!ciclo) { submitStatus.value = 'denied'; return; }
+
   const { pct, dims } = calcResults();
   const level = getLevel(pct);
 
   try {
-    let cicloFinal = cicloNombre.value;
-    if (!cicloFinal && wsId) {
-      const cSnap = await getDocs(query(collection(db, 'ciclos'), where('ownerId', '==', wsId)));
-      const active = cSnap.docs.find(d => !!d.data().activo);
-      cicloFinal = active ? active.data().nombre || '' : '';
-    }
-
     const completionSeconds = startedAt.value ? Math.round((Date.now() - startedAt.value) / 1000) : null;
     const respDoc = buildResponseDoc({
       wsId,
@@ -554,7 +647,8 @@ async function submitResults() {
       teamName: teamName.value,
       participant: participantName.value,
       role: role.value,
-      ciclo: cicloFinal,
+      ciclo: ciclo.nombre,
+      cicloId: ciclo.id,
       teamAge: teamAge.value,
       teamSize: teamSize.value,
       dedicatedPO: dedicatedPO.value,
@@ -571,67 +665,64 @@ async function submitResults() {
     });
 
     await addDoc(collection(db, 'respuestas'), respDoc);
-    submitStatus.value = 'ok';
-
-    try { localStorage.setItem(`assessment_${cicloFinal}_${teamId.value}`, '1'); } catch { /* noop */ }
-  } catch {
-    submitStatus.value = 'error';
-  }
-}
-
-// ── Init ───────────────────────────────────────────────────────────────
-let offAccent = null;
-watch(() => branding.colorAcento, (c) => {
-  if (offAccent) offAccent();
-  offAccent = applyAccent(c);
-}, { immediate: true });
-onUnmounted(() => { if (offAccent) offAccent(); });
-
-onMounted(async () => {
-  const params = new URLSearchParams(window.location.search);
-  wsId = params.get('workspaceId') || '';
-
-  if (!wsId) {
-    screen.value = 'invalid';
+  } catch (e) {
+    // La regla rechaza (permission-denied) si el ciclo ya no está activo.
+    submitStatus.value = e?.code === 'permission-denied' ? 'denied' : 'error';
     return;
   }
 
-  try {
-    const tSnap = await getDocs(query(collection(db, 'equipos'), where('ownerId', '==', wsId)));
-    teams.value = tSnap.docs
-      .filter(d => d.data().activo === true)
-      .map(d => ({ id: d.id, name: d.data().nombre }))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  } catch { teams.value = []; }
+  const key = answerKey(ciclo.id, teamId.value);
+  answeredLocal.add(key);
+  try { localStorage.setItem(key, '1'); } catch { /* modo privado: queda en memoria */ }
+  answeredTick.value++;
+  submitStatus.value = 'ok';
+  clearSurvey();
+  stage.value = 'intro';
+}
 
-  try {
-    const cSnap = await getDocs(query(collection(db, 'ciclos'), where('ownerId', '==', wsId)));
-    const active = cSnap.docs.find(d => !!d.data().activo);
-    cicloNombre.value = active ? active.data().nombre || '' : '';
-  } catch { cicloNombre.value = ''; }
+// ── Links ──────────────────────────────────────────────────────────────
+function tokenFromPath() {
+  const m = (window.location.pathname || '').match(/^\/e\/([^/]+)\/?$/);
+  if (!m) return '';
+  try { return decodeURIComponent(m[1]); } catch { return ''; }
+}
 
-  // Pre-seleccionar equipo desde URL param (QR / link directo) y bloquearlo
-  const presetId = params.get('equipoId') || params.get('teamId');
-  if (presetId) {
-    const found = teams.value.find(t => t.id === presetId);
-    if (found) { teamId.value = found.id; teamName.value = found.name; teamLocked.value = true; }
+async function resolveAndRedirect(workspaceId, equipoId) {
+  const resolver = httpsCallable(fns, 'resolverEnlaceEquipo');
+  const { data } = await resolver({ workspaceId, equipoId });
+  if (!data?.token) throw new Error('sin token');
+  window.location.replace('/e/' + encodeURIComponent(data.token));
+}
+
+async function pickTeam() {
+  if (!teamId.value || resolving.value) return;
+  resolving.value = true;
+  try {
+    await resolveAndRedirect(wsId, teamId.value);
+  } catch {
+    resolving.value = false;
+    mode.value = 'invalid';
   }
+}
 
+// ── Workspace (briefing, IA, salud, guía y preguntas configuradas) ─────
+async function loadWorkspace(id, { withBranding = false } = {}) {
   try {
-    const wsSnap = await getDoc(doc(db, 'workspaces', wsId));
+    const wsSnap = await getDoc(doc(db, 'workspaces', id));
     const d = wsSnap.exists() ? wsSnap.data() : {};
     briefingTexto.value = d.briefingTexto || '';
-    anonymityMode.value = d.anonymityMode || 'full';
     aiEnabled.value = d.aiEnabled || false;
     healthEnabled.value = d.teamHealthEnabled || false;
     guidanceText.value = d.guidanceText || '';
-    if (d.colorAcento) branding.colorAcento = d.colorAcento;
-    if (d.marca) branding.marca = d.marca;
-    if (d.logoUrl) branding.logoUrl = d.logoUrl;
+    if (withBranding) {
+      if (d.colorAcento) branding.colorAcento = d.colorAcento;
+      if (d.marca) branding.marca = d.marca;
+      if (d.logoUrl) branding.logoUrl = d.logoUrl;
+    }
   } catch { briefingTexto.value = ''; }
 
   try {
-    const cfgSnap = await getDoc(doc(db, 'configuraciones', wsId));
+    const cfgSnap = await getDoc(doc(db, 'configuraciones', id));
     if (cfgSnap.exists()) {
       wsConfig.questionOverrides = cfgSnap.data().questionOverrides || {};
       wsConfig.customQuestions = cfgSnap.data().customQuestions || {};
@@ -640,8 +731,97 @@ onMounted(async () => {
     wsConfig.questionOverrides = {};
     wsConfig.customQuestions = {};
   }
+}
 
-  screen.value = briefingTexto.value.trim() ? 'briefing' : 'intro';
+function applyPortal(p) {
+  portal.value = p;
+  teamId.value = p.teamId || '';
+  teamName.value = p.teamName || '';
+  teams.value = teamId.value ? [{ id: teamId.value, name: teamName.value }] : [];
+  teamLocked.value = true;
+  anonymityMode.value = p.encuesta?.anonymityMode || 'nominal';
+  const b = p.branding || {};
+  branding.marca = b.marca || '';
+  branding.logoUrl = b.logoUrl || '';
+  branding.colorAcento = b.colorAcento || '';
+  if (p.teamName) document.title = p.teamName + ' — Assessment';
+}
+
+function watchPortal(token) {
+  mode.value = 'team';
+  let wsLoading = false;
+  unsubscribe = onSnapshot(
+    doc(db, 'portales', token),
+    (snap) => {
+      portalLoaded.value = true;
+      if (!snap.exists()) { portal.value = null; return; }
+      const p = snap.data();
+      applyPortal(p);
+      if (!wsLoading && p.ownerId) {
+        wsLoading = true;
+        wsId = p.ownerId;
+        loadWorkspace(wsId).then(() => {
+          if (!IN_PROGRESS.includes(stage.value)) stage.value = briefingTexto.value.trim() ? 'briefing' : 'intro';
+          wsReady.value = true;
+        });
+      } else if (!p.ownerId) {
+        wsReady.value = true;
+      }
+    },
+    () => {
+      // Error al escuchar: solo se muestra si aún no había ficha (no interrumpe una encuesta en curso).
+      if (!portalLoaded.value) mode.value = 'error';
+    },
+  );
+}
+
+// ── Init ───────────────────────────────────────────────────────────────
+let offAccent = null;
+let unsubscribe = null;
+watch(() => branding.colorAcento, (c) => {
+  if (offAccent) offAccent();
+  offAccent = applyAccent(c);
+}, { immediate: true });
+onUnmounted(() => {
+  if (offAccent) offAccent();
+  if (unsubscribe) unsubscribe();
+});
+
+onMounted(async () => {
+  const token = tokenFromPath();
+  if (token) {
+    watchPortal(token);
+    return;
+  }
+
+  const params = new URLSearchParams(window.location.search);
+  wsId = params.get('workspaceId') || '';
+  if (!wsId) {
+    mode.value = 'invalid';
+    return;
+  }
+
+  // Link viejo con equipo: se resuelve su token y se redirige al link único.
+  const presetId = params.get('equipoId') || params.get('teamId');
+  if (presetId) {
+    try {
+      await resolveAndRedirect(wsId, presetId);
+    } catch {
+      mode.value = 'invalid';
+    }
+    return;
+  }
+
+  // Link viejo sin equipo: selector; al elegir se resuelve y redirige.
+  try {
+    const tSnap = await getDocs(query(collection(db, 'equipos'), where('ownerId', '==', wsId)));
+    teams.value = tSnap.docs
+      .filter(d => d.data().activo === true)
+      .map(d => ({ id: d.id, name: d.data().nombre }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  } catch { teams.value = []; }
+  await loadWorkspace(wsId, { withBranding: true });
+  mode.value = 'picker';
 });
 </script>
 
@@ -701,5 +881,9 @@ select.field-input { cursor: pointer; background-image: url("data:image/svg+xml,
 .teams-loading { font-size: 13px; color: var(--al-ink-3); padding: 10px 0; }
 textarea.field-input { resize: vertical; min-height: 72px; line-height: 1.5; }
 .open-question { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--al-line); }
+.state-msg { text-align: center; padding: 64px 20px; }
+.state-msg h2 { font-family: var(--al-font-display); font-size: 22px; margin-bottom: 12px; }
+.state-msg p { font-size: 15px; color: var(--al-ink-2); max-width: 420px; margin: 0 auto; line-height: 1.7; }
+.results-heading { font-size: 12px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--al-ink-2); margin-bottom: 16px; }
 .anon-footer { position: fixed; bottom: 0; left: 0; right: 0; background: rgba(250,250,248,0.96); border-top: 1px solid var(--al-line); padding: 10px 20px; font-size: 12px; color: var(--al-ink-2); text-align: center; backdrop-filter: blur(4px); z-index: 100; line-height: 1.5; }
 </style>

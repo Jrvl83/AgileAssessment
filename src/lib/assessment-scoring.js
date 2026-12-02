@@ -58,6 +58,8 @@ export function buildResponseDoc(input) {
     customAnswers: { ...input.customAnswers },
     fecha: input.fecha,
   };
+  // La regla de `respuestas` exige un cicloId de un ciclo activo del mismo dueño.
+  if (input.cicloId) doc.cicloId = input.cicloId;
 
   DIMS.forEach((d) => {
     doc[d.storeKey] = results.dims[d.key] ? results.dims[d.key].score : 0;

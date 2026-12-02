@@ -169,6 +169,7 @@ describe('respuestas — documento real del formulario', () => {
       participant: 'x'.repeat(200),
       role: 'Scrum Master',
       ciclo: 'Q1',
+      cicloId: 'c1',
       teamAge: '',
       teamSize: '',
       dedicatedPO: '',
@@ -183,6 +184,6 @@ describe('respuestas — documento real del formulario', () => {
       levelLabel: 'En desarrollo',
       fecha: serverTimestamp(),
     });
-    await assertSucceeds(send({ ...d, cicloId: 'c1' }));
+    await assertSucceeds(send(d));
   });
 });
