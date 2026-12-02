@@ -23,7 +23,7 @@ beforeEach(() => {
   state.marca = '';
   state.teamStats = { t1: { id: 't1', name: 'Equipo Fénix', count: 16 } };
   state.teams = [{ id: 't1', name: 'Equipo Fénix' }];
-  state.responses = [{ fields: { Fecha: '2026-11-20T10:00:00Z', Equipo: ['t1'], Participante: 'Ana', Rol: 'Dev Team', Ciclo: 'Q4', 'Score Total %': 60, Nivel: 'En desarrollo' } }];
+  state.responses = [{ fields: { Fecha: '2026-11-20T10:00:00Z', Equipo: ['t1'], Participante: 'Ana', Rol: 'Dev Team', Ciclo: 'Q4', 'Score Total %': 60, Nivel: 'En desarrollo', 'Team Size': '6-9', 'Team Age': '>18m', 'Dedicated PO': 'compartido', 'Work Mode': 'remoto', 'Tamaño Equipo': '', 'Tiempo Scrum': '' } }];
 });
 
 test('Resumen: descarga .xlsx con porcentajes como números', async () => {
@@ -43,4 +43,17 @@ test('Datos completos: descarga .xlsx con la fecha como fecha real', async () =>
   expect(opts.sheetName).toBe('Respuestas');
   expect(opts.rows[0][0]).toBeInstanceOf(Date);
   expect(opts.columns[0]).toEqual({ header: 'Fecha', type: 'date' });
+});
+
+test('Datos completos: incluye el contexto actual del equipo (no los campos antiguos vacíos)', async () => {
+  await exportRaw();
+  const [, opts] = downloadWorkbook.mock.calls[0];
+  const headers = opts.columns.map((c) => c.header);
+  expect(headers).toEqual(expect.arrayContaining(['Tamaño del equipo', 'Tiempo con Scrum', 'PO dedicado', 'Modalidad']));
+  expect(headers).not.toContain('Tamaño Equipo');
+  const row = opts.rows[0];
+  expect(row[headers.indexOf('Tamaño del equipo')]).toBe('6-9');
+  expect(row[headers.indexOf('Tiempo con Scrum')]).toBe('>18m');
+  expect(row[headers.indexOf('PO dedicado')]).toBe('compartido');
+  expect(row[headers.indexOf('Modalidad')]).toBe('remoto');
 });
