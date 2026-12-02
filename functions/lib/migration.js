@@ -58,9 +58,15 @@ function analysisPatch(docId, data, teamOwners) {
   return Object.keys(set).length ? { set } : null;
 }
 
+/** planes: añade ownerId (del equipo) si falta o está vacío. */
+function planPatch(plan, teamOwner) {
+  if (plan.ownerId || !teamOwner) return null;
+  return { set: { ownerId: teamOwner } };
+}
+
 function webhookPatch(ws) {
   if (!('webhookUrl' in ws)) return null;
   return { privateSet: ws.webhookUrl ? { webhookUrl: ws.webhookUrl } : null, removeFromPublic: true };
 }
 
-module.exports = { recalcDims, responsePatch, analysisPatch, webhookPatch };
+module.exports = { recalcDims, responsePatch, analysisPatch, planPatch, webhookPatch };

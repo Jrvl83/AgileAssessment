@@ -530,6 +530,7 @@ exports.analyzeTeamWithClaude = functions
 // ── runSecurityMigration ──────────────────────────────────────────
 // Migración única e idempotente (2026-12, plan seguridad urgente). Solo super_admin.
 // - respuestas: añade ownerId (del equipo) y corrige puntajes guardados como `eventos`… → `scoreEventos`…
+// - planes: añade ownerId (del equipo)
 // - analisis_ia: añade ownerId/teamId
 // - workspaces.webhookUrl → workspaces_privado/{uid}.webhookUrl
 // Ejecutar dos veces debe devolver todos los contadores en 0 la segunda vez.
@@ -537,9 +538,9 @@ exports.runSecurityMigration = functions
   .runWith({ timeoutSeconds: 540, memory: '512MB' })
   .https.onCall(async (data, context) => {
     await assertSuperAdmin(context);
-    const { responsePatch, analysisPatch, webhookPatch } = require('./lib/migration');
+    const { responsePatch, analysisPatch, planPatch, webhookPatch } = require('./lib/migration');
     const FieldValue = admin.firestore.FieldValue;
-    const counts = { respuestas: 0, analisis: 0, webhooks: 0, huerfanos: 0 };
+    const counts = { respuestas: 0, planes: 0, analisis: 0, webhooks: 0, huerfanos: 0 };
 
     let batch = db.batch();
     let pending = 0;
@@ -571,6 +572,14 @@ exports.runSecurityMigration = functions
       patch.remove.forEach((k) => (update[k] = FieldValue.delete()));
       await queue((b) => b.update(d.ref, update));
       counts.respuestas++;
+    }
+
+    const planSnap = await db.collection('planes').get();
+    for (const d of planSnap.docs) {
+      const patch = planPatch(d.data(), teamOwners.get(d.data().equipoId));
+      if (!patch) continue;
+      await queue((b) => b.update(d.ref, patch.set));
+      counts.planes++;
     }
 
     const aiSnap = await db.collection('analisis_ia').get();

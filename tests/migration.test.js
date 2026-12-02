@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { responsePatch, analysisPatch, webhookPatch } = require('../functions/lib/migration.js');
+const { responsePatch, analysisPatch, webhookPatch, planPatch } = require('../functions/lib/migration.js');
 const { SECTIONS, DIMS } = require('../assessment-config.js');
 
 const cfg = { sections: SECTIONS, dims: DIMS, overrides: {} };
@@ -72,5 +72,20 @@ describe('webhookPatch', () => {
   });
   it('es idempotente', () => {
     expect(webhookPatch({ briefingTexto: 'x' })).toBeNull();
+  });
+});
+
+describe('planPatch', () => {
+  it('añade ownerId desde el equipo cuando falta', () => {
+    expect(planPatch({ equipoId: 't1' }, 'coachA')).toEqual({ set: { ownerId: 'coachA' } });
+  });
+  it('corrige ownerId vacío', () => {
+    expect(planPatch({ equipoId: 't1', ownerId: '' }, 'coachA')).toEqual({ set: { ownerId: 'coachA' } });
+  });
+  it('es idempotente', () => {
+    expect(planPatch({ equipoId: 't1', ownerId: 'coachA' }, 'coachA')).toBeNull();
+  });
+  it('no inventa ownerId si el equipo no existe', () => {
+    expect(planPatch({ equipoId: 'nope' }, undefined)).toBeNull();
   });
 });

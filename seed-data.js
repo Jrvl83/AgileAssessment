@@ -84,7 +84,7 @@
   let totalResp = 0;
   for (let i = 0; i < oldTeamIds.length; i += 10) {
     const chunk = oldTeamIds.slice(i, i + 10);
-    totalResp += await deleteQuery(db.collection('respuestas').where('equipoId', 'in', chunk));
+    totalResp += await deleteQuery(db.collection('respuestas').where('ownerId', '==', ownerId).where('equipoId', 'in', chunk));
   }
 
   const [nc, np, ne] = await Promise.all([
@@ -668,6 +668,7 @@
         const rRef = db.collection('respuestas').doc();
         batch.set(rRef, {
           equipoId: tRef.id,
+          ownerId,
           equipoNombre: td.nombre,
           participante: resp.nombre,
           rol: resp.rol,

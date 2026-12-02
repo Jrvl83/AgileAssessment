@@ -494,7 +494,9 @@ function exportSession() {
 
 // ── Data loading ────────────────────────────────────────────────────────
 async function loadData(uid, cicloParam) {
-  const ownerId = workspaceId.value || uid;
+  // Sin workspaceId en la URL, el workspace es el del usuario (lo usa también saveAction).
+  if (!workspaceId.value) workspaceId.value = uid;
+  const ownerId = workspaceId.value;
 
   if (teamId.value) {
     try {

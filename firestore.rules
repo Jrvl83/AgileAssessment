@@ -102,16 +102,20 @@ service cloud.firestore {
     }
 
     // ── Planes de acción ─────────────────────────────────────────
-    // Lectura/eliminación: solo el dueño del equipo o super_admin.
-    // Actualización completa: solo el dueño o super_admin.
+    // Lectura/eliminación: dueño (ownerId) o super_admin.
+    // Actualización completa: dueño (sin cambiar ownerId) o super_admin.
     // Actualización de estado: el equipo puede cambiar estado via portal si el plan
     //   tiene portalToken y existe el portal correspondiente.
     match /planes/{id} {
-      allow read, delete: if isSuperAdmin() || ownsEquipo(resource.data.equipoId);
+      allow read, delete: if isSuperAdmin()
+                    || (request.auth != null && resource.data.ownerId == request.auth.uid);
       allow create: if request.auth != null
-                    && (isSuperAdmin() || ownsEquipo(request.resource.data.equipoId));
+                    && (isSuperAdmin()
+                      || (request.resource.data.ownerId == request.auth.uid
+                        && ownsEquipo(request.resource.data.equipoId)));
       allow update: if isSuperAdmin()
-                    || ownsEquipo(resource.data.equipoId)
+                    || (request.auth != null && resource.data.ownerId == request.auth.uid
+                      && request.resource.data.ownerId == resource.data.ownerId)
                     || (
                       request.resource.data.diff(resource.data).affectedKeys()
                         .hasOnly(['estado', 'updatedByTeam', 'updatedByTeamAt'])

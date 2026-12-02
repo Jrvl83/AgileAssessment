@@ -597,12 +597,15 @@ export async function deleteCycle(id, name) {
 export async function fetchPlans() {
   try {
     const teamIds = new Set(state.teams.map((t) => t.id));
-    const snap = await db.collection('planes').get();
+    let pQuery = db.collection('planes');
+    if (state.currentRole === 'admin') pQuery = pQuery.where('ownerId', '==', state.currentUser.uid);
+    const snap = await pQuery.get();
     state.plans = snap.docs
       .map((d) => ({ id: d.id, ...d.data(), _ms: d.data().fechaCreacion ? d.data().fechaCreacion.toMillis() : 0 }))
       .filter((p) => teamIds.has(p.equipoId))
       .sort((a, b) => b._ms - a._ms);
   } catch (e) {
+    console.warn('No se pudieron cargar los planes', e);
     state.plans = [];
   }
 }
@@ -616,6 +619,7 @@ export async function addPlan() {
     const planData = {
       equipoId: state.newPlanTeamId,
       equipoNombre: team ? team.name : '',
+      ownerId: (team && team.ownerId) || state.currentUser.uid,
       iniciativa: state.newPlanIniciativa.trim(),
       responsable: state.newPlanResponsable.trim(),
       fechaObjetivo: state.newPlanFecha,
