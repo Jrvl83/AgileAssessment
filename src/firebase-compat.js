@@ -2,6 +2,8 @@ import firebase from 'firebase/compat/app';
 import 'firebase/compat/firestore';
 import 'firebase/compat/auth';
 import 'firebase/compat/functions';
+import 'firebase/compat/app-check';
+import { RECAPTCHA_SITE_KEY, isDebugHost } from './lib/app-check-config.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyDcsMNbGqwmkbgg3k41dPfKCEgWMnX0SaM',
@@ -14,6 +16,12 @@ const firebaseConfig = {
 
 if (!firebase.apps.length) {
   firebase.initializeApp(firebaseConfig);
+  // App Check antes de cualquier uso de Firestore/Functions.
+  // Solo en navegador (las pruebas importan este módulo en Node).
+  if (typeof window !== 'undefined') {
+    if (isDebugHost(window.location.hostname)) window.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+    firebase.appCheck().activate(new firebase.appCheck.ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY), true);
+  }
 }
 
 export const db = firebase.firestore();
