@@ -33,10 +33,9 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    env:
-      # Acceso preferido: cuenta de servicio (secreto FIREBASE_SERVICE_ACCOUNT, JSON de la clave).
-      # Si no existe, se usa FIREBASE_TOKEN (obsoleto en firebase-tools, se retirará).
-      HAS_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+    permissions:
+      contents: read
+      id-token: write # necesario para Workload Identity Federation (acceso sin clave)
     steps:
       - uses: actions/checkout@v4
 
@@ -53,18 +52,13 @@ jobs:
       - name: Install functions dependencies
         run: cd functions && npm ci
 
-      - name: Auth (cuenta de servicio)
-        if: env.HAS_SERVICE_ACCOUNT == 'true'
+      # Acceso sin clave: GitHub demuestra a Google que la petición viene de este repositorio.
+      # Pool limitado a Jrvl83/AgileAssessment; la cuenta github-deploy tiene solo los roles de despliegue.
+      - name: Auth (Workload Identity Federation)
         uses: google-github-actions/auth@v2
         with:
-          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          workload_identity_provider: projects/41571782884/locations/global/workloadIdentityPools/github/providers/github
+          service_account: github-deploy@agile-assessment-5a117.iam.gserviceaccount.com
 
-      - name: Deploy to Firebase (cuenta de servicio)
-        if: env.HAS_SERVICE_ACCOUNT == 'true'
+      - name: Deploy to Firebase
         run: npx firebase deploy --non-interactive --project agile-assessment-5a117
-
-      - name: Deploy to Firebase (token, respaldo)
-        if: env.HAS_SERVICE_ACCOUNT != 'true'
-        run: npx firebase deploy --non-interactive --project agile-assessment-5a117
-        env:
-          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
