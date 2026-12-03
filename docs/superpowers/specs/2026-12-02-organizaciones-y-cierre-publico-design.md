@@ -322,3 +322,10 @@ nuevos van a `DEUDA_TECNICA.md`; D11 se mueve a "Resuelto".
   decodifica sin verificar firma, así que el smoke manda un JWT sin firmar; sin cabecera la
   llamada se rechaza. En el emulador `admin.firestore.FieldValue/Timestamp` son `undefined`;
   `functions/index.js` los importa de `firebase-admin/firestore`.
+
+### Runbook de despliegue
+
+- **Antes del merge:** revisar las métricas de App Check (% verificado cercano al 100 % en Firestore y Functions para el dominio publicado, porque `enviarRespuesta` exige App Check) y comprobar que ningún doc de `portales` carezca a la vez de `migradoEn` y de `publicaciones`.
+- **No crear coaches** entre el despliegue y la migración.
+- **Tras el despliegue por CI:** iniciar sesión como super_admin, ejecutar en la consola `await migrarOrganizaciones()` y comprobar que `claimsFallidos` y `sinOwner` estén vacíos; cerrar sesión y volver a entrar para que el super_admin tome sus claims; probar un enlace `/e/<token>` y un enlace antiguo `?workspaceId=&equipoId=`.
+- **Al degradar a un super_admin:** fijar sus claims a mano y revocar sus refresh tokens.

@@ -32,6 +32,18 @@ Backlog vivo de hallazgos de auditorías tácticas. Complementa a `PLAN_ARQUITEC
 
 ---
 
+### D13 — Pendientes de la rama de organizaciones
+
+- **Claim `superAdmin` no se revoca** al cambiar `usuarios.role`: recalcular claims con un trigger en `usuarios` y llamar a `revokeRefreshTokens`.
+- **"Regenerar link" no corta a quien tuvo un token:** la ficha expone `teamId`/`orgId` y `resolverEnlaceEquipo` devuelve el token nuevo (pre-existente).
+- **`limites/*` crece sin límite:** definir una política TTL sobre un campo `expira`.
+- **`answers` vacío se acepta** (puntaje 0): exigir todas las preguntas activas.
+- **`dispatchWebhook` se permite con suscripción vencida.**
+
+**Esfuerzo:** S cada uno.
+
+---
+
 ## Resuelto
 
 | Fecha      | Ítem                                                                                                                                                                                                                                                                                                           | Commit    |
