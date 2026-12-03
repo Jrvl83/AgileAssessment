@@ -52,18 +52,31 @@ async function registrarCuenta(db, { uid, email, nombre, versionTerminos, versio
         email, nombre: n, role: 'admin', activo: true, registro: 'propio', creadoEn: FieldValue.serverTimestamp(),
       });
     } else {
-      // Usuario preexistente sin org: conserva role/activo/creadoEn; completa nombre/email solo si faltan.
+      // Usuario preexistente sin org: conserva role/activo/creadoEn; completa lo que falte.
+      // Queda como registro propio para que la migración de verificación no lo trate como legado.
       if (!u.email) datos.email = email;
       if (!u.nombre) datos.nombre = n;
+      if (!u.role) datos.role = 'admin';
+      if (typeof u.activo !== 'boolean') datos.activo = true;
+      if (!u.registro) datos.registro = 'propio';
     }
     tx.set(uRef, datos, { merge: true });
     return { orgId, creada: true };
   });
 }
 
+// Solo actualiza un usuario que ya existe con organización (o super_admin); nunca crea el
+// documento: un usuario sin org debe pasar por registrarCuenta.
 async function aceptarLegales(db, { uid, versionTerminos, versionPrivacidad }) {
   verificarVersiones(versionTerminos, versionPrivacidad);
-  await db.collection('usuarios').doc(uid).set({ aceptaciones: aceptaciones() }, { merge: true });
+  if (!validId(uid)) throw new Error('uid-invalido');
+  const uRef = db.collection('usuarios').doc(uid);
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(uRef);
+    const u = snap.exists ? snap.data() : null;
+    if (!u || (u.role !== 'super_admin' && !validId(u.orgId))) throw new Error('sin-organizacion');
+    tx.update(uRef, { aceptaciones: aceptaciones() });
+  });
 }
 
 module.exports = { registrarCuenta, aceptarLegales, legalesVigentes };
