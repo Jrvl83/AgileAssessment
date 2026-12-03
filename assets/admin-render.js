@@ -207,7 +207,23 @@ export async function callAnalyzeTeamWithClaude(tid, forceRefresh) {
       state.aiContext = { ...state.aiContext, [key]: result.data.data.contextoCoach };
     }
     setState({ aiAnalysis: { ...state.aiAnalysis, [key]: { loading: false, ...result.data } } });
+    if (result.data && result.data.uso) state.usoIA = result.data.uso;
   } catch (e) {
+    const motivo = e && e.details && e.details.motivo;
+    const sinEntrada = () => {
+      const { [key]: _quitada, ...resto } = state.aiAnalysis;
+      setState({ aiAnalysis: resto });
+    };
+    if (motivo === 'consentimiento-ia') {
+      sinEntrada();
+      state.consentimientoIAModal = true;
+      return;
+    }
+    if (e && typeof e.code === 'string' && e.code.endsWith('resource-exhausted')) {
+      sinEntrada();
+      toast(e.message);
+      return;
+    }
     setState({
       aiAnalysis: {
         ...state.aiAnalysis,

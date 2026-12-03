@@ -33,6 +33,11 @@ const { DIMS: DIMS_CFG, SECTIONS: SECTIONS_CFG } = require('./assessment-config'
 const { getLevel } = require('./lib/publicacion');
 const { claimsPara, crearOrganizacion, contextoOrg, assertTeamInOrg, sincronizarAccesoMiembros } = require('./lib/org'); // eslint-disable-line no-unused-vars
 const { nuevaSuscripcion, estadoEfectivo } = require('./lib/suscripcion');
+const ia = require('./lib/ia');
+const eliminacionLib = require('./lib/eliminacion');
+const purga = require('./lib/purga');
+const { orgEnEliminacion } = purga;
+const { VERSION_CONSENTIMIENTO_IA } = require('./legal-config.cjs');
 
 // ── Guard: verifica que el llamador sea super_admin ───────────────
 async function assertSuperAdmin(context) {
@@ -80,6 +85,7 @@ exports.createWorkspaceAdmin = functions.https.onCall(async (data, context) => {
     email,
     role: 'admin',
     activo: true,
+    registro: 'admin',
     creadoEn: FieldValue.serverTimestamp(),
   });
 
@@ -109,6 +115,16 @@ exports.deleteWorkspaceAdmin = functions.https.onCall(async (data, context) => {
   }
 
   logger.info('deleteWorkspaceAdmin.start', { callerUid, targetUid: uid });
+
+  // Cuenta con eliminación programada: no se borra desde aquí (antes de tocar Auth).
+  const uPrev = await db.collection('usuarios').doc(uid).get();
+  const orgPrev = uPrev.exists ? uPrev.data().orgId : null;
+  if (typeof orgPrev === 'string' && orgPrev) {
+    const oPrev = await db.collection('organizaciones').doc(orgPrev).get();
+    if (oPrev.exists && eliminacionLib.eliminacionPendiente(oPrev.data())) {
+      throw new functions.https.HttpsError('failed-precondition', 'La cuenta ya está programada para borrado.');
+    }
+  }
 
   // Eliminar de Firebase Auth
   try {
@@ -235,6 +251,9 @@ exports.cambiarEstadoSuscripcion = functions.https.onCall(async (data, context) 
   const orgRef = db.collection('organizaciones').doc(orgId);
   const snap = await orgRef.get();
   if (!snap.exists) throw new functions.https.HttpsError('not-found', 'Organización no encontrada.');
+  if (eliminacionLib.eliminacionPendiente(snap.data())) {
+    throw new functions.https.HttpsError('failed-precondition', 'La cuenta tiene una eliminación programada: usa Restaurar.');
+  }
 
   let nueva;
   try {
@@ -272,6 +291,106 @@ exports.cambiarEstadoSuscripcion = functions.https.onCall(async (data, context) 
 
   return { orgId, estado, venceEn };
 });
+
+// ── solicitarEliminacion / restaurarCuenta ───────────────────────
+// El dueño pide borrar su cuenta (gracia de 30 días, org suspendida); solo super_admin la restaura.
+exports.solicitarEliminacion = functions.https.onCall(async (data, context) => {
+  if (!context.auth) throw new functions.https.HttpsError('unauthenticated', 'No autenticado.');
+  const uid = context.auth.uid;
+  let res;
+  try {
+    res = await eliminacionLib.solicitarEliminacion(db, { uid, token: context.auth.token, ahoraMs: Date.now() });
+  } catch (e) {
+    const m = e && e.message;
+    if (m === 'sin-permiso') throw new functions.https.HttpsError('permission-denied', 'Solo el dueño de la cuenta puede eliminarla.');
+    if (m === 'super-admin') throw new functions.https.HttpsError('permission-denied', 'Una cuenta de super admin no se puede eliminar.');
+    if (m === 'reauth') throw new functions.https.HttpsError('failed-precondition', 'Confirma tu contraseña para continuar.', { motivo: 'reauth' });
+    if (m === 'suspendida') throw new functions.https.HttpsError('failed-precondition', 'La cuenta está suspendida.');
+    if (m === 'ya-solicitada') throw new functions.https.HttpsError('failed-precondition', 'La cuenta ya está programada para borrado.');
+    logger.error('solicitarEliminacion.failed', { uid, error: m });
+    throw new functions.https.HttpsError('internal', 'Error interno.');
+  }
+  // La eliminación ya está guardada: un fallo al deshabilitar accesos se registra pero no
+  // se devuelve como error (la org ya está suspendida y las reglas/funciones la bloquean).
+  let fallidos = [];
+  let errorSync = null;
+  try {
+    ({ fallidos } = await sincronizarAccesoMiembros(db, auth, res.orgId, true));
+  } catch (e) {
+    errorSync = (e && e.message) || 'error';
+    logger.error('solicitarEliminacion.syncFailed', { orgId: res.orgId, error: errorSync });
+  }
+  await writeAudit({
+    accion: 'cuenta.eliminacion_solicitada',
+    realizadoPor: uid,
+    detalles: {
+      orgId: res.orgId,
+      borrarEn: res.borrarEn,
+      ...(fallidos.length ? { fallidos } : {}),
+      ...(errorSync ? { errorSincronizacion: errorSync } : {}),
+    },
+    severity: 'warn',
+  });
+  if (fallidos.length) logger.error('solicitarEliminacion.authFailed', { orgId: res.orgId, fallidos });
+  return { borrarEn: res.borrarEn };
+});
+
+exports.restaurarCuenta = functions.https.onCall(async (data, context) => {
+  await assertSuperAdmin(context);
+  const callerUid = context.auth.uid;
+  const orgId = data && data.orgId;
+  if (typeof orgId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(orgId)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Organización inválida.');
+  }
+  try {
+    await eliminacionLib.restaurarCuenta(db, { orgId, por: callerUid, ahoraMs: Date.now() });
+  } catch (e) {
+    if (e && e.message === 'purga-iniciada') throw new functions.https.HttpsError('failed-precondition', 'La purga de esta cuenta ya comenzó; no se puede restaurar.');
+    if (e && e.message === 'sin-eliminacion') {
+      // Reintento tras un fallo al reactivar miembros: si la org ya está restaurada, solo se re-sincroniza el acceso.
+      const oSnap = await db.collection('organizaciones').doc(orgId).get();
+      const o = oSnap.exists ? oSnap.data() : null;
+      if (!o || estadoEfectivo(o, Date.now()) === 'suspendida') {
+        throw new functions.https.HttpsError('failed-precondition', 'La cuenta no tiene una eliminación programada.');
+      }
+    } else {
+      logger.error('restaurarCuenta.failed', { orgId, error: e && e.message });
+      throw new functions.https.HttpsError('internal', 'Error interno.');
+    }
+  }
+  const { fallidos } = await sincronizarAccesoMiembros(db, auth, orgId, false);
+  await writeAudit({
+    accion: 'cuenta.restaurada',
+    realizadoPor: callerUid,
+    detalles: { orgId, ...(fallidos.length ? { fallidos } : {}) },
+    severity: fallidos.length ? 'warn' : 'info',
+  });
+  if (fallidos.length) {
+    logger.error('restaurarCuenta.authFailed', { orgId, fallidos });
+    throw new functions.https.HttpsError('internal', 'La cuenta se restauró, pero no se pudo reactivar el acceso de algunas cuentas. Vuelve a intentarlo.');
+  }
+  return { orgId };
+});
+
+// ── purgarCuentasEliminadas ──────────────────────────────────────
+// Cada día borra las cuentas cuya gracia venció. Cada org va aparte: si una falla se registra y se
+// sigue; como la org se borra al final, la siguiente ejecución la retoma.
+exports.purgarCuentasEliminadas = functions
+  .runWith({ timeoutSeconds: 540, memory: '512MB' })
+  .pubsub.schedule('every day 03:00')
+  .timeZone('America/Lima')
+  .onRun(async () => {
+    const ids = await purga.orgsAPurgar(db, Date.now());
+    for (const orgId of ids) {
+      try {
+        const { docs } = await purga.purgarOrg(db, auth, orgId, { log: (m, d) => logger.info(m, d) });
+        await writeAudit({ accion: 'cuenta.eliminada', realizadoPor: 'sistema', detalles: { orgId, docs }, severity: 'warn' });
+      } catch (e) {
+        logger.error('purgarCuentasEliminadas.failed', { orgId, error: e && e.message });
+      }
+    }
+    return null;
+  });
 
 // ── getWebhookUrl ───────────────────────────────────────────────
 // La URL vive solo en workspaces_privado/{orgId} (migrada el 2026-12-02).
@@ -535,6 +654,20 @@ exports.analyzeTeamWithClaude = functions
         throw new functions.https.HttpsError('failed-precondition', 'La IA no está activada para este workspace.');
       }
 
+      // Consentimiento vigente de la ORGANIZACIÓN (también si lo ejecuta un super_admin)
+      const orgSnap = await db.collection('organizaciones').doc(orgId).get();
+      const orgData = orgSnap.exists ? orgSnap.data() : {};
+      if (!ia.consentimientoVigente(orgData)) {
+        throw new functions.https.HttpsError(
+          'failed-precondition',
+          'Acepta el consentimiento de uso de IA para continuar.',
+          { motivo: 'consentimiento-ia' }
+        );
+      }
+      // Cupo mensual: el super_admin está exento (no consume, sin tope)
+      const esSuperAdmin = !!(context.auth && context.auth.token && context.auth.token.superAdmin === true);
+      const tope = esSuperAdmin ? null : ia.topeIA(orgData, estadoEfectivo(orgData, Date.now()));
+
       // Obtener todas las respuestas del equipo
       const respsSnap = await db.collection('respuestas').where('equipoId', '==', teamId).get();
       const allResps = respsSnap.docs.map((d) => d.data());
@@ -553,48 +686,35 @@ exports.analyzeTeamWithClaude = functions
 
       // Verificar caché existente
       const cacheRef = db.collection('analisis_ia').doc(cacheKey);
-      const cacheDoc = await cacheRef.get();
-
-      if (cacheDoc.exists) {
+      const desdeCache = async () => {
+        const cacheDoc = await cacheRef.get();
+        if (!cacheDoc.exists) return null;
         const cached = cacheDoc.data();
         const cachedAt = cached.generadoEn ? new Date(cached.generadoEn) : null;
-        if (cachedAt) {
-          const newResponsesCount = cycleResps.filter((r) => {
-            const fecha = r.fecha ? r.fecha.toDate() : null;
-            return fecha && fecha > cachedAt;
-          }).length;
-          if (newResponsesCount === 0) {
-            logger.info('analyzeTeamWithClaude.cacheHit', { ownerId, teamId, ciclo });
-            await writeAudit({
-              accion: 'ai.analyzed',
-              realizadoPor: ownerId,
-              detalles: { teamId, ciclo, fromCache: true, newResponsesCount: 0 },
-            });
-            return { data: cached, fromCache: true, newResponsesCount: 0 };
-          }
-          // Hay respuestas nuevas: regenerar pero informar cuántas hay
+        if (!cachedAt) return null;
+        const newResponsesCount = cycleResps.filter((r) => {
+          const fecha = r.fecha ? r.fecha.toDate() : null;
+          return fecha && fecha > cachedAt;
+        }).length;
+        // Hay respuestas nuevas: regenerar
+        return newResponsesCount === 0 ? cached : null;
+      };
+
+      // Llamar a Claude (solo la llamada: si lanza, no hubo respuesta y el cupo se devuelve)
+      const llamar = async () => {
+        const built = buildTeamPrompt(teamId, ciclo, allResps, contextoCoach, documentoContexto);
+        if (!built) {
+          throw new functions.https.HttpsError('not-found', 'Sin datos para analizar.');
         }
-      }
-
-      // Construir prompt con datos calculados
-      const built = buildTeamPrompt(teamId, ciclo, allResps, contextoCoach, documentoContexto);
-      if (!built) {
-        throw new functions.https.HttpsError('not-found', 'Sin datos para analizar.');
-      }
-
-      // Llamar a Claude
-      const { Anthropic } = require('@anthropic-ai/sdk');
-      const apiKey = process.env.ANTHROPIC_API_KEY;
-      if (!apiKey) {
-        throw new functions.https.HttpsError(
-          'internal',
-          'API key no configurada. Configura ANTHROPIC_API_KEY en Secret Manager.'
-        );
-      }
-
-      const anthropic = new Anthropic({ apiKey });
-      let parsed;
-      try {
+        const { Anthropic } = require('@anthropic-ai/sdk');
+        const apiKey = process.env.ANTHROPIC_API_KEY;
+        if (!apiKey) {
+          throw new functions.https.HttpsError(
+            'internal',
+            'API key no configurada. Configura ANTHROPIC_API_KEY en Secret Manager.'
+          );
+        }
+        const anthropic = new Anthropic({ apiKey });
         // Construir contenido del mensaje: texto + imágenes opcionales
         let msgContent;
         if (images && images.length) {
@@ -611,22 +731,47 @@ exports.analyzeTeamWithClaude = functions
         } else {
           msgContent = built.prompt;
         }
-        const message = await anthropic.messages.create({
-          model: 'claude-sonnet-4-6',
-          max_tokens: 4096,
-          messages: [{ role: 'user', content: msgContent }],
+        try {
+          return await anthropic.messages.create({
+            model: 'claude-sonnet-4-6',
+            max_tokens: 4096,
+            messages: [{ role: 'user', content: msgContent }],
+          });
+        } catch (e) {
+          throw new functions.https.HttpsError('internal', 'Error al procesar la respuesta de IA: ' + e.message);
+        }
+      };
+
+      // Leer la respuesta: si falla, Claude ya respondió y el cupo NO se devuelve
+      const procesar = (message) => {
+        try {
+          const rawText = message.content[0]?.type === 'text' ? message.content[0].text.trim() : '';
+          // Extraer JSON aunque el modelo añada backticks
+          const jsonStr = rawText
+            .replace(/^```(?:json)?\n?/i, '')
+            .replace(/\n?```$/i, '')
+            .trim();
+          const p = JSON.parse(jsonStr);
+          p.generadoEn = new Date().toISOString();
+          return p;
+        } catch (e) {
+          throw new functions.https.HttpsError('internal', 'Error al procesar la respuesta de IA: ' + e.message);
+        }
+      };
+
+      // Caché (no consume) → cupo (el super_admin no consume) → Claude → lectura
+      const res = await ia.ejecutarConCupo(db, { orgId, tope, ahoraMs: Date.now() }, { desdeCache, llamar, procesar });
+      const usados = res.usados;
+      if (res.fromCache) {
+        logger.info('analyzeTeamWithClaude.cacheHit', { ownerId, teamId, ciclo });
+        await writeAudit({
+          accion: 'ai.analyzed',
+          realizadoPor: ownerId,
+          detalles: { teamId, ciclo, fromCache: true, newResponsesCount: 0 },
         });
-        const rawText = message.content[0]?.type === 'text' ? message.content[0].text.trim() : '';
-        // Extraer JSON aunque el modelo añada backticks
-        const jsonStr = rawText
-          .replace(/^```(?:json)?\n?/i, '')
-          .replace(/\n?```$/i, '')
-          .trim();
-        parsed = JSON.parse(jsonStr);
-        parsed.generadoEn = new Date().toISOString();
-      } catch (e) {
-        throw new functions.https.HttpsError('internal', 'Error al procesar la respuesta de IA: ' + e.message);
+        return { data: res.resultado, fromCache: true, newResponsesCount: 0, uso: { usados, tope } };
       }
+      const parsed = res.resultado;
 
       // Guardar en caché (admin SDK — sin pasar por reglas)
       if (contextoCoach) parsed.contextoCoach = contextoCoach;
@@ -651,7 +796,7 @@ exports.analyzeTeamWithClaude = functions
         detalles: { teamId, ciclo, fromCache: false, respCount: cycleResps.length },
       });
 
-      return { data: parsed, fromCache: false, newResponsesCount: 0 };
+      return { data: parsed, fromCache: false, newResponsesCount: 0, uso: { usados, tope } };
     } catch (e) {
       if (e instanceof functions.https.HttpsError) {
         logger.warn('analyzeTeamWithClaude.httpsError', {
@@ -668,6 +813,52 @@ exports.analyzeTeamWithClaude = functions
       throw new functions.https.HttpsError('internal', e.message || 'Error inesperado');
     }
   });
+
+// ── activarIA / fijarLimiteIA ─────────────────────────────────────
+// activarIA: registra el consentimiento de la org y activa/desactiva la IA (las reglas
+// impiden que el cliente cambie aiEnabled). fijarLimiteIA: solo super_admin.
+exports.activarIA = functions.https.onCall(async (data, context) => {
+  const ctx = await contextoOrg(db, context, { escribir: true });
+  const d = data || {};
+  if (typeof d.activar !== 'boolean') throw new functions.https.HttpsError('invalid-argument', 'Indica si activar o desactivar.');
+  if (!validId(ctx.orgId)) throw new functions.https.HttpsError('failed-precondition', 'No tienes organización.');
+  try {
+    await ia.activarIA(db, { orgId: ctx.orgId, uid: ctx.uid, activar: d.activar, version: d.versionConsentimiento });
+  } catch (e) {
+    if (e && e.message === 'version-consentimiento') {
+      throw new functions.https.HttpsError('failed-precondition', 'El consentimiento se actualizó. Recarga la página y vuelve a intentarlo.');
+    }
+    logger.error('activarIA.failed', { uid: ctx.uid, error: e && e.message });
+    throw new functions.https.HttpsError('internal', 'Error interno.');
+  }
+  await writeAudit({ accion: d.activar ? 'ai.activada' : 'ai.desactivada', realizadoPor: ctx.uid, detalles: { orgId: ctx.orgId, version: VERSION_CONSENTIMIENTO_IA } });
+  return { ok: true, aiEnabled: d.activar };
+});
+
+exports.fijarLimiteIA = functions.https.onCall(async (data, context) => {
+  await assertSuperAdmin(context);
+  const d = data || {};
+  const orgId = d.orgId;
+  if (typeof orgId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(orgId)) {
+    throw new functions.https.HttpsError('invalid-argument', 'orgId inválido.');
+  }
+  const orgRef = db.collection('organizaciones').doc(orgId);
+  const snap = await orgRef.get();
+  if (!snap.exists) throw new functions.https.HttpsError('not-found', 'Organización no encontrada.');
+  if (d.iaMensual !== undefined) {
+    if (d.iaMensual === null) {
+      await orgRef.update({ 'limites.iaMensual': FieldValue.delete() });
+    } else if (Number.isInteger(d.iaMensual) && d.iaMensual >= 0 && d.iaMensual <= 10000) {
+      await orgRef.set({ limites: { iaMensual: d.iaMensual } }, { merge: true });
+    } else {
+      throw new functions.https.HttpsError('invalid-argument', 'iaMensual debe ser un entero entre 0 y 10000.');
+    }
+    await writeAudit({ accion: 'ai.limite', realizadoPor: context.auth.uid, detalles: { orgId, iaMensual: d.iaMensual } });
+  }
+  const org = (await orgRef.get()).data() || {};
+  const ahora = Date.now();
+  return { usados: await ia.usoIA(db, orgId, ahora), tope: ia.topeIA(org, estadoEfectivo(org, ahora)) };
+});
 
 // ── runSecurityMigration ──────────────────────────────────────────
 // Migración única e idempotente (2026-12, plan seguridad urgente). Solo super_admin.
@@ -880,12 +1071,32 @@ exports.migrarOrganizaciones = functions
     }
   });
 
+// Migración única e idempotente: marca `registro: 'admin'` y verifica el email de coaches existentes.
+exports.migrarVerificacion = functions
+  .runWith({ timeoutSeconds: 540, memory: '512MB' })
+  .https.onCall(async (data, context) => {
+    await assertSuperAdmin(context);
+    try {
+      const { migrarVerificacion } = require('./lib/migrar-verificacion');
+      const counts = await migrarVerificacion(db, auth);
+      logger.info('migrarVerificacion.done', counts);
+      await writeAudit({ accion: 'migration.verificacion', realizadoPor: context.auth.uid, detalles: counts });
+      return counts;
+    } catch (e) {
+      throw mapPortalError(e, { fn: 'migrarVerificacion' });
+    }
+  });
+
 // Asegura y reconstruye la ficha de cada equipo; el fallo de uno no bloquea a los demás.
+// Con opts.orgId no hace nada si la org está en eliminación o ya no existe (la purga no debe
+// ver fichas recreadas por los triggers que dispara al borrar).
 async function ensureTeams(teamIds, origen, opts = {}) {
+  const { orgId, ...portalOpts } = opts;
+  if (orgId && (await orgEnEliminacion(db, orgId))) return;
   const results = await Promise.allSettled(
     teamIds.map(async (id) => {
       try {
-        await portalService.ensurePortal(db, id, opts);
+        await portalService.ensurePortal(db, id, portalOpts);
       } catch (e) {
         if (e && e.code === 'equipo-no-existe') return;
         throw e;
@@ -916,7 +1127,12 @@ exports.onEquipoWrite = functions.firestore.document('equipos/{id}').onWrite(asy
     }
     return null;
   }
-  await ensureTeams([id], 'onEquipoWrite');
+  const orgId = change.after.data().orgId;
+  try {
+    await ensureTeams([id], 'onEquipoWrite', validId(orgId) ? { orgId } : {});
+  } catch (e) {
+    logger.error('onEquipoWrite.failed', { teamId: id, error: e.message });
+  }
   return null;
 });
 
@@ -928,7 +1144,8 @@ exports.onCicloWrite = functions.firestore.document('ciclos/{id}').onWrite(async
   // Si este cambio cierra el ciclo, la migración perezosa de fichas legadas no debe publicarlo.
   const excludeFromMigration = closedCycleExclusions(context.params.id, before, after);
   try {
-    await ensureTeams(await teamIdsOfOrg(orgId), 'onCicloWrite', { excludeFromMigration });
+    if (await orgEnEliminacion(db, orgId)) return null;
+    await ensureTeams(await teamIdsOfOrg(orgId), 'onCicloWrite', { excludeFromMigration, orgId });
   } catch (e) {
     logger.error('onCicloWrite.failed', { orgId, error: e.message });
   }
@@ -952,8 +1169,10 @@ exports.onWorkspaceWrite = functions.firestore.document('workspaces/{uid}').onWr
   const before = change.before.exists ? change.before.data() : {};
   const changed = WORKSPACE_PORTAL_FIELDS.some((k) => (before[k] ?? null) !== (after[k] ?? null));
   if (!changed) return null;
+  const orgId = context.params.uid;
   try {
-    await ensureTeams(await teamIdsOfOrg(context.params.uid), 'onWorkspaceWrite');
+    if (await orgEnEliminacion(db, orgId)) return null;
+    await ensureTeams(await teamIdsOfOrg(orgId), 'onWorkspaceWrite', { orgId });
   } catch (e) {
     logger.error('onWorkspaceWrite.failed', { orgId: context.params.uid, error: e.message });
   }
@@ -965,8 +1184,10 @@ exports.onConfiguracionWrite = functions.firestore.document('configuraciones/{or
   const after = change.after.exists ? change.after.data() : {};
   const before = change.before.exists ? change.before.data() : {};
   if (!changedKeys(before, after).some((k) => k === 'questionOverrides' || k === 'customQuestions')) return null;
+  const orgId = context.params.orgId;
   try {
-    await ensureTeams(await teamIdsOfOrg(context.params.orgId), 'onConfiguracionWrite');
+    if (await orgEnEliminacion(db, orgId)) return null;
+    await ensureTeams(await teamIdsOfOrg(orgId), 'onConfiguracionWrite', { orgId });
   } catch (e) {
     logger.error('onConfiguracionWrite.failed', { orgId: context.params.orgId, error: e.message });
   }
@@ -985,8 +1206,12 @@ exports.onOrganizacionWrite = functions.firestore.document('organizaciones/{orgI
   const after = change.after.exists ? change.after.data() : null;
   const before = change.before.exists ? change.before.data() : null;
   if (suscripcionKey(before) === suscripcionKey(after)) return null;
+  const orgId = context.params.orgId;
   try {
-    await ensureTeams(await teamIdsOfOrg(context.params.orgId), 'onOrganizacionWrite');
+    // Al pedir la eliminación no se reconstruyen las fichas: las reglas y enviarRespuesta ya las
+    // dan por no disponibles (org suspendida). Al borrar la org (fin de la purga) tampoco.
+    if (await orgEnEliminacion(db, orgId)) return null;
+    await ensureTeams(await teamIdsOfOrg(orgId), 'onOrganizacionWrite', { orgId });
   } catch (e) {
     logger.error('onOrganizacionWrite.failed', { orgId: context.params.orgId, error: e.message });
   }
@@ -1001,9 +1226,24 @@ exports.onPlanWrite = functions.firestore.document('planes/{id}').onWrite(async 
   const ids = new Set();
   if (after && after.equipoId) ids.add(after.equipoId);
   if (before && before.equipoId) ids.add(before.equipoId);
+  // orgId del plan; si falta (plan legado), el del equipo. Sin org conocida se sigue como antes.
+  let orgId = (after && after.orgId) || (before && before.orgId) || null;
+  try {
+    if (!validId(orgId)) {
+      const eqId = [...ids].find(validId);
+      const t = eqId ? await db.collection('equipos').doc(eqId).get() : null;
+      orgId = t && t.exists ? t.data().orgId : null;
+    }
+    if (validId(orgId) && (await orgEnEliminacion(db, orgId))) return null;
+  } catch (e) {
+    logger.error('onPlanWrite.orgFailed', { planId, error: e.message });
+    return null;
+  }
   // Primero se asegura la ficha (si faltaba) y luego se sincroniza el token del plan.
   // Si solo cambiaron portalToken/updatedAt (no forman parte de ficha.plans) no se reconstruye.
-  if (planChangeAffectsFicha(before, after)) await ensureTeams([...ids], 'onPlanWrite');
+  if (planChangeAffectsFicha(before, after)) {
+    await ensureTeams([...ids], 'onPlanWrite', validId(orgId) ? { orgId } : {});
+  }
   if (after) {
     try {
       // Solo escribe en planes si el token difiere, así no entra en bucle.

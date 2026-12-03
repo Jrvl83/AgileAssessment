@@ -2,6 +2,8 @@ import { state, setState, MIN_ROLE_RESPONSES } from './admin-state.js';
 import { db, auth, fns, firebase } from '../src/firebase-compat.js';
 import { toast } from './admin-toast.js';
 import { orderCycles, needsFewConfirm } from '../src/lib/publicacion-ui.js';
+import { fechaPE } from '../src/lib/fecha.js';
+import legal from '../legal-config.cjs';
 import { SECTIONS, DIMS, LEVELS, RECS, RECS_ROLE, CROSS_PATTERNS, DIM_COLORS, HEALTH_QUESTIONS, detectPatterns, getContextNote, getLevel, getRec } from '../assessment-config.js';
 
 // ── Helpers ──────────────────────────────────────────────────────
@@ -738,6 +740,30 @@ export async function cambiarEstadoSuscripcion(orgId, estado, venceEn, nombre, m
   }
 }
 
+// Reautentica, pide la eliminación (gracia de 30 días) y cierra la sesión. Los errores los muestra la vista.
+export async function solicitarEliminacionCuenta(password) {
+  const user = auth.currentUser;
+  if (!user || !user.email) throw Object.assign(new Error('sin-sesion'), { code: 'auth/no-current-user' });
+  await user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(user.email, password));
+  await user.getIdToken(true); // auth_time fresco para la comprobación del servidor
+  const res = await fns.httpsCallable('solicitarEliminacion')();
+  const borrarEn = res && res.data && res.data.borrarEn;
+  await auth.signOut();
+  state.loginMessage = `Tu cuenta se eliminará el ${fechaPE(borrarEn)}. Si cambias de opinión, escríbenos a ${legal.EMAIL_SOPORTE} antes de esa fecha.`;
+  return { borrarEn };
+}
+
+export async function restaurarCuenta(orgId, nombre) {
+  try {
+    await fns.httpsCallable('restaurarCuenta')({ orgId });
+    toast(`Cuenta${nombre ? ` de "${nombre}"` : ''} restaurada`);
+    await fetchUsers();
+    setState({});
+  } catch (e) {
+    toast('Error al restaurar: ' + (e.message || e.code));
+  }
+}
+
 export async function deleteUser(uid, nombre) {
   if (
     !confirm(
@@ -926,12 +952,32 @@ export async function saveAnonymityMode(mode) {
   }
 }
 
+// Activar exige consentimiento: abre el modal y la activación ocurre al aceptar.
 export async function saveAiEnabled(val) {
-  setState({ aiEnabled: val });
+  if (val) {
+    state.consentimientoIAModal = true;
+    return;
+  }
+  await llamarActivarIA({ activar: false });
+}
+
+export async function aceptarConsentimientoIA(versionConsentimiento) {
+  await llamarActivarIA({ activar: true, versionConsentimiento });
+  state.consentimientoIAModal = false;
+}
+
+export function cerrarConsentimientoIA() {
+  state.consentimientoIAModal = false;
+}
+
+async function llamarActivarIA(payload) {
+  const anterior = state.aiEnabled;
+  setState({ aiEnabled: payload.activar });
   try {
-    await db.collection('workspaces').doc(state.orgId).set({ aiEnabled: val }, { merge: true });
+    await fns.httpsCallable('activarIA')(payload);
   } catch (e) {
-    toast('Error al guardar');
+    setState({ aiEnabled: anterior });
+    toast(e && e.message ? e.message : 'Error al guardar');
   }
 }
 
@@ -1303,3 +1349,17 @@ export async function migrarOrganizaciones() {
   return res.data;
 }
 if (typeof window !== 'undefined') window.migrarOrganizaciones = migrarOrganizaciones;
+
+// ── Migración de verificación de email (temporal, 2026-12) ────────
+// Uso tras el deploy: con sesión de super_admin, en la consola del navegador del admin:
+//   await migrarVerificacion()
+// Marca como verificados a los coaches existentes. Idempotente (2ª ejecución: todo 0).
+// Eliminar tras ejecutar la migración.
+export async function migrarVerificacion() {
+  const res = await fns.httpsCallable('migrarVerificacion', { timeout: 540000 })();
+  const d = res.data || {};
+  console.log('migrarVerificacion', d);
+  toast(`Verificación migrada: ${d.marcadosRegistro || 0} marcados, ${d.verificados || 0} verificados, ${d.sinLogin || 0} sin login`);
+  return d;
+}
+if (typeof window !== 'undefined') window.migrarVerificacion = migrarVerificacion;

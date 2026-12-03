@@ -10,6 +10,7 @@ export const state = reactive({
   superAdmin: false,
   suscripcion: null,
   soloLectura: false,
+  emailVerificado: true, // false = coach sin verificar (solo lectura + banner)
   loginMessage: '',
   vistaAuth: 'login', // 'login' | 'registro'
   completarRegistro: false,
@@ -67,6 +68,8 @@ export const state = reactive({
   guidanceText: '',
   qrModal: null,
   closeCycleModal: null,
+  consentimientoIAModal: false,
+  usoIA: null,
 });
 
 export function setState(patch) {

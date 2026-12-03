@@ -27,7 +27,7 @@
 
       <div style="padding-top:14px;border-top:1px solid var(--al-line);">
         <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;">
-          <input type="checkbox" :disabled="state.soloLectura" :checked="state.aiEnabled" @change="saveAiEnabled($event.target.checked)"
+          <input type="checkbox" :disabled="state.soloLectura" :checked="state.aiEnabled" @change="onAiChange($event)"
             style="margin-top:3px;accent-color:var(--al-ink);flex-shrink:0;" />
           <div>
             <div style="font-size:13px;font-weight:600;color:var(--al-ink);">
@@ -175,11 +175,29 @@
         Máximo 3 preguntas personalizadas por sección.
       </p>
     </div>
+
+    <!-- Eliminar cuenta: disponible también en solo lectura y sin verificar; el super_admin no puede borrarse. -->
+    <div v-if="!state.superAdmin" style="margin-top:24px;">
+      <EliminarCuentaView v-if="mostrarEliminar" />
+      <button v-else type="button" data-test="abrir-eliminar" @click="mostrarEliminar = true"
+        style="background:none;border:none;padding:0;cursor:pointer;font-size:12px;color:var(--al-ink-3);text-decoration:underline;">
+        Eliminar mi cuenta
+      </button>
+    </div>
   </div>
 </template>
 
 <script setup>
+import { ref } from 'vue';
+import EliminarCuentaView from './EliminarCuentaView.vue';
+const mostrarEliminar = ref(false);
 import { state } from '../../assets/admin-state.js';
+
+// Al activar se abre el consentimiento: la casilla solo queda marcada si ya está activa.
+function onAiChange(ev) {
+  saveAiEnabled(ev.target.checked);
+  ev.target.checked = state.aiEnabled;
+}
 import {
   saveAnonymityMode, saveAiEnabled, saveTeamHealthEnabled, saveGuidanceText,
   saveCadenceWeeks, saveWebhookUrl, testWebhook,

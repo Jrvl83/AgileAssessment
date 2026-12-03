@@ -23,7 +23,8 @@ export async function seed(env, path, data) {
 
 export const asAnon = (env) => env.unauthenticatedContext().firestore();
 export const asUser = (env, uid, claims = {}) => env.authenticatedContext(uid, claims).firestore();
-export const asCoach = (env, uid, orgId) => asUser(env, uid, { orgId, rol: 'dueno' });
+export const asCoach = (env, uid, orgId) => asUser(env, uid, { orgId, rol: 'dueno', email_verified: true });
+export const asCoachSinVerificar = (env, uid, orgId) => asUser(env, uid, { orgId, rol: 'dueno', email_verified: false });
 export const asRoot = (env) => asUser(env, 'root', { superAdmin: true });
 
 export const PASADO = Date.now() - 24 * 3600 * 1000;

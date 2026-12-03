@@ -156,6 +156,8 @@
           <!-- Cabecera de la sección IA -->
           <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--al-track);">
             <span style="font-size:12px;font-weight:700;color:var(--al-ink);">Analizar con IA</span>
+            <span v-if="state.usoIA && typeof state.usoIA.tope === 'number'" data-testid="uso-ia"
+              style="font-size:11px;color:var(--al-ink-3);">Análisis usados: {{ state.usoIA.usados }} de {{ state.usoIA.tope }} este mes</span>
             <button
               :disabled="state.soloLectura || !canAnalyze || !!aiEntry?.loading"
               :title="!canAnalyze ? 'Se necesitan al menos 3 respuestas' : ''"

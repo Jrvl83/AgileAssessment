@@ -11,6 +11,10 @@ function fakeDb(store = {}) {
     id: path.split('/').pop(),
     get: async () => ({ exists: path in store, data: () => store[path] }),
     set: async (d, o) => { store[path] = o && o.merge ? { ...(store[path] || {}), ...d } : d; },
+    update: async (d) => {
+      if (!(path in store)) throw new Error('not-found');
+      store[path] = { ...store[path], ...d };
+    },
     collection: (c) => ({ doc: (i) => ref(`${path}/${c}/${i}`) }),
   });
   const apply = (ops) => ops.forEach(([p, d, o]) => { store[p] = o && o.merge ? { ...(store[p] || {}), ...d } : d; });
@@ -26,6 +30,11 @@ function fakeDb(store = {}) {
       const tx = {
         get: async (r) => r.get(),
         set: (r, d, o) => { ops.push([r.path, d, o]); return tx; },
+        update: (r, d) => {
+          if (!(r.path in store)) throw new Error('not-found');
+          ops.push([r.path, d, { merge: true }]);
+          return tx;
+        },
       };
       const res = await fn(tx);
       apply(ops);
@@ -84,14 +93,24 @@ describe('registrarCuenta con usuario preexistente sin org', () => {
     expect(await err(registrarCuenta(db, base))).toBe('cuenta-existente');
     expect(db.store).toEqual({ 'usuarios/u1': { role: 'super_admin' } });
   });
-  it('conserva activo/nombre/role existentes y solo añade orgId y aceptaciones', async () => {
+  it('conserva activo/nombre/role existentes, añade orgId, aceptaciones y registro propio', async () => {
     const db = fakeDb({ 'usuarios/u1': { role: 'admin', activo: false, nombre: 'Viejo' } });
     const { orgId, creada } = await registrarCuenta(db, base);
     expect(creada).toBe(true);
     const u = db.store['usuarios/u1'];
-    expect(u).toMatchObject({ role: 'admin', activo: false, nombre: 'Viejo', orgId, email: 'a@b.c' });
-    expect(u.registro).toBeUndefined();
+    expect(u).toMatchObject({ role: 'admin', activo: false, nombre: 'Viejo', orgId, email: 'a@b.c', registro: 'propio' });
     expect(u.aceptaciones.terminos.version).toBe('2026-12-03');
+  });
+  it('doc solo con aceptaciones (sin role/activo/registro): queda como coach de registro propio', async () => {
+    const db = fakeDb({ 'usuarios/u1': { aceptaciones: { terminos: { version: '2026-12-03' } } } });
+    const { orgId, creada } = await registrarCuenta(db, base);
+    expect(creada).toBe(true);
+    expect(db.store['usuarios/u1']).toMatchObject({ role: 'admin', activo: true, registro: 'propio', orgId, nombre: 'Ana', email: 'a@b.c' });
+  });
+  it('no pisa un registro existente', async () => {
+    const db = fakeDb({ 'usuarios/u1': { role: 'admin', activo: true, registro: 'admin' } });
+    await registrarCuenta(db, base);
+    expect(db.store['usuarios/u1'].registro).toBe('admin');
   });
 });
 
@@ -104,6 +123,21 @@ describe('aceptarLegales / legalesVigentes', () => {
     expect(u.aceptaciones.terminos.version).toBe('2026-12-03');
     expect(u.aceptaciones.terminos.en).toBeDefined();
     expect(legalesVigentes(u)).toBe(true);
+  });
+  it('super_admin sin org puede aceptar', async () => {
+    const db = fakeDb({ 'usuarios/r': { role: 'super_admin' } });
+    await aceptarLegales(db, { uid: 'r', versionTerminos: '2026-12-03', versionPrivacidad: '2026-12-03' });
+    expect(db.store['usuarios/r'].aceptaciones.privacidad.version).toBe('2026-12-03');
+  });
+  it('sin doc de usuario: sin-organizacion y no crea nada', async () => {
+    const db = fakeDb();
+    expect(await err(aceptarLegales(db, { uid: 'u1', versionTerminos: '2026-12-03', versionPrivacidad: '2026-12-03' }))).toBe('sin-organizacion');
+    expect(db.store).toEqual({});
+  });
+  it('usuario sin orgId (no super_admin): sin-organizacion y no escribe', async () => {
+    const db = fakeDb({ 'usuarios/u1': { role: 'admin', activo: true } });
+    expect(await err(aceptarLegales(db, { uid: 'u1', versionTerminos: '2026-12-03', versionPrivacidad: '2026-12-03' }))).toBe('sin-organizacion');
+    expect(db.store).toEqual({ 'usuarios/u1': { role: 'admin', activo: true } });
   });
   it('versión vieja lanza version-legal', async () => {
     const db = fakeDb({ 'usuarios/u1': {} });

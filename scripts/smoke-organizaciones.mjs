@@ -65,7 +65,7 @@ async function clearAuth() {
 const emailOf = (uid) => `${uid.toLowerCase()}@smoke.test`;
 
 async function createAuthUser(uid) {
-  await admin.auth().createUser({ uid, email: emailOf(uid), password: 'smoke-pass-123' });
+  await admin.auth().createUser({ uid, email: emailOf(uid), password: 'smoke-pass-123', emailVerified: true });
 }
 
 // Inicia sesión (devuelve un ID token nuevo, con los claims vigentes) o { error } si la cuenta está deshabilitada.

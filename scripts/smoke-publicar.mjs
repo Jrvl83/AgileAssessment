@@ -62,7 +62,7 @@ async function clearFirestore() {
 async function userToken(uid) {
   const email = `${uid.toLowerCase()}@smoke.test`;
   try {
-    await admin.auth().createUser({ uid, email, password: 'smoke-pass-123' });
+    await admin.auth().createUser({ uid, email, password: 'smoke-pass-123', emailVerified: true });
   } catch (e) {
     if (e.code !== 'auth/uid-already-exists') throw e;
   }

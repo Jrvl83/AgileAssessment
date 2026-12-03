@@ -3,7 +3,7 @@
 Backlog vivo de hallazgos de auditorías tácticas. Complementa a `PLAN_ARQUITECTURA.md` (plan estratégico: Vue 3, paginación, auditoría). Acá van los ítems chicos que surgen de revisiones de código, pair-reviews, bugs de producción y auditorías de buenas prácticas.
 
 **Última auditoría:** 2026-04-23 (buenas prácticas previas a refactor Vue 3).  
-**Última actualización:** 2026-12-02 — Organizaciones, estado de suscripción y cierre de lecturas públicas (D11).
+**Última actualización:** 2026-12-03 — Proyecto 2b: registro propio y borrado de cuenta (D14).
 
 ---
 
@@ -41,6 +41,43 @@ Backlog vivo de hallazgos de auditorías tácticas. Complementa a `PLAN_ARQUITEC
 - **`dispatchWebhook` se permite con suscripción vencida.**
 
 **Esfuerzo:** S cada uno.
+
+---
+
+### D14 — Proyecto 2b — deuda diferida (2026-12-03)
+
+Registro propio, verificación de email, consentimiento/tope de IA y borrado de cuenta.
+
+**Antes de lanzar (tiendas / primeros clientes):**
+
+- **M-3 Política de contraseñas:** configurar en Firebase Auth (servidor) una política de mínimo 12 caracteres; hoy el formulario de registro pide 8.
+- **`EMAIL_SOPORTE` es un marcador** (`soporte@pendiente.invalid` en `legal-config.cjs`): poner el email con dominio de la empresa.
+- **Textos legales definitivos** (términos y privacidad son borrador).
+- **Política de privacidad:** mencionar la retención en Cloud Logging de logs que pueden incluir emails.
+
+**Operación y costos:**
+
+- **M-4 Interruptor global de IA:** no hay forma de apagar `analyzeTeamWithClaude` para todas las orgs sin desplegar.
+- **M-5 Limpieza de cuentas abandonadas:** usuarios de Auth sin verificar / pruebas vencidas nunca se borran.
+- **M-6 La purga solo encuentra usuarios vía `miembros`:** un usuario sin membresía no se purga.
+- **`limites/*` sin TTL:** contadores `ip_*` y `ficha_{tokenViejo}` quedan para siempre (ver D13).
+- **Modelo de IA:** `analyzeTeamWithClaude` usa `claude-sonnet-4-6`; revisar modelo y costo.
+
+**Menores (revisiones por tarea):**
+
+- `completarRegistro` devuelve `rol: 'dueno'` aunque `creada: false`; auditoría antes de `setCustomUserClaims`; `uid-invalido` sin mapear.
+- Panel de registro: faltan tests de la ruta de fallo de pendientes, `completarRegistroManual` y de `AdminCompletarRegistro`/`AdminAceptarLegales`; el catch externo de `cargarSesion` cierra sesión en silencio.
+- Smoke de registro cuenta miembros, no orgs por uid; el éxito de la UI con App Check real solo se verifica en producción.
+- Reglas: faltan positivos verificados para crear ciclos/planes/reportes y `workspaces_privado`; sin test de token sin claim `email_verified`.
+- `migrarVerificacion` salta sin contar usuarios inexistentes en Auth; `getUser` secuencial.
+- Banner de verificación: el cooldown de reenvío corre aunque falle; si `asegurarVerificacion` lanza se confía en `user.emailVerified`.
+- IA: sin tests de `fijarLimiteIA`; `activarIA` audita versión al desactivar; regex en línea en vez de `validId`; modal de consentimiento se cierra si `activarIA` falla; `state.usoIA` no se limpia al salir ni se refresca tras `resource-exhausted`; N lecturas de `fijarLimiteIA` en UsuariosView; insignia "Próximamente" obsoleta.
+- Borrado: sin reintento si falla deshabilitar accesos al solicitar (queda en auditoría como `errorSincronizacion`/`fallidos`); guardas de `index.js` sin tests; guarda de `deleteWorkspaceAdmin` depende de `usuarios.orgId`.
+- Purga: fichas conservan `encuesta.disponible` durante la gracia (las reglas la bloquean); lectura doble de la org en triggers; borrado teórico cruzado de `portalIndex`.
+- Restaurar: la rama idempotente audita `cuenta.restaurada` aunque no restaure nada y lee la org fuera de la transacción; `EliminarCuentaView` muestra `e.message` en inglés como respaldo; si `signOut` falla tras el éxito se muestra error.
+- `LegalPage` de privacidad escribe "30 días" a mano (no usa `DIAS_GRACIA`).
+
+**Esfuerzo:** S cada uno, salvo M-4/M-5 (M).
 
 ---
 

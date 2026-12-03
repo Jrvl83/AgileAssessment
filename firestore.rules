@@ -21,6 +21,11 @@ service cloud.firestore {
     function mismaOrg(d) {
       return request.auth != null && tieneOrg() && d.get('orgId', null) == orgClaim();
     }
+    // Email verificado (claim del token de Auth). El super_admin está exento.
+    function verificado() {
+      return isSuperAdmin()
+        || (request.auth != null && request.auth.token.get('email_verified', false) == true);
+    }
     function esMiOrg(id) {
       return tieneOrg() && id == orgClaim();
     }
@@ -65,9 +70,9 @@ service cloud.firestore {
     function leeOrg(d) {
       return isSuperAdmin() || (mismaOrg(d) && legible(orgClaim()));
     }
-    // Escritura del miembro: misma org, org escribible.
+    // Escritura del miembro: misma org, org escribible, email verificado.
     function escribeOrg(d) {
-      return mismaOrg(d) && escribible(orgClaim());
+      return mismaOrg(d) && escribible(orgClaim()) && verificado();
     }
     // orgId inmutable en updates.
     function orgIdIntacto() {
@@ -159,17 +164,20 @@ service cloud.firestore {
     // Lista cerrada de campos (el webhook va en workspaces_privado).
     match /workspaces/{id} {
       allow read: if isSuperAdmin() || (esMiOrg(id) && legible(id));
-      allow write: if esMiOrg(id) && escribible(id)
+      allow write: if esMiOrg(id) && escribible(id) && verificado()
         && request.resource.data.keys().hasOnly([
           'briefingTexto', 'aiEnabled', 'teamHealthEnabled', 'guidanceText', 'anonymityMode',
-          'assessmentCadenceWeeks', 'marca', 'logoUrl', 'colorAcento']);
+          'assessmentCadenceWeeks', 'marca', 'logoUrl', 'colorAcento'])
+        // aiEnabled solo lo cambia el servidor (activarIA, tras registrar el consentimiento).
+        && request.resource.data.get('aiEnabled', false)
+          == (resource == null ? false : resource.data.get('aiEnabled', false));
     }
 
     // ── Configuración privada de la org ───────────────────────────
     // Solo miembros de la org. El webhook debe ser https.
     match /workspaces_privado/{id} {
       allow read: if esMiOrg(id) && legible(id);
-      allow write: if esMiOrg(id) && escribible(id)
+      allow write: if esMiOrg(id) && escribible(id) && verificado()
         && request.resource.data.keys().hasOnly(['webhookUrl'])
         && (!('webhookUrl' in request.resource.data)
           || (request.resource.data.webhookUrl is string
@@ -181,7 +189,7 @@ service cloud.firestore {
     // ── Configuración de preguntas (id = orgId) ───────────────────
     match /configuraciones/{id} {
       allow read: if isSuperAdmin() || (esMiOrg(id) && legible(id));
-      allow write: if esMiOrg(id) && escribible(id);
+      allow write: if esMiOrg(id) && escribible(id) && verificado();
     }
 
     // ── Reportes compartibles ─────────────────────────────────────
@@ -191,7 +199,7 @@ service cloud.firestore {
       allow get: if isSuperAdmin() || legible(resource.data.get('orgId', null));
       allow list: if leeOrg(resource.data);
       allow create: if escribeOrg(request.resource.data);
-      allow delete: if isSuperAdmin() || (mismaOrg(resource.data) && legible(orgClaim()));
+      allow delete: if isSuperAdmin() || (mismaOrg(resource.data) && legible(orgClaim()) && verificado());
       allow update: if false;
     }
 

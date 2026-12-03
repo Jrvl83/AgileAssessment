@@ -9,6 +9,11 @@ const HORA_MS = 3600 * 1000;
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const claveIp = (ip, token) => `ip_${sha(`${ip}:${token}`).slice(0, 32)}`;
 const claveFicha = (token, cicloId) => `ficha_${token}_${cicloId}`;
+// Cupo mensual de IA por organización (mes UTC).
+const claveIA = (orgId, fecha) => {
+  const f = fecha instanceof Date ? fecha : new Date(fecha);
+  return `ia_${orgId}_${f.getUTCFullYear()}${String(f.getUTCMonth() + 1).padStart(2, '0')}`;
+};
 
 /** Cuenta un uso. Devuelve false si se excede `maximo` (ventanaMs null = sin ventana). */
 async function consumir(db, clave, maximo, ventanaMs) {
@@ -27,4 +32,4 @@ async function consumir(db, clave, maximo, ventanaMs) {
   });
 }
 
-module.exports = { LIMITE_IP_HORA, LIMITE_FICHA_CICLO, HORA_MS, claveIp, claveFicha, consumir };
+module.exports = { LIMITE_IP_HORA, LIMITE_FICHA_CICLO, HORA_MS, claveIp, claveFicha, claveIA, consumir };
