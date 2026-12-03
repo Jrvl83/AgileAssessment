@@ -76,6 +76,8 @@
     <!-- Modales Vue -->
     <QRModal         v-if="state.qrModal"         />
     <CloseCycleModal v-if="state.closeCycleModal"  />
+    <ConsentimientoIAModal v-if="state.consentimientoIAModal"
+      @aceptar="aceptarConsentimientoIA" @cancelar="cerrarConsentimientoIA" />
     <div class="print-only print-footer">{{ reportBrand }} · Informe de madurez ágil · {{ MADE_WITH }}</div>
   </div>
 </template>
@@ -89,7 +91,7 @@ const reportDate = new Date().toLocaleDateString('es', { day: 'numeric', month: 
 import { computed, ref } from 'vue';
 import { state } from '../../assets/admin-state.js';
 import { logout } from '../../assets/admin-auth.js';
-import { fetchAllData } from '../../assets/admin-api.js';
+import { fetchAllData, aceptarConsentimientoIA, cerrarConsentimientoIA } from '../../assets/admin-api.js';
 import { filterTeams, renderSearchResults, computeSearchStats } from '../../assets/admin-search.js';
 import AnalysisView   from './AnalysisView.vue';
 import EvolutionView  from './EvolutionView.vue';
@@ -100,6 +102,7 @@ import UsuariosView   from './UsuariosView.vue';
 import BannerVerificacion from './BannerVerificacion.vue';
 import QRModal        from './QRModal.vue';
 import CloseCycleModal from './CloseCycleModal.vue';
+import ConsentimientoIAModal from './ConsentimientoIAModal.vue';
 
 const weeksSinceLast = computed(() => {
   if (!state.responses.length) return 0;

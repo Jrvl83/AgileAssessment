@@ -926,12 +926,32 @@ export async function saveAnonymityMode(mode) {
   }
 }
 
+// Activar exige consentimiento: abre el modal y la activación ocurre al aceptar.
 export async function saveAiEnabled(val) {
-  setState({ aiEnabled: val });
+  if (val) {
+    state.consentimientoIAModal = true;
+    return;
+  }
+  await llamarActivarIA({ activar: false });
+}
+
+export async function aceptarConsentimientoIA(versionConsentimiento) {
+  await llamarActivarIA({ activar: true, versionConsentimiento });
+  state.consentimientoIAModal = false;
+}
+
+export function cerrarConsentimientoIA() {
+  state.consentimientoIAModal = false;
+}
+
+async function llamarActivarIA(payload) {
+  const anterior = state.aiEnabled;
+  setState({ aiEnabled: payload.activar });
   try {
-    await db.collection('workspaces').doc(state.orgId).set({ aiEnabled: val }, { merge: true });
+    await fns.httpsCallable('activarIA')(payload);
   } catch (e) {
-    toast('Error al guardar');
+    setState({ aiEnabled: anterior });
+    toast(e && e.message ? e.message : 'Error al guardar');
   }
 }
 

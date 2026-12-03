@@ -41,6 +41,15 @@
               <div v-if="u.creadoEn" style="font-size:11px;color:var(--al-ink-3);margin-top:2px;">
                 Creado: {{ formatDate(u.creadoEn) }}
               </div>
+              <div v-if="u.org" style="font-size:11px;color:var(--al-ink-3);margin-top:2px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span>IA mes: <span data-testid="ia-mes">{{ iaMes(u) }}</span></span>
+                <label style="display:inline-flex;align-items:center;gap:4px;">Tope IA
+                  <input type="number" min="0" max="10000" step="1" class="field-input" data-testid="tope-ia"
+                    placeholder="defecto" style="width:80px;padding:3px 6px;font-size:11px;"
+                    :aria-label="'Tope IA de ' + (u.nombre || '')"
+                    v-model="topeIn[u.org.id]" @change="guardarTope(u)" />
+                </label>
+              </div>
               <div v-if="u.org && u.org.suscripcion" style="font-size:11px;color:var(--al-ink-3);margin-top:2px;">
                 Origen: {{ u.org.suscripcion.origen || 'manual' }}<template v-if="vencimiento(u)"> · Vence: {{ vencimiento(u) }}</template>
               </div>
@@ -75,13 +84,52 @@
 </template>
 
 <script setup>
-import { reactive } from 'vue';
+import { reactive, watch } from 'vue';
 import { state } from '../../assets/admin-state.js';
 import { createUser, cambiarEstadoSuscripcion, deleteUser, resendInvite } from '../../assets/admin-api.js';
+import { fns } from '../firebase-compat.js';
+import { toast } from '../../assets/admin-toast.js';
 import { estadoEfectivo } from '../lib/suscripcion-ui.js';
 
 const ETIQUETAS = { activa: 'Activa', prueba: 'Prueba', vencida: 'Vencida', suspendida: 'Suspendida' };
 const pruebaHasta = reactive({});
+const uso = reactive({});     // orgId -> { usados, tope } | null (error)
+const topeIn = reactive({});  // orgId -> valor del input
+
+async function leerUso(orgId, payload = {}) {
+  try {
+    const r = await fns.httpsCallable('fijarLimiteIA')({ orgId, ...payload });
+    const d = (r && r.data) || {};
+    uso[orgId] = typeof d.usados === 'number' ? { usados: d.usados, tope: typeof d.tope === 'number' ? d.tope : null } : null;
+    topeIn[orgId] = uso[orgId] && uso[orgId].tope != null ? uso[orgId].tope : '';
+    return true;
+  } catch (e) {
+    uso[orgId] = null;
+    return false;
+  }
+}
+
+// Carga perezosa por fila: no bloquea el listado.
+watch(() => state.users, (us) => {
+  for (const u of us || []) if (u.org && !(u.org.id in uso)) { uso[u.org.id] = null; leerUso(u.org.id); }
+}, { immediate: true });
+
+function iaMes(u) {
+  const x = u.org && uso[u.org.id];
+  if (!x) return '—';
+  return `${x.usados} / ${x.tope == null ? 'sin tope' : x.tope}`;
+}
+
+async function guardarTope(u) {
+  const raw = topeIn[u.org.id];
+  const vacio = raw === '' || raw == null;
+  const n = vacio ? null : Number(raw);
+  if (!vacio && (!Number.isInteger(n) || n < 0 || n > 10000)) {
+    toast('El tope debe ser un entero entre 0 y 10000');
+    return;
+  }
+  if (!(await leerUso(u.org.id, { iaMensual: n }))) toast('No se pudo guardar el tope de IA');
+}
 
 const estadoDe = (u) => estadoEfectivo(u.org, Date.now());
 

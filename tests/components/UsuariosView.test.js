@@ -18,7 +18,7 @@ const usuarios = [
   { id: 'u3', nombre: 'Caro', email: 'caro@x.com', org: { id: 'o3', suscripcion: { estado: 'suspendida', origen: 'manual', venceEn: null } } },
 ];
 
-beforeEach(() => { llamada.mockClear(); httpsCallable.mockClear(); });
+beforeEach(() => { llamada.mockReset(); llamada.mockResolvedValue({ data: {} }); httpsCallable.mockClear(); });
 
 async function montar() {
   const { state } = await import('../../assets/admin-state.js');
@@ -41,4 +41,37 @@ test('Reactivar llama a cambiarEstadoSuscripcion con activa y venceEn null', asy
   await vi.waitFor(() => expect(llamada).toHaveBeenCalled());
   expect(httpsCallable).toHaveBeenCalledWith('cambiarEstadoSuscripcion');
   expect(llamada).toHaveBeenCalledWith({ orgId: 'o3', estado: 'activa', venceEn: null });
+});
+
+test('muestra "usados / tope" leyendo fijarLimiteIA sin iaMensual', async () => {
+  llamada.mockImplementation(async (a) => ({ data: a.orgId === 'o1' ? { usados: 3, tope: 100 } : a.orgId === 'o2' ? { usados: 1, tope: null } : {} }));
+  const w = await montar();
+  await vi.waitFor(() => expect(w.findAll('[data-testid="ia-mes"]')[0].text()).toBe('3 / 100'));
+  expect(httpsCallable).toHaveBeenCalledWith('fijarLimiteIA');
+  expect(llamada).toHaveBeenCalledWith({ orgId: 'o1' });
+  const celdas = w.findAll('[data-testid="ia-mes"]').map((c) => c.text());
+  expect(celdas[1]).toBe('1 / sin tope');
+  expect(celdas[2]).toBe('—');
+});
+
+test('cambiar el tope a 25 llama a fijarLimiteIA con iaMensual 25; vacío envía null', async () => {
+  llamada.mockResolvedValue({ data: { usados: 0, tope: 25 } });
+  const w = await montar();
+  const input = w.findAll('[data-testid="tope-ia"]')[0];
+  await input.setValue('25');
+  await input.trigger('change');
+  await vi.waitFor(() => expect(llamada).toHaveBeenCalledWith({ orgId: 'o1', iaMensual: 25 }));
+  await input.setValue('');
+  await input.trigger('change');
+  await vi.waitFor(() => expect(llamada).toHaveBeenCalledWith({ orgId: 'o1', iaMensual: null }));
+});
+
+test('un tope fuera de 0-10000 no llama al servidor', async () => {
+  const w = await montar();
+  await vi.waitFor(() => expect(llamada).toHaveBeenCalled());
+  llamada.mockClear();
+  const input = w.findAll('[data-testid="tope-ia"]')[0];
+  await input.setValue('20000');
+  await input.trigger('change');
+  expect(llamada).not.toHaveBeenCalledWith(expect.objectContaining({ iaMensual: expect.anything() }));
 });

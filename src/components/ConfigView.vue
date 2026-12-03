@@ -27,7 +27,7 @@
 
       <div style="padding-top:14px;border-top:1px solid var(--al-line);">
         <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;">
-          <input type="checkbox" :disabled="state.soloLectura" :checked="state.aiEnabled" @change="saveAiEnabled($event.target.checked)"
+          <input type="checkbox" :disabled="state.soloLectura" :checked="state.aiEnabled" @change="onAiChange($event)"
             style="margin-top:3px;accent-color:var(--al-ink);flex-shrink:0;" />
           <div>
             <div style="font-size:13px;font-weight:600;color:var(--al-ink);">
@@ -180,6 +180,12 @@
 
 <script setup>
 import { state } from '../../assets/admin-state.js';
+
+// Al activar se abre el consentimiento: la casilla solo queda marcada si ya está activa.
+function onAiChange(ev) {
+  saveAiEnabled(ev.target.checked);
+  ev.target.checked = state.aiEnabled;
+}
 import {
   saveAnonymityMode, saveAiEnabled, saveTeamHealthEnabled, saveGuidanceText,
   saveCadenceWeeks, saveWebhookUrl, testWebhook,

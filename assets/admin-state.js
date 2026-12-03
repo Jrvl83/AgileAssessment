@@ -68,6 +68,8 @@ export const state = reactive({
   guidanceText: '',
   qrModal: null,
   closeCycleModal: null,
+  consentimientoIAModal: false,
+  usoIA: null,
 });
 
 export function setState(patch) {
