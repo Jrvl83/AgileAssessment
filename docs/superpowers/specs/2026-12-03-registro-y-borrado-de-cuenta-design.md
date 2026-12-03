@@ -289,3 +289,26 @@ America/Lima *(decisión del autor; ajustar si el usuario está en otra)*). Para
 - Orden de tareas y división en PRs (se sugiere: legales+registro → verificación+migración →
   consentimiento+límite IA → borrado+purga+restaurar).
 - Textos de la interfaz (en español, tono del panel actual).
+
+## Cambios durante la implementación (2026-12-03)
+
+- **Versiones legales en `legal-config.cjs`**, no en una colección `legal/`: cambiar una versión
+  es cambiar el archivo y desplegar.
+- **Aceptaciones:** se guardan como `usuarios.aceptaciones.{terminos,privacidad}.{version, en}`
+  (campo `en`, no `aceptadoEn`); esta forma ya está en producción y no se renombra.
+  `aceptarLegales` solo actualiza un usuario existente con organización (o super_admin); nunca
+  crea el documento.
+- **`eliminacion.borrarEn` y `eliminacion.solicitadaEn` van en milisegundos** (número), no
+  Timestamp.
+- **`eliminacion.purga`:** al empezar la purga se guarda una foto (`teamIds`, `tokens` de fichas,
+  `cicloIds`) para que una ejecución reanudada no pierda nada.
+- **Restaurar se bloquea si la purga empezó** (`borrarEn` vencido o `eliminacion.purga`
+  presente); si la org ya está restaurada, reintentar solo re-sincroniza los accesos.
+- **La auditoría anonimiza email y nombre** de las cuentas purgadas.
+- **Tope de IA:** el análisis solo se devuelve si la llamada a Claude lanza (no hubo respuesta).
+  Si Claude respondió, el cupo queda consumido aunque la respuesta no se pueda leer.
+- **Migración de verificación vía consola:** `window.migrarVerificacion()` en el panel del
+  super_admin. Solo verifica coaches previos a 2b (role `admin`, `orgId` válido, sin
+  `aceptaciones` ni `registro`); conviene correrla justo después del despliegue, antes de que
+  esos coaches acepten los términos nuevos.
+- **Super_admin exento de verificación en reglas:** `verificado()` incluye `isSuperAdmin()`.
