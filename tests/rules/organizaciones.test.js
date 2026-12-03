@@ -319,4 +319,10 @@ describe('decisiones fijadas', () => {
     await assertSucceeds(updateDoc(doc(c, 'ciclos/c9'), { activo: false }));
     await assertSucceeds(deleteDoc(doc(c, 'ciclos/c9')));
   });
+  it('limites: ni coach ni anónimo leen ni escriben', async () => {
+    for (const c of [asCoach(env, 'coachA', 'orgA'), asAnon(env)]) {
+      await assertFails(getDoc(doc(c, 'limites/k')));
+      await assertFails(setDoc(doc(c, 'limites/k'), { n: 0, desde: 1 }));
+    }
+  });
 });

@@ -723,6 +723,23 @@ async function assertTeamOwner(context, teamId) {
   return team;
 }
 
+// ── enviarRespuesta ───────────────────────────────────────────────
+// Única vía para crear `respuestas` (las reglas lo prohíben a clientes). Anónima + App Check.
+const { procesarEnvio, ErrorEnvio } = require('./lib/enviar-respuesta');
+
+exports.enviarRespuesta = functions.runWith({ enforceAppCheck: true }).https.onCall(async (data, context) => {
+  const { token, respuesta } = data || {};
+  const ip = (context.rawRequest && context.rawRequest.ip) || 'sin-ip';
+  try {
+    await procesarEnvio(db, { token, respuesta, ip, nowMs: Date.now() });
+    return { ok: true };
+  } catch (e) {
+    if (e instanceof ErrorEnvio) throw new functions.https.HttpsError(e.code, e.message, e.details);
+    logger.error('enviarRespuesta.failed', { error: e && e.message });
+    throw new functions.https.HttpsError('internal', 'Error interno.');
+  }
+});
+
 exports.resolverEnlaceEquipo = functions.https.onCall(async (data) => {
   const { workspaceId, equipoId } = data || {};
   const notFound = () => new functions.https.HttpsError('not-found', 'Enlace no válido.');

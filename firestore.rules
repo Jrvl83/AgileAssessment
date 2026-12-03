@@ -118,6 +118,11 @@ service cloud.firestore {
       allow delete: if isSuperAdmin() || escribeOrg(resource.data);
     }
 
+    // ── Límites de envío: solo Admin SDK ─────────────────────────
+    match /limites/{id} {
+      allow read, write: if false;
+    }
+
     // ── Planes de acción ─────────────────────────────────────────
     // Miembro: misma org y org escribible; orgId inmutable; el equipo es de la org.
     // Equipo vía portal: solo estado/updatedByTeam*, con token válido del mismo
