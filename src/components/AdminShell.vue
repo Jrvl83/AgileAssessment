@@ -45,7 +45,8 @@
     </div>
 
     <!-- Banner de solo lectura (suscripción no activa) -->
-    <div v-if="state.soloLectura" role="status"
+    <BannerVerificacion />
+    <div v-if="state.soloLectura && state.emailVerificado" role="status"
       style="background:var(--al-action-soft);border-bottom:1px solid var(--al-on-action-soft);padding:11px 20px;font-size:13px;color:var(--al-on-action-soft);">
       Tu suscripción no está activa: modo solo lectura.
     </div>
@@ -96,6 +97,7 @@ import PlanView       from './PlanView.vue';
 import TeamsView      from './TeamsView.vue';
 import ConfigView     from './ConfigView.vue';
 import UsuariosView   from './UsuariosView.vue';
+import BannerVerificacion from './BannerVerificacion.vue';
 import QRModal        from './QRModal.vue';
 import CloseCycleModal from './CloseCycleModal.vue';
 

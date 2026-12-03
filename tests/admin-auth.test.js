@@ -35,6 +35,8 @@ function fbUser(claims = { orgId: 'o1', rol: 'dueno' }) {
     getIdTokenResult: vi.fn().mockResolvedValue({ claims }),
     getIdToken: vi.fn().mockResolvedValue('t'),
     sendEmailVerification: vi.fn().mockResolvedValue(),
+    emailVerified: true,
+    reload: vi.fn().mockResolvedValue(),
   };
 }
 const vigentes = { terminos: { version: legal.VERSION_TERMINOS }, privacidad: { version: legal.VERSION_PRIVACIDAD } };
@@ -149,5 +151,33 @@ describe('recuperarContrasena', () => {
     auth.sendPasswordResetEmail.mockRejectedValue({ code: 'auth/user-not-found' });
     expect(await authMod.recuperarContrasena('a@x.com'))
       .toBe('Si existe una cuenta con ese email, te enviamos un enlace.');
+  });
+});
+
+describe('verificación de email', () => {
+  const conOrg = () => { usuarioDoc = { exists: true, data: () => ({ orgId: 'o1', role: 'admin', nombre: 'Ana', aceptaciones: vigentes }) }; };
+
+  test('sin verificar: soloLectura y emailVerificado=false, pero carga datos', async () => {
+    conOrg();
+    const u = fbUser(); u.emailVerified = false;
+    await authCb(u);
+    expect(state.emailVerificado).toBe(false);
+    expect(state.soloLectura).toBe(true);
+    expect(state.currentUser.uid).toBe('u1');
+  });
+
+  test('verificado: soloLectura sigue la suscripción', async () => {
+    conOrg();
+    await authCb(fbUser());
+    expect(state.emailVerificado).toBe(true);
+    expect(state.soloLectura).toBe(false);
+  });
+
+  test('super_admin sin verificar queda exento', async () => {
+    usuarioDoc = { exists: true, data: () => ({ role: 'super_admin', nombre: 'Root' }) };
+    const u = fbUser({ superAdmin: true }); u.emailVerified = false;
+    await authCb(u);
+    expect(state.emailVerificado).toBe(true);
+    expect(state.soloLectura).toBe(false);
   });
 });

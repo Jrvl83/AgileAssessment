@@ -1303,3 +1303,17 @@ export async function migrarOrganizaciones() {
   return res.data;
 }
 if (typeof window !== 'undefined') window.migrarOrganizaciones = migrarOrganizaciones;
+
+// ── Migración de verificación de email (temporal, 2026-12) ────────
+// Uso tras el deploy: con sesión de super_admin, en la consola del navegador del admin:
+//   await migrarVerificacion()
+// Marca como verificados a los coaches existentes. Idempotente (2ª ejecución: todo 0).
+// Eliminar tras ejecutar la migración.
+export async function migrarVerificacion() {
+  const res = await fns.httpsCallable('migrarVerificacion', { timeout: 540000 })();
+  const d = res.data || {};
+  console.log('migrarVerificacion', d);
+  toast(`Verificación migrada: ${d.marcadosRegistro || 0} marcados, ${d.verificados || 0} verificados, ${d.sinLogin || 0} sin login`);
+  return d;
+}
+if (typeof window !== 'undefined') window.migrarVerificacion = migrarVerificacion;

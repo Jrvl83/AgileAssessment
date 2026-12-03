@@ -2,6 +2,7 @@ import { auth, db, fns } from '../src/firebase-compat.js';
 import { state, setState } from './admin-state.js';
 import { fetchAllData, fetchUsers } from './admin-api.js';
 import { asegurarClaims } from '../src/lib/sesion.js';
+import { asegurarVerificacion } from '../src/lib/verificacion.js';
 import { estadoEfectivo, esEscribible } from '../src/lib/suscripcion-ui.js';
 import legal from '../legal-config.cjs';
 
@@ -123,6 +124,7 @@ export function initAuth() {
         superAdmin: false,
         suscripcion: null,
         soloLectura: false,
+        emailVerificado: true,
         teams: [],
         responses: [],
         teamStats: {},
@@ -188,6 +190,15 @@ export async function cargarSesion(firebaseUser) {
       state.aceptarLegales = true;
       return;
     }
+    // Verificación de email (super_admin exento). Sin verificar, reglas y funciones rechazan escrituras.
+    let emailVerificado = true;
+    if (!esSuper) {
+      try {
+        emailVerificado = await asegurarVerificacion(firebaseUser);
+      } catch (e) {
+        emailVerificado = !!firebaseUser.emailVerified;
+      }
+    }
     state.completarRegistro = false;
     state.aceptarLegales = false;
     usuarioEnEspera = null;
@@ -195,7 +206,8 @@ export async function cargarSesion(firebaseUser) {
     state.orgId = claims.orgId || null;
     state.superAdmin = esSuper;
     state.suscripcion = suscripcion;
-    state.soloLectura = soloLectura;
+    state.emailVerificado = emailVerificado;
+    state.soloLectura = soloLectura || !emailVerificado;
     state.currentRole = esSuper ? 'super_admin' : doc.data().role;
     state.currentUserName = doc.data().nombre || firebaseUser.email;
     state.loginMessage = '';
