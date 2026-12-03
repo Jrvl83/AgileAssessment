@@ -149,6 +149,7 @@ function semilla() {
     'portales/tok1': { orgId: 'o1', teamId: 't1' },
     'portales/tok2': { orgId: 'o2', teamId: 't2' },
     'portales/legacy': { teamId: 'tHuerf' },
+    'portales/legacyT1': { teamId: 't1' }, // ficha legada sin orgId de un equipo de la org
     'portalIndex/t1': { token: 'tok1' },
     'portalIndex/t2': { token: 'tok2' },
     'portalIndex/tHuerf': { token: 'legacy' },
@@ -189,7 +190,7 @@ const deOtros = (seed) =>
         !k.startsWith('organizaciones/o1') &&
         !k.endsWith('/o1') &&
         !/^limites\/(ia_o1_2|ficha_tok1_)/.test(k) &&
-        !['usuarios/u1', 'usuarios/u2', 'usuarios/uGone', 'portalIndex/t1'].includes(k) &&
+        !['usuarios/u1', 'usuarios/u2', 'usuarios/uGone', 'portalIndex/t1', 'portales/legacyT1'].includes(k) &&
         !k.startsWith('auditLog/')
     )
   );
@@ -252,6 +253,8 @@ describe('purgarOrg', () => {
     expect(db.store.get('limites/ia_o1_x_202612')).toEqual({ n: 7 });
     expect(db.store.get('organizaciones/o1_x')).toEqual(seed['organizaciones/o1_x']);
     expect(db.store.get('portales/legacy')).toEqual(seed['portales/legacy']);
+    // Ficha sin orgId pero de un equipo de la org: se borra (como hace onEquipoWrite).
+    expect(db.store.has('portales/legacyT1')).toBe(false);
     expect(db.store.get('portalIndex/tHuerf')).toEqual(seed['portalIndex/tHuerf']);
     expect(db.store.get('limites/ficha_legacy_cHuerf')).toEqual({ n: 1 });
 

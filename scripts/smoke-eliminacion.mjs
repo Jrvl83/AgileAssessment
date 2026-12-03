@@ -203,6 +203,36 @@ async function main() {
     check('3-no-disponible', ok, `GET anónimo fichaE=${anon}; enviarRespuesta->${env.error?.status}; GET anónimo fichaB=${anonB}`);
   }
 
+  // 3b. Con la eliminación pendiente, los triggers de fichas no reconstruyen la ficha de la org.
+  //     Control positivo: el mismo cambio en la otra org sí reconstruye su ficha.
+  {
+    const ms = (t) => (t && typeof t.toMillis === 'function' ? t.toMillis() : null);
+    await db.doc(`workspaces/${B}`).update({ marca: 'Marca B2' });
+    const fB = await poll(async () => {
+      const x = await ficha(TB);
+      return { ok: x?.branding?.marca === 'Marca B2', x };
+    });
+    const antes = await ficha(TE);
+    await db.doc(`workspaces/${E}`).update({ marca: 'Marca E2' });
+    await db.doc(`configuraciones/${E}`).update({ customQuestions: { q1: { texto: 'Nueva' } } });
+    await db.doc('ciclos/CE').update({ descripcion: 'cambio durante la gracia' });
+    await db.doc(`planes/P_${E}`).update({ iniciativa: 'Cambiada' });
+    await sleep(5000);
+    const despues = await ficha(TE);
+    const ok =
+      fB.ok &&
+      !!antes &&
+      ms(despues?.updatedAt) === ms(antes.updatedAt) &&
+      despues?.branding?.marca === antes.branding?.marca &&
+      JSON.stringify(despues?.encuesta?.customQuestions) === JSON.stringify(antes.encuesta?.customQuestions);
+    check(
+      '3b-triggers-quietos',
+      ok,
+      `fichaB.marca=${fB.x?.branding?.marca}; fichaE.updatedAt ${ms(antes?.updatedAt)} -> ${ms(despues?.updatedAt)}; ` +
+        `fichaE.marca ${antes?.branding?.marca} -> ${despues?.branding?.marca}`
+    );
+  }
+
   // 4. borrarEn al pasado -> orgsAPurgar la incluye (y no a la otra) -> purga directa.
   let purgadas;
   {
