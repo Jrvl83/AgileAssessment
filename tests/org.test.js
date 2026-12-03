@@ -33,7 +33,7 @@ function fakeDb(store = {}) {
     },
   };
 }
-const ctx = (token = {}) => ({ auth: { uid: 'u1', token } });
+const ctx = (token = {}) => ({ auth: { uid: 'u1', token: { email_verified: true, ...token } } });
 const susc = (estado, venceEn = null) => ({ suscripcion: { estado, venceEn } });
 const code = async (p) => { try { await p; } catch (e) { return e.code || e.message; } return 'ok'; };
 
@@ -99,6 +99,21 @@ describe('contextoOrg', () => {
   it('super_admin pasa sin org', async () => {
     const r = await contextoOrg(fakeDb(), ctx({ superAdmin: true }), { escribir: true });
     expect(r).toMatchObject({ superAdmin: true, uid: 'u1' });
+  });
+  it('email sin verificar: escribir falla con failed-precondition', async () => {
+    const db = fakeDb({ 'organizaciones/o1': susc('activa') });
+    const c = ctx({ orgId: 'o1', email_verified: false });
+    expect(await code(contextoOrg(db, c, { escribir: true }))).toBe('failed-precondition');
+    await expect(contextoOrg(db, c, { escribir: true })).rejects.toThrow('Verifica tu email para continuar.');
+  });
+  it('email sin verificar: leer ok', async () => {
+    const db = fakeDb({ 'organizaciones/o1': susc('activa') });
+    const r = await contextoOrg(db, ctx({ orgId: 'o1', email_verified: false }), { escribir: false });
+    expect(r.orgId).toBe('o1');
+  });
+  it('super_admin sin verificar: ok', async () => {
+    const r = await contextoOrg(fakeDb(), ctx({ superAdmin: true, email_verified: false }), { escribir: true });
+    expect(r.superAdmin).toBe(true);
   });
 });
 

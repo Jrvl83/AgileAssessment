@@ -55,6 +55,9 @@ async function contextoOrg(db, context, { escribir }) {
   const snap = await db.collection('organizaciones').doc(token.orgId).get();
   const estado = estadoEfectivo(snap.exists ? snap.data() : null, Date.now());
   if (!esLegible(estado) || (escribir && !esEscribible(estado))) throw denegado();
+  if (escribir && token.email_verified !== true) {
+    throw new HttpsError('failed-precondition', 'Verifica tu email para continuar.');
+  }
   return { orgId: token.orgId, uid, superAdmin: false, estado };
 }
 

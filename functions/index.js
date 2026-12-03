@@ -80,6 +80,7 @@ exports.createWorkspaceAdmin = functions.https.onCall(async (data, context) => {
     email,
     role: 'admin',
     activo: true,
+    registro: 'admin',
     creadoEn: FieldValue.serverTimestamp(),
   });
 
@@ -877,6 +878,22 @@ exports.migrarOrganizaciones = functions
       return counts;
     } catch (e) {
       throw mapPortalError(e, { fn: 'migrarOrganizaciones' });
+    }
+  });
+
+// Migración única e idempotente: marca `registro: 'admin'` y verifica el email de coaches existentes.
+exports.migrarVerificacion = functions
+  .runWith({ timeoutSeconds: 540, memory: '512MB' })
+  .https.onCall(async (data, context) => {
+    await assertSuperAdmin(context);
+    try {
+      const { migrarVerificacion } = require('./lib/migrar-verificacion');
+      const counts = await migrarVerificacion(db, auth);
+      logger.info('migrarVerificacion.done', counts);
+      await writeAudit({ accion: 'migration.verificacion', realizadoPor: context.auth.uid, detalles: counts });
+      return counts;
+    } catch (e) {
+      throw mapPortalError(e, { fn: 'migrarVerificacion' });
     }
   });
 
