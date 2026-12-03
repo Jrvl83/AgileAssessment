@@ -33,6 +33,8 @@ const { DIMS: DIMS_CFG, SECTIONS: SECTIONS_CFG } = require('./assessment-config'
 const { getLevel } = require('./lib/publicacion');
 const { claimsPara, crearOrganizacion, contextoOrg, assertTeamInOrg, sincronizarAccesoMiembros } = require('./lib/org'); // eslint-disable-line no-unused-vars
 const { nuevaSuscripcion, estadoEfectivo } = require('./lib/suscripcion');
+const ia = require('./lib/ia');
+const { VERSION_CONSENTIMIENTO_IA } = require('./legal-config.cjs');
 
 // ── Guard: verifica que el llamador sea super_admin ───────────────
 async function assertSuperAdmin(context) {
@@ -536,6 +538,20 @@ exports.analyzeTeamWithClaude = functions
         throw new functions.https.HttpsError('failed-precondition', 'La IA no está activada para este workspace.');
       }
 
+      // Consentimiento vigente de la ORGANIZACIÓN (también si lo ejecuta un super_admin)
+      const orgSnap = await db.collection('organizaciones').doc(orgId).get();
+      const orgData = orgSnap.exists ? orgSnap.data() : {};
+      if (!ia.consentimientoVigente(orgData)) {
+        throw new functions.https.HttpsError(
+          'failed-precondition',
+          'Acepta el consentimiento de uso de IA para continuar.',
+          { motivo: 'consentimiento-ia' }
+        );
+      }
+      // Cupo mensual: el super_admin está exento (no consume, sin tope)
+      const esSuperAdmin = !!(context.auth && context.auth.token && context.auth.token.superAdmin === true);
+      const tope = esSuperAdmin ? null : ia.topeIA(orgData, estadoEfectivo(orgData, Date.now()));
+
       // Obtener todas las respuestas del equipo
       const respsSnap = await db.collection('respuestas').where('equipoId', '==', teamId).get();
       const allResps = respsSnap.docs.map((d) => d.data());
@@ -571,7 +587,8 @@ exports.analyzeTeamWithClaude = functions
               realizadoPor: ownerId,
               detalles: { teamId, ciclo, fromCache: true, newResponsesCount: 0 },
             });
-            return { data: cached, fromCache: true, newResponsesCount: 0 };
+            const usadosCache = await ia.usoIA(db, orgId, Date.now());
+            return { data: cached, fromCache: true, newResponsesCount: 0, uso: { usados: usadosCache, tope } };
           }
           // Hay respuestas nuevas: regenerar pero informar cuántas hay
         }
@@ -594,6 +611,22 @@ exports.analyzeTeamWithClaude = functions
       }
 
       const anthropic = new Anthropic({ apiKey });
+      // Consumir cupo justo antes de llamar a Claude (el super_admin no consume)
+      const ahoraCupo = Date.now();
+      let usados;
+      if (tope === null) {
+        usados = await ia.usoIA(db, orgId, ahoraCupo);
+      } else {
+        const cupo = await ia.consumirCupoIA(db, orgId, tope, ahoraCupo);
+        if (!cupo.ok) {
+          throw new functions.https.HttpsError(
+            'resource-exhausted',
+            `Alcanzaste el límite de ${tope} análisis este mes.`,
+            { tope }
+          );
+        }
+        usados = cupo.usados;
+      }
       let parsed;
       try {
         // Construir contenido del mensaje: texto + imágenes opcionales
@@ -626,6 +659,14 @@ exports.analyzeTeamWithClaude = functions
         parsed = JSON.parse(jsonStr);
         parsed.generadoEn = new Date().toISOString();
       } catch (e) {
+        if (tope !== null) {
+          try {
+            await ia.devolverCupoIA(db, orgId, ahoraCupo);
+            usados = Math.max(0, usados - 1);
+          } catch (re) {
+            logger.error('analyzeTeamWithClaude.refund.failed', { orgId, error: re.message });
+          }
+        }
         throw new functions.https.HttpsError('internal', 'Error al procesar la respuesta de IA: ' + e.message);
       }
 
@@ -652,7 +693,7 @@ exports.analyzeTeamWithClaude = functions
         detalles: { teamId, ciclo, fromCache: false, respCount: cycleResps.length },
       });
 
-      return { data: parsed, fromCache: false, newResponsesCount: 0 };
+      return { data: parsed, fromCache: false, newResponsesCount: 0, uso: { usados, tope } };
     } catch (e) {
       if (e instanceof functions.https.HttpsError) {
         logger.warn('analyzeTeamWithClaude.httpsError', {
@@ -669,6 +710,52 @@ exports.analyzeTeamWithClaude = functions
       throw new functions.https.HttpsError('internal', e.message || 'Error inesperado');
     }
   });
+
+// ── activarIA / fijarLimiteIA ─────────────────────────────────────
+// activarIA: registra el consentimiento de la org y activa/desactiva la IA (las reglas
+// impiden que el cliente cambie aiEnabled). fijarLimiteIA: solo super_admin.
+exports.activarIA = functions.https.onCall(async (data, context) => {
+  const ctx = await contextoOrg(db, context, { escribir: true });
+  const d = data || {};
+  if (typeof d.activar !== 'boolean') throw new functions.https.HttpsError('invalid-argument', 'Indica si activar o desactivar.');
+  if (!validId(ctx.orgId)) throw new functions.https.HttpsError('failed-precondition', 'No tienes organización.');
+  try {
+    await ia.activarIA(db, { orgId: ctx.orgId, uid: ctx.uid, activar: d.activar, version: d.versionConsentimiento });
+  } catch (e) {
+    if (e && e.message === 'version-consentimiento') {
+      throw new functions.https.HttpsError('failed-precondition', 'El consentimiento se actualizó. Recarga la página y vuelve a intentarlo.');
+    }
+    logger.error('activarIA.failed', { uid: ctx.uid, error: e && e.message });
+    throw new functions.https.HttpsError('internal', 'Error interno.');
+  }
+  await writeAudit({ accion: d.activar ? 'ai.activada' : 'ai.desactivada', realizadoPor: ctx.uid, detalles: { orgId: ctx.orgId, version: VERSION_CONSENTIMIENTO_IA } });
+  return { ok: true, aiEnabled: d.activar };
+});
+
+exports.fijarLimiteIA = functions.https.onCall(async (data, context) => {
+  await assertSuperAdmin(context);
+  const d = data || {};
+  const orgId = d.orgId;
+  if (typeof orgId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(orgId)) {
+    throw new functions.https.HttpsError('invalid-argument', 'orgId inválido.');
+  }
+  const orgRef = db.collection('organizaciones').doc(orgId);
+  const snap = await orgRef.get();
+  if (!snap.exists) throw new functions.https.HttpsError('not-found', 'Organización no encontrada.');
+  if (d.iaMensual !== undefined) {
+    if (d.iaMensual === null) {
+      await orgRef.update({ 'limites.iaMensual': FieldValue.delete() });
+    } else if (Number.isInteger(d.iaMensual) && d.iaMensual >= 0 && d.iaMensual <= 10000) {
+      await orgRef.set({ limites: { iaMensual: d.iaMensual } }, { merge: true });
+    } else {
+      throw new functions.https.HttpsError('invalid-argument', 'iaMensual debe ser un entero entre 0 y 10000.');
+    }
+    await writeAudit({ accion: 'ai.limite', realizadoPor: context.auth.uid, detalles: { orgId, iaMensual: d.iaMensual } });
+  }
+  const org = (await orgRef.get()).data() || {};
+  const ahora = Date.now();
+  return { usados: await ia.usoIA(db, orgId, ahora), tope: ia.topeIA(org, estadoEfectivo(org, ahora)) };
+});
 
 // ── runSecurityMigration ──────────────────────────────────────────
 // Migración única e idempotente (2026-12, plan seguridad urgente). Solo super_admin.

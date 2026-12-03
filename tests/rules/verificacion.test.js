@@ -39,7 +39,7 @@ describe('coach sin verificar en org de prueba', () => {
     await assertFails(deleteDoc(doc(sinVer(), 'reportes/tokP')));
   });
   it('no escribe workspaces', async () => {
-    await assertFails(setDoc(doc(sinVer(), 'workspaces/orgP'), { aiEnabled: true }));
+    await assertFails(setDoc(doc(sinVer(), 'workspaces/orgP'), { teamHealthEnabled: true }));
   });
   it('no escribe workspaces_privado', async () => {
     await assertFails(setDoc(doc(sinVer(), 'workspaces_privado/orgP'), { webhookUrl: 'https://x.test/h' }));
@@ -58,7 +58,7 @@ describe('coach sin verificar en org de prueba', () => {
 describe('verificado y super_admin', () => {
   it('coach verificado escribe como antes', async () => {
     await assertSucceeds(addDoc(collection(verif(), 'equipos'), { nombre: 'N', orgId: 'orgP', ownerId: 'coachP' }));
-    await assertSucceeds(setDoc(doc(verif(), 'workspaces/orgP'), { aiEnabled: true }));
+    await assertSucceeds(setDoc(doc(verif(), 'workspaces/orgP'), { teamHealthEnabled: true }));
     await assertSucceeds(setDoc(doc(verif(), 'configuraciones/orgP'), { preguntas: [] }));
     await assertSucceeds(deleteDoc(doc(verif(), 'reportes/tokP')));
   });

@@ -166,7 +166,10 @@ service cloud.firestore {
       allow write: if esMiOrg(id) && escribible(id) && verificado()
         && request.resource.data.keys().hasOnly([
           'briefingTexto', 'aiEnabled', 'teamHealthEnabled', 'guidanceText', 'anonymityMode',
-          'assessmentCadenceWeeks', 'marca', 'logoUrl', 'colorAcento']);
+          'assessmentCadenceWeeks', 'marca', 'logoUrl', 'colorAcento'])
+        // aiEnabled solo lo cambia el servidor (activarIA, tras registrar el consentimiento).
+        && request.resource.data.get('aiEnabled', false)
+          == (resource == null ? false : resource.data.get('aiEnabled', false));
     }
 
     // ── Configuración privada de la org ───────────────────────────

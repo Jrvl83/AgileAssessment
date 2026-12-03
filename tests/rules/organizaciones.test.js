@@ -207,7 +207,7 @@ describe('workspaces y configuraciones', () => {
     await assertSucceeds(
       setDoc(doc(asCoach(env, 'coachA', 'orgA'), 'workspaces/orgA'), {
         briefingTexto: 'a',
-        aiEnabled: true,
+        aiEnabled: false,
         teamHealthEnabled: true,
         guidanceText: 'g',
         anonymityMode: 'anonimo',
