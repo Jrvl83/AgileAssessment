@@ -78,6 +78,23 @@ describe('registrarCuenta', () => {
   });
 });
 
+describe('registrarCuenta con usuario preexistente sin org', () => {
+  it('no degrada a un super_admin ni escribe', async () => {
+    const db = fakeDb({ 'usuarios/u1': { role: 'super_admin' } });
+    expect(await err(registrarCuenta(db, base))).toBe('cuenta-existente');
+    expect(db.store).toEqual({ 'usuarios/u1': { role: 'super_admin' } });
+  });
+  it('conserva activo/nombre/role existentes y solo añade orgId y aceptaciones', async () => {
+    const db = fakeDb({ 'usuarios/u1': { role: 'admin', activo: false, nombre: 'Viejo' } });
+    const { orgId, creada } = await registrarCuenta(db, base);
+    expect(creada).toBe(true);
+    const u = db.store['usuarios/u1'];
+    expect(u).toMatchObject({ role: 'admin', activo: false, nombre: 'Viejo', orgId, email: 'a@b.c' });
+    expect(u.registro).toBeUndefined();
+    expect(u.aceptaciones.terminos.version).toBe('2026-12-03');
+  });
+});
+
 describe('aceptarLegales / legalesVigentes', () => {
   it('guarda versión vigente con fecha', async () => {
     const db = fakeDb({ 'usuarios/u1': { role: 'admin', orgId: 'o' } });

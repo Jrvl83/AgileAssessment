@@ -38,6 +38,7 @@ async function registrarCuenta(db, { uid, email, nombre, versionTerminos, versio
     const uRef = db.collection('usuarios').doc(uid);
     const uSnap = await tx.get(uRef);
     const u = uSnap.exists ? uSnap.data() : null;
+    if (u && u.role === 'super_admin') throw new Error('cuenta-existente');
     if (u && validId(u.orgId)) return { orgId: u.orgId, creada: false };
 
     const orgId = db.collection('organizaciones').doc().id;
@@ -45,10 +46,17 @@ async function registrarCuenta(db, { uid, email, nombre, versionTerminos, versio
       orgId, nombre: n, uid, email, por: 'sistema',
       estado: 'prueba', venceEn: ahoraMs + diasEnMs(DIAS_PRUEBA),
     }, { batch: tx });
-    tx.set(uRef, {
-      email, nombre: n, role: 'admin', activo: true, registro: 'propio', orgId,
-      aceptaciones: aceptaciones(), creadoEn: FieldValue.serverTimestamp(),
-    }, { merge: true });
+    const datos = { orgId, aceptaciones: aceptaciones() };
+    if (!u) {
+      Object.assign(datos, {
+        email, nombre: n, role: 'admin', activo: true, registro: 'propio', creadoEn: FieldValue.serverTimestamp(),
+      });
+    } else {
+      // Usuario preexistente sin org: conserva role/activo/creadoEn; completa nombre/email solo si faltan.
+      if (!u.email) datos.email = email;
+      if (!u.nombre) datos.nombre = n;
+    }
+    tx.set(uRef, datos, { merge: true });
     return { orgId, creada: true };
   });
 }

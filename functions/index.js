@@ -174,6 +174,8 @@ const MSG_TERMINOS_CAMBIADOS = 'Los términos se actualizaron. Recarga la págin
 function mapRegistroError(e, accion, uid) {
   if (e && e.message === 'nombre-invalido') return new functions.https.HttpsError('invalid-argument', 'Nombre inválido.');
   if (e && e.message === 'version-legal') return new functions.https.HttpsError('failed-precondition', MSG_TERMINOS_CAMBIADOS);
+  if (e && e.message === 'cuenta-existente') return new functions.https.HttpsError('failed-precondition', 'Esta cuenta no puede completar el registro.');
+  if (e && e.message === 'sin-organizacion') return new functions.https.HttpsError('failed-precondition', 'Tu cuenta se está actualizando, vuelve a intentarlo en unos minutos.');
   if (e && e.message === 'email-requerido') return new functions.https.HttpsError('failed-precondition', 'Tu cuenta no tiene email.');
   logger.error(`${accion}.failed`, { uid, error: e && e.message });
   return new functions.https.HttpsError('internal', 'Error interno.');
@@ -193,12 +195,17 @@ exports.completarRegistro = functions.runWith({ enforceAppCheck: true }).https.o
       versionPrivacidad: d.versionPrivacidad,
       ahoraMs: Date.now(),
     });
-    await auth.setCustomUserClaims(uid, await claimsPara(db, uid));
   } catch (e) {
     throw mapRegistroError(e, 'completarRegistro', uid);
   }
   if (res.creada) await writeAudit({ accion: 'cuenta.registrada', realizadoPor: uid, detalles: { uid, orgId: res.orgId } });
-  return { orgId: res.orgId, rol: 'dueno' };
+  try {
+    const claims = await claimsPara(db, uid);
+    await auth.setCustomUserClaims(uid, claims);
+    return claims;
+  } catch (e) {
+    throw mapRegistroError(e, 'completarRegistro', uid);
+  }
 });
 
 exports.aceptarLegales = functions.https.onCall(async (data, context) => {
