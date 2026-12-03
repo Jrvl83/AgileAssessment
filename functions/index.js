@@ -809,6 +809,22 @@ exports.migrarPublicaciones = functions
     }
   });
 
+// Migración única e idempotente a organizaciones + claims. Solo super_admin (por usuarios.role).
+exports.migrarOrganizaciones = functions
+  .runWith({ timeoutSeconds: 540, memory: '512MB' })
+  .https.onCall(async (data, context) => {
+    await assertSuperAdmin(context);
+    try {
+      const { migrarOrganizaciones } = require('./lib/migrar-organizaciones');
+      const counts = await migrarOrganizaciones(db, auth, { portalService, logger });
+      logger.info('migrarOrganizaciones.done', counts);
+      await writeAudit({ accion: 'migration.organizaciones', realizadoPor: context.auth.uid, detalles: counts });
+      return counts;
+    } catch (e) {
+      throw mapPortalError(e, { fn: 'migrarOrganizaciones' });
+    }
+  });
+
 // Asegura y reconstruye la ficha de cada equipo; el fallo de uno no bloquea a los demás.
 async function ensureTeams(teamIds, origen, opts = {}) {
   const results = await Promise.allSettled(

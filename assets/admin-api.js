@@ -1278,3 +1278,15 @@ export async function migrarPublicaciones() {
   return res.data;
 }
 if (typeof window !== 'undefined') window.migrarPublicaciones = migrarPublicaciones;
+
+// ── Migración a organizaciones (temporal, 2026-12) ────────────────
+// Uso tras el deploy: con sesión de super_admin, en la consola del navegador del admin:
+//   await migrarOrganizaciones()
+// La CF verifica el rol y es idempotente. Después, cerrar sesión y volver a entrar para
+// recibir los claims. Eliminar tras ejecutar la migración.
+export async function migrarOrganizaciones() {
+  const res = await fns.httpsCallable('migrarOrganizaciones', { timeout: 540000 })();
+  console.log('migrarOrganizaciones', res.data);
+  return res.data;
+}
+if (typeof window !== 'undefined') window.migrarOrganizaciones = migrarOrganizaciones;
