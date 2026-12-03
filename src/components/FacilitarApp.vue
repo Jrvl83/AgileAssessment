@@ -106,9 +106,10 @@
               Cada persona nombra un compromiso concreto. Captúralos directamente en el Plan de Acción.
             </p>
             <div class="action-section">
-              <button class="action-toggle" @click="toggleActionForm">
+              <button v-if="!sinOrg" class="action-toggle" @click="toggleActionForm">
                 {{ showActionForm ? '✕ Cancelar' : '+ Nueva acción' }}
               </button>
+              <p v-else class="action-note" style="font-size:13px;opacity:.7;margin-top:8px;">Como super admin, crea contenido desde la cuenta del coach.</p>
               <div v-if="showActionForm" class="action-form">
                 <div class="af-field">
                   <label>Iniciativa / acción</label>
@@ -275,6 +276,8 @@ const globalPct = ref(null);
 const responseCount = ref(0);
 
 const showActionForm = ref(false);
+const noScope = ref(false);
+const sinOrg = ref(false); // super_admin sin organización: no puede crear planes
 const sessionActions = ref([]);
 const actionSaving = ref(false);
 const afIniciativa = ref('');
@@ -499,6 +502,10 @@ function exportSession() {
 async function loadData(claims, cicloParam) {
   // La org sale de los claims; solo super_admin puede usar la de la URL.
   if (!claims.superAdmin) workspaceId.value = claims.orgId || '';
+  sinOrg.value = !!claims.superAdmin && !claims.orgId;
+  // super_admin sin workspaceId en la URL: sin datos (no se lanzan consultas sin filtrar).
+  if (claims.superAdmin && !workspaceId.value) workspaceId.value = claims.orgId || '';
+  if (!workspaceId.value) { noScope.value = true; return; }
   const orgId = workspaceId.value;
   const orgFilter = orgId ? [where('orgId', '==', orgId)] : [];
 
@@ -587,7 +594,7 @@ onMounted(() => {
       return;
     }
     await loadData(claims, cicloParam);
-    if (!slides.value.length) {
+    if (noScope.value || !slides.value.length) {
       screen.value = 'no-data';
       return;
     }

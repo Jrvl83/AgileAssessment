@@ -9,8 +9,9 @@
           <input class="field-input" type="text" placeholder="Ej. Q1 2026"
             v-model="state.newCycleName" @keydown.enter="addCycle" />
         </div>
-        <button class="btn primary" style="flex-shrink:0;margin-bottom:1px;" :disabled="state.soloLectura" @click="addCycle">Crear</button>
+        <button class="btn primary" style="flex-shrink:0;margin-bottom:1px;" :disabled="state.soloLectura || (state.superAdmin && !state.orgId)" @click="addCycle">Crear</button>
       </div>
+      <p v-if="state.superAdmin && !state.orgId" style="font-size:12px;color:var(--al-ink-3);margin:6px 0 0;">Como super admin, crea contenido desde la cuenta del coach.</p>
       <div v-if="state.cycles.length === 0" style="font-size:13px;color:var(--al-ink-3);padding:8px 0;">
         No hay ciclos creados aún.
       </div>
@@ -122,8 +123,9 @@
           <input class="field-input" type="text" placeholder="Ej. Equipo Phoenix"
             v-model="state.newTeamName" @keydown.enter="addTeam" />
         </div>
-        <button class="btn primary" style="flex-shrink:0;margin-bottom:1px;" :disabled="state.soloLectura" @click="addTeam">Agregar</button>
+        <button class="btn primary" style="flex-shrink:0;margin-bottom:1px;" :disabled="state.soloLectura || (state.superAdmin && !state.orgId)" @click="addTeam">Agregar</button>
       </div>
+      <p v-if="state.superAdmin && !state.orgId" style="font-size:12px;color:var(--al-ink-3);margin:6px 0 0;">Como super admin, crea contenido desde la cuenta del coach.</p>
     </div>
 
     <!-- Lista de equipos -->
