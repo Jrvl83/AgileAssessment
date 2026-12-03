@@ -201,3 +201,12 @@ Así los equipos siguen viendo lo que ya veían y solo el ciclo en curso queda o
 - **Configuración del formulario:** si el formulario hoy lee `configuraciones` o `workspaces` además de `anonymityMode` (preguntas personalizadas), puede seguir leyéndolos directamente. Lo único obligatorio es que el estado abierto/publicado salga de la ficha.
 - **Admin legado:** `assets/admin-render.js` y los componentes Vue coexisten. Tocar solo lo que realmente renderiza el panel actual.
 - **Backfill:** ver "Día del lanzamiento". Además, `resolverEnlaceEquipo` crea la ficha si falta, como red de seguridad.
+
+## Cambios respecto a este diseño durante la implementación (2026-12-02)
+
+- **Migración perezosa:** cada ficha se migra la primera vez que el servidor la toca (`rebuildRef`), no solo con `migrarPublicaciones`, para que el orden despliegue/migración no importe. `migrarPublicaciones` sigue existiendo: recorre todos los equipos, asigna `portalToken` a los planes, borra fichas huérfanas o duplicadas y quita `data`.
+- **Ciclo recién cerrado:** si un ciclo se cierra antes de que su ficha se migre, no se publica solo.
+- **Resultado congelado:** al publicar se guarda una foto del agregado en `publicaciones[cicloId].snapshot`; las respuestas tardías no cambian lo publicado hasta "Republicar" (botón nuevo en el panel).
+- **Índice `portalIndex/{teamId}`** (solo servidor) para que cada equipo tenga una sola ficha aunque haya llamadas simultáneas.
+- **Página del equipo:** si el ciclo abierto ya está publicado y el miembro respondió, ve el resultado (no "gracias"). La portada dice "Resultados en la Retro" en lugar de "Resultado inmediato". También se reconoce la clave antigua de "ya respondió" (por nombre de ciclo).
+- **Lanzamiento:** ejecutar `await window.migrarPublicaciones()` en la consola del panel como super_admin justo después del despliegue automático; no abrir ni cerrar ciclos antes. Prueba local: `npm run smoke:publicar`.
