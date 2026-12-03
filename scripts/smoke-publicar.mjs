@@ -287,6 +287,27 @@ async function main() {
         `republicar -> n=${repub.participantes} avg=${repub.avgTotal}`
     );
   }
+
+  // d2. cerrar un ciclo ANTES de ejecutar migrarPublicaciones (entre deploy y migración):
+  // la migración perezosa de onCicloWrite publica C1 pero no el ciclo recién cerrado.
+  {
+    await clearFirestore();
+    await hub('/functions/disableBackgroundTriggers');
+    try {
+      await seedLegacy();
+    } finally {
+      await hub('/functions/enableBackgroundTriggers');
+    }
+    await db.doc('ciclos/C2').update({ activo: false });
+    const r = await poll(async () => {
+      const f = await ficha();
+      return { ok: !!f && !!f.migradoEn && f.encuesta?.cicloAbierto === null, f };
+    });
+    await sleep(1500);
+    const f = await ficha();
+    const ok = r.ok && f.token === 'old' && f.data === undefined && !!f.publicaciones?.C1 && !f.publicaciones?.C2 && f.publicado?.cicloId === 'C1';
+    check('d2', ok, `ficha=${f?.token}, migrada=${!!f?.migradoEn}, data=${JSON.stringify(f?.data)}, publicaciones=${Object.keys(f?.publicaciones || {})}, publicado=${f?.publicado?.cicloId}`);
+  }
 }
 
 main()
