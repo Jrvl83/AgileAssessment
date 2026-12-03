@@ -125,6 +125,8 @@
   - `registrarCuenta(db, { uid, email, nombre, versionTerminos, versionPrivacidad, ahoraMs }): Promise<{ orgId: string, creada: boolean }>`.
   - Lanza `Error` con `message` en `'nombre-invalido' | 'version-legal' | 'email-requerido'`.
   - Callable `completarRegistro({ nombre, versionTerminos, versionPrivacidad }) → { orgId, rol: 'dueno' }`.
+- `aceptarLegales(db, { uid, versionTerminos, versionPrivacidad }): Promise<void>` (actualiza `usuarios/{uid}.aceptaciones`; lanza `'version-legal'`) + callable `aceptarLegales(...)` (autenticado).
+- `legalesVigentes(usuario): boolean` — ambas versiones aceptadas == vigentes (usuarios sin `aceptaciones`, p. ej. creados por admin antes de 2b, cuentan como **no** vigentes).
 
 - [ ] **Step 1: Write the failing tests** (`tests/registro.test.js`, con `fakeDb` extendido con `runTransaction`):
   - `crea usuario, org en prueba con venceEn = ahora + 14 días y miembro dueno`:
@@ -134,6 +136,7 @@
   - `rechaza nombre vacío, > 80 caracteres o con caracteres de control`: `'nombre-invalido'`.
   - `rechaza versión legal distinta a la vigente`: `'version-legal'`.
   - `no toca un usuario existente con orgId creado por admin`: devuelve su `orgId`, sin escrituras.
+  - `aceptarLegales` guarda versión vigente con fecha; versión vieja → `'version-legal'`; `legalesVigentes` false sin `aceptaciones`.
 - [ ] **Step 2: Run** `npx vitest run tests/registro.test.js` → FAIL.
 - [ ] **Step 3: Implement `registrarCuenta`.**
   - Una transacción: lee `usuarios/{uid}` y, si ya tiene `orgId` válido, devuelve `{ orgId, creada: false }`.
@@ -179,6 +182,7 @@
     - `initAuth` con `usuarios/{uid}` inexistente y `pendiente` presente: llama a `completarRegistro` con `pendiente` y no cierra sesión.
     - Sin `pendiente`: pone `state.completarRegistro = true` y no cierra sesión.
     - Con `usuarios` existente sin `orgId`: mismo comportamiento que inexistente.
+    - Coach con org pero `legalesVigentes` false (no super_admin): `state.aceptarLegales = true` → diálogo bloqueante con casilla que llama a la callable `aceptarLegales` y luego carga datos.
     - `recuperarContrasena('')`: no llama a Firebase y muestra "Ingresa tu email".
     - `recuperarContrasena(email)`: muestra siempre "Si existe una cuenta con ese email, te enviamos un enlace." (no revela existencia), también si Firebase lanza `auth/user-not-found`.
 - [ ] **Step 2: Run** los tests → FAIL.
@@ -328,7 +332,7 @@
     - Lanza `'version-consentimiento'`.
 - Callables:
   - `activarIA({ activar: boolean, versionConsentimiento?: string })` usa `contextoOrg(escribir: true)`.
-  - `fijarLimiteIA({ orgId, iaMensual: number | null })` solo super_admin; `null` borra el campo; entero 0–10000.
+  - `fijarLimiteIA({ orgId, iaMensual?: number | null })` solo super_admin; `null` borra el campo; entero 0–10000; sin `iaMensual` solo lee. Siempre devuelve `{ usados, tope }`.
 - Errores de `analyzeTeamWithClaude`:
   - Sin consentimiento: `failed-precondition` con `details: { motivo: 'consentimiento-ia' }`.
   - Tope alcanzado: `resource-exhausted` con el mensaje fijo y `details: { tope }`.
@@ -360,7 +364,7 @@
   - `assets/admin-api.js`: `saveAiEnabled(val)` llama a `activarIA`; si `val` es `true`, primero abre el modal.
   - `assets/admin-render.js` ~l.197: manejar `details.motivo === 'consentimiento-ia'` abriendo el modal y `resource-exhausted` con `toast(e.message)`; mostrar "Análisis usados: x de N este mes" con `uso`.
   - `src/components/ConfigView.vue`
-  - `src/components/UsuariosView.vue`: columna "IA mes" (lee `limites` vía `uso` no disponible → mostrar solo el tope) y un input "Tope IA" que llama a `fijarLimiteIA`.
+  - `src/components/UsuariosView.vue`: columna "IA mes" con "usados / tope" (`fijarLimiteIA({ orgId })` sin `iaMensual` solo lee y devuelve `{ usados, tope }`) y un input "Tope IA" que llama a `fijarLimiteIA({ orgId, iaMensual })`.
 - Test: `tests/components/ConsentimientoIAModal.test.js`, `tests/components/UsuariosView.test.js`
 
 - [ ] **Step 1: Write the failing tests.**
