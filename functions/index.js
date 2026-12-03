@@ -310,11 +310,25 @@ exports.solicitarEliminacion = functions.https.onCall(async (data, context) => {
     logger.error('solicitarEliminacion.failed', { uid, error: m });
     throw new functions.https.HttpsError('internal', 'Error interno.');
   }
-  const { fallidos } = await sincronizarAccesoMiembros(db, auth, res.orgId, true);
+  // La eliminación ya está guardada: un fallo al deshabilitar accesos se registra pero no
+  // se devuelve como error (la org ya está suspendida y las reglas/funciones la bloquean).
+  let fallidos = [];
+  let errorSync = null;
+  try {
+    ({ fallidos } = await sincronizarAccesoMiembros(db, auth, res.orgId, true));
+  } catch (e) {
+    errorSync = (e && e.message) || 'error';
+    logger.error('solicitarEliminacion.syncFailed', { orgId: res.orgId, error: errorSync });
+  }
   await writeAudit({
     accion: 'cuenta.eliminacion_solicitada',
     realizadoPor: uid,
-    detalles: { orgId: res.orgId, borrarEn: res.borrarEn, ...(fallidos.length ? { fallidos } : {}) },
+    detalles: {
+      orgId: res.orgId,
+      borrarEn: res.borrarEn,
+      ...(fallidos.length ? { fallidos } : {}),
+      ...(errorSync ? { errorSincronizacion: errorSync } : {}),
+    },
     severity: 'warn',
   });
   if (fallidos.length) logger.error('solicitarEliminacion.authFailed', { orgId: res.orgId, fallidos });
