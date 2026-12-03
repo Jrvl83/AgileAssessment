@@ -87,6 +87,13 @@ export async function completarRegistroManual({ nombre }) {
   await cargarSesion(user);
 }
 
+// Nombre sugerido para "Completar registro": displayName o parte local del email.
+export function nombreSugerido() {
+  const u = usuarioEnEspera;
+  if (!u) return '';
+  return u.displayName || (u.email ? u.email.split('@')[0] : '');
+}
+
 export async function aceptarLegalesPendientes() {
   const user = usuarioEnEspera;
   if (!user) throw new Error('sin-usuario');

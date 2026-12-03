@@ -37,10 +37,10 @@
 import { computed, ref } from 'vue';
 import { BRAND_NAME, logoSvg } from '../../shared/brand.js';
 import { state } from '../../assets/admin-state.js';
-import { completarRegistroManual, logout } from '../../assets/admin-auth.js';
+import { completarRegistroManual, logout, nombreSugerido } from '../../assets/admin-auth.js';
 
 const logo = logoSvg({ size: 48, themed: true });
-const nombre = ref('');
+const nombre = ref(nombreSugerido());
 const acepta = ref(false);
 const error = ref('');
 const loading = ref(false);
