@@ -103,7 +103,7 @@
     <div class="no-print" style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:4px;">
       <button class="btn sm secondary" @click="showDebriefGuide(tid, state.cycleFilter || 'Todos')">Guía de facilitación</button>
       <button class="btn sm secondary" @click="exportPPT(tid)">↓ PPT</button>
-      <button class="btn sm" @click="generateReport(tid, state.cycleFilter || 'Todos')">↗ Compartir reporte</button>
+      <button class="btn sm" :disabled="state.soloLectura" @click="generateReport(tid, state.cycleFilter || 'Todos')">↗ Compartir reporte</button>
     </div>
 
     <!-- Panel de participación (v-html — display only) -->
@@ -157,10 +157,10 @@
           <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--al-track);">
             <span style="font-size:12px;font-weight:700;color:var(--al-ink);">Analizar con IA</span>
             <button
-              :disabled="!canAnalyze || !!aiEntry?.loading"
+              :disabled="state.soloLectura || !canAnalyze || !!aiEntry?.loading"
               :title="!canAnalyze ? 'Se necesitan al menos 3 respuestas' : ''"
               :style="`font-size:11px;padding:4px 14px;border-radius:99px;cursor:${!canAnalyze || aiEntry?.loading ? 'not-allowed' : 'pointer'};border:1.5px solid ${!canAnalyze || aiEntry?.loading ? 'var(--al-line)' : 'var(--al-ink)'};color:${!canAnalyze || aiEntry?.loading ? 'var(--al-ink-3)' : 'var(--al-card)'};background:${!canAnalyze || aiEntry?.loading ? 'transparent' : 'var(--al-ink)'};`"
-              @click="canAnalyze && !aiEntry?.loading && callAnalyzeTeamWithClaude(tid)">
+              @click="!state.soloLectura && canAnalyze && !aiEntry?.loading && callAnalyzeTeamWithClaude(tid)">
               {{ aiEntry?.loading ? 'Analizando…' : aiEntry?.error ? 'Reintentar' : aiEntry?.data && aiEntry.newResponsesCount > 0 ? `Actualizar (${aiEntry.newResponsesCount} nueva${aiEntry.newResponsesCount !== 1 ? 's' : ''})` : aiEntry?.data ? 'Regenerar' : 'Analizar con IA' }}
             </button>
           </div>

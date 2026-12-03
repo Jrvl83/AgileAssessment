@@ -32,7 +32,7 @@
         Aún no has creado ningún workspace admin.
       </div>
       <div v-else style="display:flex;flex-direction:column;gap:10px;">
-        <div v-for="u in state.users" :key="u.id"
+        <div v-for="u in state.users" :key="u.id" data-testid="usuario"
           style="background:var(--al-paper);border:1.5px solid var(--al-line);border-radius:var(--al-radius-control);padding:14px 16px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
             <div>
@@ -41,13 +41,29 @@
               <div v-if="u.creadoEn" style="font-size:11px;color:var(--al-ink-3);margin-top:2px;">
                 Creado: {{ formatDate(u.creadoEn) }}
               </div>
+              <div v-if="u.org && u.org.suscripcion" style="font-size:11px;color:var(--al-ink-3);margin-top:2px;">
+                Origen: {{ u.org.suscripcion.origen || 'manual' }}<template v-if="vencimiento(u)"> · Vence: {{ vencimiento(u) }}</template>
+              </div>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <span :style="`font-size:11px;font-weight:600;padding:3px 10px;border-radius:99px;background:${u.activo ? 'var(--al-data-soft)' : 'var(--al-action-soft)'};color:${u.activo ? 'var(--al-data-strong)' : 'var(--al-on-action-soft)'};`">
-                {{ u.activo ? 'Activo' : 'Suspendido' }}
+              <span data-testid="estado-badge" :style="badgeStyle(estadoDe(u))">
+                {{ u.org ? ETIQUETAS[estadoDe(u)] : 'Sin organización' }}
               </span>
-              <button v-if="u.activo" class="btn sm" @click="suspendUser(u.id, u.nombre)">Suspender</button>
-              <button v-else class="btn sm" @click="reactivateUser(u.id, u.nombre)">Reactivar</button>
+              <template v-if="u.org">
+                <button v-if="estadoDe(u) !== 'activa' && estadoDe(u) !== 'suspendida'" class="btn sm"
+                  @click="cambiarEstadoSuscripcion(u.org.id, 'activa', null, u.nombre)">Activar</button>
+                <template v-if="estadoDe(u) !== 'suspendida'">
+                  <input type="date" class="field-input" style="width:auto;padding:4px 8px;font-size:12px;"
+                    :aria-label="'Fecha de fin de prueba de ' + (u.nombre || '')" v-model="pruebaHasta[u.id]" />
+                  <button class="btn sm" :disabled="!pruebaHasta[u.id]" @click="ponerEnPrueba(u)">Poner en prueba hasta…</button>
+                </template>
+                <button v-if="estadoDe(u) !== 'vencida' && estadoDe(u) !== 'suspendida'" class="btn sm"
+                  @click="cambiarEstadoSuscripcion(u.org.id, 'vencida', null, u.nombre)">Marcar vencida</button>
+                <button v-if="estadoDe(u) !== 'suspendida'" class="btn sm"
+                  @click="cambiarEstadoSuscripcion(u.org.id, 'suspendida', null, u.nombre)">Suspender</button>
+                <button v-else class="btn sm"
+                  @click="cambiarEstadoSuscripcion(u.org.id, 'activa', null, u.nombre)">Reactivar</button>
+              </template>
               <button class="btn sm" @click="resendInvite(u.email, u.nombre)">Reenviar invitación</button>
               <button class="btn sm danger" @click="deleteUser(u.id, u.nombre)">Eliminar</button>
             </div>
@@ -59,8 +75,34 @@
 </template>
 
 <script setup>
+import { reactive } from 'vue';
 import { state } from '../../assets/admin-state.js';
-import { createUser, suspendUser, reactivateUser, deleteUser, resendInvite } from '../../assets/admin-api.js';
+import { createUser, cambiarEstadoSuscripcion, deleteUser, resendInvite } from '../../assets/admin-api.js';
+import { estadoEfectivo } from '../lib/suscripcion-ui.js';
+
+const ETIQUETAS = { activa: 'Activa', prueba: 'Prueba', vencida: 'Vencida', suspendida: 'Suspendida' };
+const pruebaHasta = reactive({});
+
+const estadoDe = (u) => estadoEfectivo(u.org, Date.now());
+
+function badgeStyle(estado) {
+  const ok = estado === 'activa' || estado === 'prueba';
+  return `font-size:11px;font-weight:600;padding:3px 10px;border-radius:99px;background:${ok ? 'var(--al-data-soft)' : 'var(--al-action-soft)'};color:${ok ? 'var(--al-data-strong)' : 'var(--al-on-action-soft)'};`;
+}
+
+function vencimiento(u) {
+  const v = u.org && u.org.suscripcion && u.org.suscripcion.venceEn;
+  if (v == null) return '';
+  const ms = typeof v === 'number' ? v : v.toMillis ? v.toMillis() : null;
+  return ms == null ? '' : new Date(ms).toLocaleDateString('es');
+}
+
+// Fin del día elegido en hora local.
+function ponerEnPrueba(u) {
+  const [y, m, d] = pruebaHasta[u.id].split('-').map(Number);
+  const venceEn = new Date(y, m - 1, d, 23, 59, 59, 999).getTime();
+  cambiarEstadoSuscripcion(u.org.id, 'prueba', venceEn, u.nombre);
+}
 
 function formatDate(val) {
   if (!val) return '';

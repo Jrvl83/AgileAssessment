@@ -45,7 +45,7 @@
           </select>
         </div>
       </div>
-      <button class="btn primary" :disabled="!state.newPlanTeamId || !state.newPlanIniciativa.trim()" @click="addPlan">
+      <button class="btn primary" :disabled="state.soloLectura || !state.newPlanTeamId || !state.newPlanIniciativa.trim()" @click="addPlan">
         + Agregar acción
       </button>
     </div>
@@ -113,9 +113,9 @@
               </span>
               <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
                 <button v-for="[k, v] in otherStates(p)" :key="k"
-                  class="btn sm" style="padding:3px 8px;font-size:11px;"
+                  class="btn sm" style="padding:3px 8px;font-size:11px;" :disabled="state.soloLectura"
                   @click="updatePlanStatus(p.id, k)">{{ v.label }}</button>
-                <button class="btn sm danger" style="padding:3px 8px;font-size:11px;"
+                <button class="btn sm danger" style="padding:3px 8px;font-size:11px;" :disabled="state.soloLectura"
                   @click="deletePlan(p.id)">✕</button>
               </div>
             </div>

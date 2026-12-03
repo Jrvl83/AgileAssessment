@@ -35,7 +35,7 @@
         <button v-for="c in ['Todos', ...availCycles]" :key="c"
           class="role-pill" :class="{ active: c === state.cycleFilter }"
           @click="state.cycleFilter = c">{{ c }}</button>
-        <button v-if="activeCycleObj" class="btn sm danger no-print"
+        <button v-if="activeCycleObj" class="btn sm danger no-print" :disabled="state.soloLectura"
           style="margin-left:auto;flex-shrink:0;"
           :title="'Cierre formal del ciclo activo. Publica los resultados a cada equipo después de la Retro.'"
           @click="showCloseCycleModal(activeCycleObj.id, activeCycleObj.name)">

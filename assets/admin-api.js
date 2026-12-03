@@ -343,7 +343,7 @@ export async function fetchAllData() {
   setState({ loading: true });
   try {
     let tQuery = db.collection('equipos');
-    if (state.currentRole === 'admin') tQuery = tQuery.where('ownerId', '==', state.currentUser.uid);
+    if (!state.superAdmin) tQuery = tQuery.where('orgId', '==', state.orgId);
     const tSnap = await tQuery.get();
     state.teams = tSnap.docs
       .map((d) => ({
@@ -351,6 +351,7 @@ export async function fetchAllData() {
         name: d.data().nombre,
         active: !!d.data().activo,
         ownerId: d.data().ownerId || null,
+        orgId: d.data().orgId || null,
         notas: d.data().notas || {},
         category: d.data().category || '',
       }))
@@ -359,7 +360,7 @@ export async function fetchAllData() {
     const teamIds = new Set(state.teams.map((t) => t.id));
     // Admin: solo sus respuestas (las reglas exigen filtrar por ownerId). Super_admin: todas.
     let rQuery = db.collection('respuestas');
-    if (state.currentRole === 'admin') rQuery = rQuery.where('ownerId', '==', state.currentUser.uid);
+    if (!state.superAdmin) rQuery = rQuery.where('orgId', '==', state.orgId);
     const rSnap = await rQuery.get();
     state.responses = rSnap.docs
       .map((d) => {
@@ -394,14 +395,14 @@ export async function fetchAllData() {
       .sort((a, b) => (b.fields.Fecha || '').localeCompare(a.fields.Fecha || ''));
 
     let cQuery = db.collection('ciclos');
-    if (state.currentRole === 'admin') cQuery = cQuery.where('ownerId', '==', state.currentUser.uid);
+    if (!state.superAdmin) cQuery = cQuery.where('orgId', '==', state.orgId);
     const cSnap = await cQuery.get();
     state.cycles = cSnap.docs
       .map((d) => {
         const c = d.data();
         const ts = c.creadoEn;
         const creadoEn = ts ? (ts.toMillis ? ts.toMillis() : ts instanceof Date ? ts.getTime() : ts) : null;
-        return { id: d.id, name: c.nombre, active: !!c.activo, creadoEn, ownerId: c.ownerId || null };
+        return { id: d.id, name: c.nombre, active: !!c.activo, creadoEn, ownerId: c.ownerId || null, orgId: c.orgId || null };
       });
     state.cycles = orderCycles(state.cycles);
 
@@ -410,14 +411,14 @@ export async function fetchAllData() {
     startLiveResponseCount();
 
     try {
-      const wsSnap = await db.collection('workspaces').doc(state.currentUser.uid).get();
+      const wsSnap = await db.collection('workspaces').doc(state.orgId).get();
       const wsData = wsSnap.exists ? wsSnap.data() : {};
       state.briefingTexto = wsData.briefingTexto || '';
       state.marca = wsData.marca || '';
       state.logoUrl = wsData.logoUrl || '';
       state.colorAcento = wsData.colorAcento || '';
       try {
-        const privSnap = await db.collection('workspaces_privado').doc(state.currentUser.uid).get();
+        const privSnap = await db.collection('workspaces_privado').doc(state.orgId).get();
         state.webhookUrl = (privSnap.exists ? privSnap.data().webhookUrl : '') || '';
       } catch (e) {
         console.warn('No se pudo leer la configuración privada del workspace', e);
@@ -442,7 +443,7 @@ export async function fetchAllData() {
     }
 
     let rptQuery = db.collection('reportes');
-    if (state.currentRole === 'admin') rptQuery = rptQuery.where('ownerId', '==', state.currentUser.uid);
+    if (!state.superAdmin) rptQuery = rptQuery.where('orgId', '==', state.orgId);
     const rptSnap = await rptQuery.get();
     state.reports = rptSnap.docs
       .map((d) => {
@@ -470,7 +471,7 @@ export async function addTeam() {
   const name = state.newTeamName.trim();
   if (!name) return;
   try {
-    await db.collection('equipos').add({ nombre: name, activo: true, ownerId: state.currentUser.uid });
+    await db.collection('equipos').add({ nombre: name, activo: true, ownerId: state.currentUser.uid, orgId: state.orgId });
     state.newTeamName = '';
     toast(`Equipo "${name}" creado`);
     await fetchAllData();
@@ -492,7 +493,7 @@ export async function toggleActive(id, name, current) {
 export async function saveTeamHealthEnabled(val) {
   setState({ teamHealthEnabled: val });
   try {
-    await db.collection('workspaces').doc(state.currentUser.uid).set({ teamHealthEnabled: val }, { merge: true });
+    await db.collection('workspaces').doc(state.orgId).set({ teamHealthEnabled: val }, { merge: true });
   } catch (e) {
     toast('Error al guardar');
   }
@@ -506,7 +507,7 @@ export function saveGuidanceText(txt) {
     try {
       await db
         .collection('workspaces')
-        .doc(state.currentUser.uid)
+        .doc(state.orgId)
         .set({ guidanceText: txt || firebase.firestore.FieldValue.delete() }, { merge: true });
     } catch (e) {
       console.warn('saveGuidanceText failed:', e);
@@ -554,6 +555,7 @@ export async function addCycle() {
       nombre: name,
       activo: false,
       ownerId: state.currentUser.uid,
+      orgId: state.orgId,
       creadoEn: firebase.firestore.FieldValue.serverTimestamp(),
     });
     state.newCycleName = '';
@@ -607,7 +609,7 @@ export async function fetchPlans() {
   try {
     const teamIds = new Set(state.teams.map((t) => t.id));
     let pQuery = db.collection('planes');
-    if (state.currentRole === 'admin') pQuery = pQuery.where('ownerId', '==', state.currentUser.uid);
+    if (!state.superAdmin) pQuery = pQuery.where('orgId', '==', state.orgId);
     const snap = await pQuery.get();
     state.plans = snap.docs
       .map((d) => ({ id: d.id, ...d.data(), _ms: d.data().fechaCreacion ? d.data().fechaCreacion.toMillis() : 0 }))
@@ -629,6 +631,7 @@ export async function addPlan() {
       equipoId: state.newPlanTeamId,
       equipoNombre: team ? team.name : '',
       ownerId: (team && team.ownerId) || state.currentUser.uid,
+      orgId: (team && team.orgId) || state.orgId,
       iniciativa: state.newPlanIniciativa.trim(),
       responsable: state.newPlanResponsable.trim(),
       fechaObjetivo: state.newPlanFecha,
@@ -677,10 +680,24 @@ export async function deletePlan(id) {
 export async function fetchUsers() {
   try {
     const snap = await db.collection('usuarios').get();
-    state.users = snap.docs
+    const users = snap.docs
       .map((d) => ({ id: d.id, ...d.data() }))
       .filter((u) => u.role !== 'super_admin')
       .sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
+    // Cada coach lleva su organización (estado de suscripción). El super_admin puede leer organizaciones.
+    await Promise.all(
+      users.map(async (u) => {
+        u.org = null;
+        if (!u.orgId) return;
+        try {
+          const o = await db.collection('organizaciones').doc(u.orgId).get();
+          if (o.exists) u.org = { id: o.id, ...o.data() };
+        } catch (e) {
+          console.warn('No se pudo leer la organización', u.orgId, e);
+        }
+      })
+    );
+    state.users = users;
   } catch (e) {
     state.users = [];
   }
@@ -710,25 +727,14 @@ export async function createUser() {
   }
 }
 
-export async function suspendUser(uid, nombre) {
+export async function cambiarEstadoSuscripcion(orgId, estado, venceEn, nombre, mensaje) {
   try {
-    await db.collection('usuarios').doc(uid).update({ activo: false });
-    toast(`"${nombre}" suspendido`);
+    await fns.httpsCallable('cambiarEstadoSuscripcion')({ orgId, estado, venceEn });
+    toast(mensaje || `Estado de "${nombre}" actualizado`);
     await fetchUsers();
     setState({});
   } catch (e) {
-    toast('Error de conexión');
-  }
-}
-
-export async function reactivateUser(uid, nombre) {
-  try {
-    await db.collection('usuarios').doc(uid).update({ activo: true });
-    toast(`"${nombre}" reactivado`);
-    await fetchUsers();
-    setState({});
-  } catch (e) {
-    toast('Error de conexión');
+    toast('Error al cambiar el estado: ' + (e.message || e.code));
   }
 }
 
@@ -809,6 +815,7 @@ export async function generateReport(teamId, cycleFilter) {
     equipoNombre: team.name,
     ciclo: cf,
     ownerId: state.currentUser.uid,
+    orgId: (team && team.orgId) || state.orgId,
     generatedAt: firebase.firestore.FieldValue.serverTimestamp(),
     expiresAt: firebase.firestore.Timestamp.fromDate(expiresAt),
     branding: {
@@ -867,7 +874,7 @@ export function saveBriefing(text) {
   clearTimeout(_briefingTimer.t);
   _briefingTimer.t = setTimeout(async () => {
     try {
-      await db.collection('workspaces').doc(state.currentUser.uid).set({ briefingTexto: text }, { merge: true });
+      await db.collection('workspaces').doc(state.orgId).set({ briefingTexto: text }, { merge: true });
     } catch (e) {
       toast('Error al guardar el briefing');
     }
@@ -883,7 +890,7 @@ export function saveBranding(field, value) {
     try {
       await db
         .collection('workspaces')
-        .doc(state.currentUser.uid)
+        .doc(state.orgId)
         .set({ [field]: value }, { merge: true });
     } catch (e) {
       toast('Error al guardar');
@@ -896,9 +903,13 @@ const _webhookTimer = {};
 export function saveWebhookUrl(url) {
   state.webhookUrl = url;
   clearTimeout(_webhookTimer.t);
+  if (url && !url.trim().toLowerCase().startsWith('https://')) {
+    _webhookTimer.t = setTimeout(() => toast('La URL del webhook debe empezar por https://'), 800);
+    return;
+  }
   _webhookTimer.t = setTimeout(async () => {
     try {
-      await db.collection('workspaces_privado').doc(state.currentUser.uid).set({ webhookUrl: url }, { merge: true });
+      await db.collection('workspaces_privado').doc(state.orgId).set({ webhookUrl: url }, { merge: true });
     } catch (e) {
       toast('Error al guardar la URL del webhook');
     }
@@ -909,7 +920,7 @@ export function saveWebhookUrl(url) {
 export async function saveAnonymityMode(mode) {
   setState({ anonymityMode: mode });
   try {
-    await db.collection('workspaces').doc(state.currentUser.uid).set({ anonymityMode: mode }, { merge: true });
+    await db.collection('workspaces').doc(state.orgId).set({ anonymityMode: mode }, { merge: true });
   } catch (e) {
     toast('Error al guardar');
   }
@@ -918,7 +929,7 @@ export async function saveAnonymityMode(mode) {
 export async function saveAiEnabled(val) {
   setState({ aiEnabled: val });
   try {
-    await db.collection('workspaces').doc(state.currentUser.uid).set({ aiEnabled: val }, { merge: true });
+    await db.collection('workspaces').doc(state.orgId).set({ aiEnabled: val }, { merge: true });
   } catch (e) {
     toast('Error al guardar');
   }
@@ -929,7 +940,7 @@ export async function saveCadenceWeeks(val) {
   const n = parseInt(val, 10) || 0;
   setState({ assessmentCadenceWeeks: n, cadenceBannerDismissed: false });
   try {
-    await db.collection('workspaces').doc(state.currentUser.uid).set({ assessmentCadenceWeeks: n }, { merge: true });
+    await db.collection('workspaces').doc(state.orgId).set({ assessmentCadenceWeeks: n }, { merge: true });
   } catch (e) {
     toast('Error al guardar');
   }
@@ -961,7 +972,7 @@ export function startLiveResponseCount() {
   const teamIds = new Set(state.teams.map((t) => t.id));
   if (!teamIds.size) return;
   let liveQuery = db.collection('respuestas');
-  if (state.currentRole === 'admin') liveQuery = liveQuery.where('ownerId', '==', state.currentUser.uid);
+  if (!state.superAdmin) liveQuery = liveQuery.where('orgId', '==', state.orgId);
   _liveCountUnsub = liveQuery.onSnapshot((snap) => {
     const updated = snap.docs
       .map((d) => {
@@ -1090,7 +1101,7 @@ export function generateDebriefGuide(tid, cycleFilter) {
 export async function fetchConfig() {
   if (!state.currentUser) return;
   try {
-    const snap = await db.collection('configuraciones').doc(state.currentUser.uid).get();
+    const snap = await db.collection('configuraciones').doc(state.orgId).get();
     if (snap.exists) {
       const d = snap.data();
       state.configOverrides = d.questionOverrides || {};
@@ -1110,7 +1121,7 @@ export function scheduleConfigSave() {
   clearTimeout(_configSaveTimer);
   _configSaveTimer = setTimeout(async () => {
     try {
-      await db.collection('configuraciones').doc(state.currentUser.uid).set({
+      await db.collection('configuraciones').doc(state.orgId).set({
         questionOverrides: state.configOverrides,
         customQuestions: state.configCustom,
       });
@@ -1173,7 +1184,9 @@ export function saveCustomQuestionField(sectionId, idx, field, value) {
 export async function fetchPortals() {
   if (!state.currentUser) return;
   try {
-    const snap = await db.collection('portales').where('ownerId', '==', state.currentUser.uid).get();
+    let pq = db.collection('portales');
+    if (!state.superAdmin) pq = pq.where('orgId', '==', state.orgId);
+    const snap = await pq.get();
     const portals = {};
     snap.docs.forEach((d) => {
       const data = d.data();

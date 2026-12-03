@@ -9,7 +9,7 @@
           <input class="field-input" type="text" placeholder="Ej. Q1 2026"
             v-model="state.newCycleName" @keydown.enter="addCycle" />
         </div>
-        <button class="btn primary" style="flex-shrink:0;margin-bottom:1px;" @click="addCycle">Crear</button>
+        <button class="btn primary" style="flex-shrink:0;margin-bottom:1px;" :disabled="state.soloLectura" @click="addCycle">Crear</button>
       </div>
       <div v-if="state.cycles.length === 0" style="font-size:13px;color:var(--al-ink-3);padding:8px 0;">
         No hay ciclos creados aún.
@@ -19,10 +19,10 @@
           <div class="cycle-row-name">{{ c.name }}</div>
           <span :class="c.active ? 'badge-active' : 'badge-inactive'">{{ c.active ? 'Activo' : 'Cerrado' }}</span>
           <div style="display:flex;gap:6px;">
-            <button class="btn sm" @click="toggleCycle(c.id, c.name, c.active)">
+            <button class="btn sm" :disabled="state.soloLectura" @click="toggleCycle(c.id, c.name, c.active)">
               {{ c.active ? 'Cerrar' : 'Activar' }}
             </button>
-            <button class="btn sm danger" @click="deleteCycle(c.id, c.name)">✕</button>
+            <button class="btn sm danger" :disabled="state.soloLectura" @click="deleteCycle(c.id, c.name)">✕</button>
           </div>
         </div>
       </div>
@@ -43,7 +43,7 @@
           </span>
           <div style="display:flex;gap:6px;">
             <button v-if="!isExpired(r)" class="btn sm" @click="copyLink(reportUrl(r))">Copiar link</button>
-            <button class="btn sm danger" @click="revokeReport(r.id, reportLabel(r))">Revocar</button>
+            <button class="btn sm danger" :disabled="state.soloLectura" @click="revokeReport(r.id, reportLabel(r))">Revocar</button>
           </div>
         </div>
       </div>
@@ -61,7 +61,7 @@
             <div class="team-row-name" style="font-size:13px;">{{ teamById(tid).name }}</div>
             <div style="display:flex;gap:6px;">
               <button class="btn sm" @click="copyLink(teamUrl(p))">Copiar link</button>
-              <button class="btn sm danger" @click="regenerateTeamLink(tid, teamById(tid).name)">Regenerar link</button>
+              <button class="btn sm danger" :disabled="state.soloLectura" @click="regenerateTeamLink(tid, teamById(tid).name)">Regenerar link</button>
             </div>
           </template>
         </div>
@@ -78,19 +78,19 @@
         <div class="field-group" style="margin-bottom:0;">
           <label>Nombre de marca</label>
           <input class="field-input" type="text" placeholder="Ej. Agile Warriors"
-            :value="state.marca" @input="saveBranding('marca', $event.target.value)" />
+            :disabled="state.soloLectura" :value="state.marca" @input="saveBranding('marca', $event.target.value)" />
           <span style="font-size:11px;color:var(--al-ink-3);margin-top:4px;display:block;">Aparece en el encabezado del formulario y del reporte. Si se deja vacío, se usa el nombre por defecto.</span>
         </div>
         <div class="field-group" style="margin-bottom:0;">
           <label>URL del logo</label>
           <input class="field-input" type="url" placeholder="https://ejemplo.com/logo.png"
-            :value="state.logoUrl" @input="saveBranding('logoUrl', $event.target.value)" />
+            :disabled="state.soloLectura" :value="state.logoUrl" @input="saveBranding('logoUrl', $event.target.value)" />
           <span style="font-size:11px;color:var(--al-ink-3);margin-top:4px;display:block;">Reemplaza el título con una imagen. Tamaño recomendado: 180×48 px, formato PNG o SVG.</span>
         </div>
         <div class="field-group" style="margin-bottom:0;">
           <label>Color de acento</label>
           <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;">
-            <input type="color" :value="accentValue"
+            <input type="color" :disabled="state.soloLectura" :value="accentValue"
               @input="saveBranding('colorAcento', $event.target.value)"
               style="width:36px;height:30px;padding:2px;border:1.5px solid var(--al-line);border-radius:6px;cursor:pointer;background:var(--al-card);" />
             <span style="font-size:12px;font-family:monospace;color:var(--al-ink-2);">{{ accentValue }}</span>
@@ -106,7 +106,7 @@
       <p style="font-size:13px;color:var(--al-ink-3);margin-bottom:12px;line-height:1.6;">
         Texto que el participante ve antes de comenzar el formulario. Úsalo para encuadrar el propósito y la anonimidad del assessment.
       </p>
-      <textarea :value="state.briefingTexto || ''"
+      <textarea :disabled="state.soloLectura" :value="state.briefingTexto || ''"
         placeholder="Este assessment es anónimo. Los resultados se analizan de forma agregada…"
         @input="saveBriefing($event.target.value)"
         style="width:100%;box-sizing:border-box;min-height:100px;font-size:13px;font-family:inherit;color:var(--al-ink);border:1.5px solid var(--al-line);border-radius:var(--al-radius-control);padding:10px 12px;resize:vertical;background:var(--al-track);line-height:1.6;"></textarea>
@@ -122,7 +122,7 @@
           <input class="field-input" type="text" placeholder="Ej. Equipo Phoenix"
             v-model="state.newTeamName" @keydown.enter="addTeam" />
         </div>
-        <button class="btn primary" style="flex-shrink:0;margin-bottom:1px;" @click="addTeam">Agregar</button>
+        <button class="btn primary" style="flex-shrink:0;margin-bottom:1px;" :disabled="state.soloLectura" @click="addTeam">Agregar</button>
       </div>
     </div>
 
@@ -161,16 +161,16 @@
             <button class="btn sm" @click="showQR(t.id, t.name)">QR</button>
             <button class="btn sm" title="Abrir modo facilitación para este equipo" @click="openFacilitar(t.id)">Facilitar →</button>
             <template v-if="pubInfo(t)">
-              <button class="btn sm" @click="publishTeam(t.id, pubInfo(t).cycle.id, pubInfo(t).count)">
+              <button class="btn sm" :disabled="state.soloLectura" @click="publishTeam(t.id, pubInfo(t).cycle.id, pubInfo(t).count)">
                 {{ pubInfo(t).published ? 'Republicar' : 'Publicar al equipo' }}
               </button>
-              <button v-if="pubInfo(t).published" class="btn sm"
+              <button v-if="pubInfo(t).published" class="btn sm" :disabled="state.soloLectura"
                 @click="unpublishTeam(t.id, pubInfo(t).cycle.id)">Despublicar</button>
             </template>
-            <button class="btn sm" @click="toggleActive(t.id, t.name, t.active)">
+            <button class="btn sm" :disabled="state.soloLectura" @click="toggleActive(t.id, t.name, t.active)">
               {{ t.active ? 'Desactivar' : 'Activar' }}
             </button>
-            <button class="btn sm danger" @click="deleteTeam(t.id, t.name)">✕</button>
+            <button class="btn sm danger" :disabled="state.soloLectura" @click="deleteTeam(t.id, t.name)">✕</button>
           </div>
         </div>
       </div>
