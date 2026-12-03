@@ -19,6 +19,8 @@ export default defineConfig({
         assessment: resolve(__dirname, 'assessment-agile.html'),
         facilitar:  resolve(__dirname, 'facilitar.html'),
         admin:      resolve(__dirname, 'admin.html'),
+        terminos:   resolve(__dirname, 'terminos.html'),
+        privacidad: resolve(__dirname, 'privacidad.html'),
       },
     },
   },
