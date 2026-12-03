@@ -15,6 +15,7 @@
     "smoke:publicar": "npx -y firebase-tools@15 emulators:exec --only firestore,functions,auth --project demo-assessment \"node scripts/smoke-publicar.mjs\"",
     "smoke:organizaciones": "npx -y firebase-tools@15 emulators:exec --only firestore,functions,auth --project demo-assessment \"node scripts/smoke-organizaciones.mjs\"",
     "smoke:registro": "npx -y firebase-tools@15 emulators:exec --only firestore,functions,auth --project demo-assessment \"node scripts/smoke-registro.mjs\"",
+    "smoke:eliminacion": "npx -y firebase-tools@15 emulators:exec --only firestore,functions,auth --project demo-assessment \"node scripts/smoke-eliminacion.mjs\"",
     "tokens": "node scripts/build-tokens.mjs"
   },
   "simple-git-hooks": {

@@ -35,6 +35,8 @@ const { claimsPara, crearOrganizacion, contextoOrg, assertTeamInOrg, sincronizar
 const { nuevaSuscripcion, estadoEfectivo } = require('./lib/suscripcion');
 const ia = require('./lib/ia');
 const eliminacionLib = require('./lib/eliminacion');
+const purga = require('./lib/purga');
+const { orgEnEliminacion } = purga;
 const { VERSION_CONSENTIMIENTO_IA } = require('./legal-config.cjs');
 
 // ── Guard: verifica que el llamador sea super_admin ───────────────
@@ -346,6 +348,26 @@ exports.restaurarCuenta = functions.https.onCall(async (data, context) => {
   }
   return { orgId };
 });
+
+// ── purgarCuentasEliminadas ──────────────────────────────────────
+// Cada día borra las cuentas cuya gracia venció. Cada org va aparte: si una falla se registra y se
+// sigue; como la org se borra al final, la siguiente ejecución la retoma.
+exports.purgarCuentasEliminadas = functions
+  .runWith({ timeoutSeconds: 540, memory: '512MB' })
+  .pubsub.schedule('every day 03:00')
+  .timeZone('America/Lima')
+  .onRun(async () => {
+    const ids = await purga.orgsAPurgar(db, Date.now());
+    for (const orgId of ids) {
+      try {
+        const { docs } = await purga.purgarOrg(db, auth, orgId, { log: (m, d) => logger.info(m, d) });
+        await writeAudit({ accion: 'cuenta.eliminada', realizadoPor: 'sistema', detalles: { orgId, docs }, severity: 'warn' });
+      } catch (e) {
+        logger.error('purgarCuentasEliminadas.failed', { orgId, error: e && e.message });
+      }
+    }
+    return null;
+  });
 
 // ── getWebhookUrl ───────────────────────────────────────────────
 // La URL vive solo en workspaces_privado/{orgId} (migrada el 2026-12-02).
@@ -1056,11 +1078,15 @@ exports.migrarVerificacion = functions
   });
 
 // Asegura y reconstruye la ficha de cada equipo; el fallo de uno no bloquea a los demás.
+// Con opts.orgId no hace nada si la org está en eliminación o ya no existe (la purga no debe
+// ver fichas recreadas por los triggers que dispara al borrar).
 async function ensureTeams(teamIds, origen, opts = {}) {
+  const { orgId, ...portalOpts } = opts;
+  if (orgId && (await orgEnEliminacion(db, orgId))) return;
   const results = await Promise.allSettled(
     teamIds.map(async (id) => {
       try {
-        await portalService.ensurePortal(db, id, opts);
+        await portalService.ensurePortal(db, id, portalOpts);
       } catch (e) {
         if (e && e.code === 'equipo-no-existe') return;
         throw e;
@@ -1091,7 +1117,12 @@ exports.onEquipoWrite = functions.firestore.document('equipos/{id}').onWrite(asy
     }
     return null;
   }
-  await ensureTeams([id], 'onEquipoWrite');
+  const orgId = change.after.data().orgId;
+  try {
+    await ensureTeams([id], 'onEquipoWrite', validId(orgId) ? { orgId } : {});
+  } catch (e) {
+    logger.error('onEquipoWrite.failed', { teamId: id, error: e.message });
+  }
   return null;
 });
 
@@ -1103,7 +1134,8 @@ exports.onCicloWrite = functions.firestore.document('ciclos/{id}').onWrite(async
   // Si este cambio cierra el ciclo, la migración perezosa de fichas legadas no debe publicarlo.
   const excludeFromMigration = closedCycleExclusions(context.params.id, before, after);
   try {
-    await ensureTeams(await teamIdsOfOrg(orgId), 'onCicloWrite', { excludeFromMigration });
+    if (await orgEnEliminacion(db, orgId)) return null;
+    await ensureTeams(await teamIdsOfOrg(orgId), 'onCicloWrite', { excludeFromMigration, orgId });
   } catch (e) {
     logger.error('onCicloWrite.failed', { orgId, error: e.message });
   }
@@ -1127,8 +1159,10 @@ exports.onWorkspaceWrite = functions.firestore.document('workspaces/{uid}').onWr
   const before = change.before.exists ? change.before.data() : {};
   const changed = WORKSPACE_PORTAL_FIELDS.some((k) => (before[k] ?? null) !== (after[k] ?? null));
   if (!changed) return null;
+  const orgId = context.params.uid;
   try {
-    await ensureTeams(await teamIdsOfOrg(context.params.uid), 'onWorkspaceWrite');
+    if (await orgEnEliminacion(db, orgId)) return null;
+    await ensureTeams(await teamIdsOfOrg(orgId), 'onWorkspaceWrite', { orgId });
   } catch (e) {
     logger.error('onWorkspaceWrite.failed', { orgId: context.params.uid, error: e.message });
   }
@@ -1140,8 +1174,10 @@ exports.onConfiguracionWrite = functions.firestore.document('configuraciones/{or
   const after = change.after.exists ? change.after.data() : {};
   const before = change.before.exists ? change.before.data() : {};
   if (!changedKeys(before, after).some((k) => k === 'questionOverrides' || k === 'customQuestions')) return null;
+  const orgId = context.params.orgId;
   try {
-    await ensureTeams(await teamIdsOfOrg(context.params.orgId), 'onConfiguracionWrite');
+    if (await orgEnEliminacion(db, orgId)) return null;
+    await ensureTeams(await teamIdsOfOrg(orgId), 'onConfiguracionWrite', { orgId });
   } catch (e) {
     logger.error('onConfiguracionWrite.failed', { orgId: context.params.orgId, error: e.message });
   }
@@ -1160,8 +1196,12 @@ exports.onOrganizacionWrite = functions.firestore.document('organizaciones/{orgI
   const after = change.after.exists ? change.after.data() : null;
   const before = change.before.exists ? change.before.data() : null;
   if (suscripcionKey(before) === suscripcionKey(after)) return null;
+  const orgId = context.params.orgId;
   try {
-    await ensureTeams(await teamIdsOfOrg(context.params.orgId), 'onOrganizacionWrite');
+    // Al pedir la eliminación no se reconstruyen las fichas: las reglas y enviarRespuesta ya las
+    // dan por no disponibles (org suspendida). Al borrar la org (fin de la purga) tampoco.
+    if (await orgEnEliminacion(db, orgId)) return null;
+    await ensureTeams(await teamIdsOfOrg(orgId), 'onOrganizacionWrite', { orgId });
   } catch (e) {
     logger.error('onOrganizacionWrite.failed', { orgId: context.params.orgId, error: e.message });
   }
@@ -1176,9 +1216,24 @@ exports.onPlanWrite = functions.firestore.document('planes/{id}').onWrite(async 
   const ids = new Set();
   if (after && after.equipoId) ids.add(after.equipoId);
   if (before && before.equipoId) ids.add(before.equipoId);
+  // orgId del plan; si falta (plan legado), el del equipo. Sin org conocida se sigue como antes.
+  let orgId = (after && after.orgId) || (before && before.orgId) || null;
+  try {
+    if (!validId(orgId)) {
+      const eqId = [...ids].find(validId);
+      const t = eqId ? await db.collection('equipos').doc(eqId).get() : null;
+      orgId = t && t.exists ? t.data().orgId : null;
+    }
+    if (validId(orgId) && (await orgEnEliminacion(db, orgId))) return null;
+  } catch (e) {
+    logger.error('onPlanWrite.orgFailed', { planId, error: e.message });
+    return null;
+  }
   // Primero se asegura la ficha (si faltaba) y luego se sincroniza el token del plan.
   // Si solo cambiaron portalToken/updatedAt (no forman parte de ficha.plans) no se reconstruye.
-  if (planChangeAffectsFicha(before, after)) await ensureTeams([...ids], 'onPlanWrite');
+  if (planChangeAffectsFicha(before, after)) {
+    await ensureTeams([...ids], 'onPlanWrite', validId(orgId) ? { orgId } : {});
+  }
   if (after) {
     try {
       // Solo escribe en planes si el token difiere, así no entra en bucle.
