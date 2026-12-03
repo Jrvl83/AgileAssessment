@@ -19,3 +19,13 @@ test('topeIAPorDefecto según estado', () => {
   expect(legal.topeIAPorDefecto('activa')).toBe(100);
   expect(legal.topeIAPorDefecto('vencida')).toBe(0);
 });
+
+test('legalesVigentes exige términos y privacidad en la versión vigente', () => {
+  const ok = { aceptaciones: {
+    terminos: { version: legal.VERSION_TERMINOS }, privacidad: { version: legal.VERSION_PRIVACIDAD } } };
+  expect(legal.legalesVigentes(ok)).toBe(true);
+  expect(legal.legalesVigentes({})).toBe(false);
+  expect(legal.legalesVigentes(undefined)).toBe(false);
+  expect(legal.legalesVigentes({ aceptaciones: { terminos: { version: 'old' }, privacidad: { version: legal.VERSION_PRIVACIDAD } } })).toBe(false);
+  expect(legal.legalesVigentes({ aceptaciones: { terminos: { version: legal.VERSION_TERMINOS } } })).toBe(false);
+});

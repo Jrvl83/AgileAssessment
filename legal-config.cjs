@@ -21,6 +21,13 @@ function topeIAPorDefecto(estado) {
   return IA_MENSUAL_DEFECTO[estado] ?? 0;
 }
 
+// ¿Aceptó el usuario las versiones vigentes de términos y privacidad?
+function legalesVigentes(usuario) {
+  const a = usuario && usuario.aceptaciones;
+  return !!a && !!a.terminos && !!a.privacidad
+    && a.terminos.version === VERSION_TERMINOS && a.privacidad.version === VERSION_PRIVACIDAD;
+}
+
 module.exports = {
   VERSION_TERMINOS,
   VERSION_PRIVACIDAD,
@@ -32,4 +39,5 @@ module.exports = {
   IA_MENSUAL_DEFECTO,
   diasEnMs,
   topeIAPorDefecto,
+  legalesVigentes,
 };

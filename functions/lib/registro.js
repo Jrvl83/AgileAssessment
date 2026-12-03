@@ -3,7 +3,7 @@
 const { FieldValue } = require('firebase-admin/firestore');
 const { crearOrganizacion } = require('./org');
 const {
-  VERSION_TERMINOS, VERSION_PRIVACIDAD, DIAS_PRUEBA, diasEnMs,
+  VERSION_TERMINOS, VERSION_PRIVACIDAD, DIAS_PRUEBA, diasEnMs, legalesVigentes,
 } = require('../legal-config.cjs');
 
 const validId = (v) => typeof v === 'string' && v.length > 0 && v.length <= 128;
@@ -64,12 +64,6 @@ async function registrarCuenta(db, { uid, email, nombre, versionTerminos, versio
 async function aceptarLegales(db, { uid, versionTerminos, versionPrivacidad }) {
   verificarVersiones(versionTerminos, versionPrivacidad);
   await db.collection('usuarios').doc(uid).set({ aceptaciones: aceptaciones() }, { merge: true });
-}
-
-function legalesVigentes(usuario) {
-  const a = usuario && usuario.aceptaciones;
-  return !!a && !!a.terminos && !!a.privacidad
-    && a.terminos.version === VERSION_TERMINOS && a.privacidad.version === VERSION_PRIVACIDAD;
 }
 
 module.exports = { registrarCuenta, aceptarLegales, legalesVigentes };
