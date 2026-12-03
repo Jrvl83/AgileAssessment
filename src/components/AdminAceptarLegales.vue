@@ -31,7 +31,7 @@
 <script setup>
 import { ref } from 'vue';
 import { BRAND_NAME, logoSvg } from '../../shared/brand.js';
-import { aceptarLegalesPendientes, logout } from '../../assets/admin-auth.js';
+import { aceptarLegalesPendientes, logout, mensajeError } from '../../assets/admin-auth.js';
 
 const logo = logoSvg({ size: 48, themed: true });
 const acepta = ref(false);
@@ -44,8 +44,7 @@ async function enviar() {
   try {
     await aceptarLegalesPendientes();
   } catch (e) {
-    error.value = e && e.code && String(e.code).endsWith('failed-precondition') && e.message
-      ? e.message : 'No se pudo guardar. Inténtalo de nuevo.';
+    error.value = mensajeError(e, 'No se pudo guardar. Inténtalo de nuevo.');
   } finally {
     loading.value = false;
   }

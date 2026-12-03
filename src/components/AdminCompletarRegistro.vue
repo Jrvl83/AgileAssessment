@@ -37,7 +37,7 @@
 import { computed, ref } from 'vue';
 import { BRAND_NAME, logoSvg } from '../../shared/brand.js';
 import { state } from '../../assets/admin-state.js';
-import { completarRegistroManual, logout, nombreSugerido } from '../../assets/admin-auth.js';
+import { completarRegistroManual, logout, nombreSugerido, mensajeError } from '../../assets/admin-auth.js';
 
 const logo = logoSvg({ size: 48, themed: true });
 const nombre = ref(nombreSugerido());
@@ -55,8 +55,7 @@ async function enviar() {
   try {
     await completarRegistroManual({ nombre: nombre.value.trim() });
   } catch (e) {
-    error.value = e && e.code && String(e.code).endsWith('failed-precondition') && e.message
-      ? e.message : 'No se pudo completar el registro. Inténtalo de nuevo.';
+    error.value = mensajeError(e, 'No se pudo completar el registro. Inténtalo de nuevo.');
   } finally {
     loading.value = false;
   }

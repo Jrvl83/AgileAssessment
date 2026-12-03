@@ -52,3 +52,11 @@ test('email ya registrado muestra el mensaje fijo', async () => {
   await flushPromises();
   expect(w.text()).toContain('Ya existe una cuenta con ese email. Inicia sesión o recupera tu contraseña.');
 });
+
+test('muestra state.loginMessage (p. ej. errores tras registrarse)', async () => {
+  const { state } = await import('../../assets/admin-state.js');
+  state.loginMessage = 'No se pudo iniciar sesión. Inténtalo de nuevo.';
+  const w = mount(AdminRegistro);
+  expect(w.text()).toContain('No se pudo iniciar sesión. Inténtalo de nuevo.');
+  state.loginMessage = '';
+});

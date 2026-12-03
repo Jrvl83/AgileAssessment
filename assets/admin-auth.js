@@ -104,7 +104,7 @@ export async function aceptarLegalesPendientes() {
   await cargarSesion(user);
 }
 
-function mensajeError(e, porDefecto) {
+export function mensajeError(e, porDefecto) {
   return e && e.code && String(e.code).endsWith('failed-precondition') && e.message ? e.message : porDefecto;
 }
 
@@ -113,6 +113,7 @@ export function initAuth() {
     if (!firebaseUser) {
       usuarioEnEspera = null;
       setState({
+        vistaAuth: 'login',
         completarRegistro: false,
         aceptarLegales: false,
         currentUser: null,
@@ -168,11 +169,6 @@ export async function cargarSesion(firebaseUser) {
       return;
     }
     const esSuper = !!claims.superAdmin;
-    if (!esSuper && !legal.legalesVigentes(doc.data())) {
-      usuarioEnEspera = firebaseUser;
-      state.aceptarLegales = true;
-      return;
-    }
     let suscripcion = null;
     let soloLectura = false;
     if (!esSuper) {
@@ -186,6 +182,11 @@ export async function cargarSesion(firebaseUser) {
       }
       suscripcion = org && org.suscripcion ? { ...org.suscripcion, estadoEfectivo: estado } : null;
       soloLectura = !esEscribible(estado);
+    }
+    if (!esSuper && !legal.legalesVigentes(doc.data())) {
+      usuarioEnEspera = firebaseUser;
+      state.aceptarLegales = true;
+      return;
     }
     state.completarRegistro = false;
     state.aceptarLegales = false;

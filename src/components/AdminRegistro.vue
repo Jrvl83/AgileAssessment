@@ -28,6 +28,7 @@
         </span>
       </label>
       <div class="login-error">{{ error }}</div>
+      <div v-if="state.loginMessage" class="login-message">{{ state.loginMessage }}</div>
       <div style="margin-top:20px;">
         <button id="regBtn" class="btn primary btn-block" :disabled="!puedeEnviar" @click="enviar">
           {{ loading ? 'Creando…' : 'Crear cuenta' }}

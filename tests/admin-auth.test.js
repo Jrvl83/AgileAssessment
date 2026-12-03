@@ -10,7 +10,7 @@ const auth = {
   onAuthStateChanged: vi.fn((cb) => { authCb = cb; }),
 };
 let usuarioDoc;
-const orgDoc = { exists: true, data: () => ({ suscripcion: { estado: 'prueba', venceEn: Date.now() + 1e9 } }) };
+let orgDoc = { exists: true, data: () => ({ suscripcion: { estado: 'prueba', venceEn: Date.now() + 1e9 } }) };
 const db = {
   collection: (c) => ({
     doc: () => ({ get: async () => (c === 'usuarios' ? usuarioDoc : orgDoc) }),
@@ -42,7 +42,8 @@ const vigentes = { terminos: { version: legal.VERSION_TERMINOS }, privacidad: { 
 beforeEach(() => {
   vi.clearAllMocks();
   for (const k of Object.keys(callables)) delete callables[k];
-  Object.assign(state, { currentUser: null, completarRegistro: false, aceptarLegales: false, loginMessage: '' });
+  orgDoc = { exists: true, data: () => ({ suscripcion: { estado: 'prueba', venceEn: Date.now() + 1e9 } }) };
+  Object.assign(state, { vistaAuth: 'login', currentUser: null, completarRegistro: false, aceptarLegales: false, loginMessage: '' });
   authMod.initAuth();
 });
 
@@ -89,7 +90,24 @@ describe('initAuth sin organización', () => {
   });
 });
 
+describe('cierre de sesión', () => {
+  test('vuelve a la vista de login aunque estuviera en registro', async () => {
+    state.vistaAuth = 'registro';
+    await authCb(null);
+    expect(state.vistaAuth).toBe('login');
+  });
+});
+
 describe('legales', () => {
+  test('coach suspendido sin legales vigentes ve primero el aviso de suspensión', async () => {
+    usuarioDoc = { exists: true, data: () => ({ orgId: 'o1', role: 'admin', nombre: 'Ana' }) };
+    orgDoc = { exists: true, data: () => ({ suscripcion: { estado: 'suspendida', venceEn: null } }) };
+    await authCb(fbUser());
+    expect(state.loginMessage).toBe('Cuenta suspendida. Contacta al administrador.');
+    expect(state.aceptarLegales).toBe(false);
+    expect(auth.signOut).toHaveBeenCalled();
+  });
+
   test('coach con org y legales no vigentes: pide aceptar y luego carga datos', async () => {
     usuarioDoc = { exists: true, data: () => ({ orgId: 'o1', role: 'admin', nombre: 'Ana' }) };
     const u = fbUser();
