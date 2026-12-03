@@ -166,6 +166,53 @@ exports.sincronizarSesion = functions.https.onCall(async (data, context) => {
   return claims;
 });
 
+// ── completarRegistro / aceptarLegales ────────────────────────────
+// Registro propio: crea org en prueba para el llamador (uid/email salen de context.auth).
+const { registrarCuenta, aceptarLegales: aceptarLegalesDb } = require('./lib/registro');
+const MSG_TERMINOS_CAMBIADOS = 'Los términos se actualizaron. Recarga la página y vuelve a intentarlo.';
+
+function mapRegistroError(e, accion, uid) {
+  if (e && e.message === 'nombre-invalido') return new functions.https.HttpsError('invalid-argument', 'Nombre inválido.');
+  if (e && e.message === 'version-legal') return new functions.https.HttpsError('failed-precondition', MSG_TERMINOS_CAMBIADOS);
+  if (e && e.message === 'email-requerido') return new functions.https.HttpsError('failed-precondition', 'Tu cuenta no tiene email.');
+  logger.error(`${accion}.failed`, { uid, error: e && e.message });
+  return new functions.https.HttpsError('internal', 'Error interno.');
+}
+
+exports.completarRegistro = functions.runWith({ enforceAppCheck: true }).https.onCall(async (data, context) => {
+  if (!context.auth) throw new functions.https.HttpsError('unauthenticated', 'No autenticado.');
+  const uid = context.auth.uid;
+  const d = data || {};
+  let res;
+  try {
+    res = await registrarCuenta(db, {
+      uid,
+      email: context.auth.token && context.auth.token.email,
+      nombre: d.nombre,
+      versionTerminos: d.versionTerminos,
+      versionPrivacidad: d.versionPrivacidad,
+      ahoraMs: Date.now(),
+    });
+    await auth.setCustomUserClaims(uid, await claimsPara(db, uid));
+  } catch (e) {
+    throw mapRegistroError(e, 'completarRegistro', uid);
+  }
+  if (res.creada) await writeAudit({ accion: 'cuenta.registrada', realizadoPor: uid, detalles: { uid, orgId: res.orgId } });
+  return { orgId: res.orgId, rol: 'dueno' };
+});
+
+exports.aceptarLegales = functions.https.onCall(async (data, context) => {
+  if (!context.auth) throw new functions.https.HttpsError('unauthenticated', 'No autenticado.');
+  const uid = context.auth.uid;
+  const d = data || {};
+  try {
+    await aceptarLegalesDb(db, { uid, versionTerminos: d.versionTerminos, versionPrivacidad: d.versionPrivacidad });
+  } catch (e) {
+    throw mapRegistroError(e, 'aceptarLegales', uid);
+  }
+  return { ok: true };
+});
+
 // ── cambiarEstadoSuscripcion ──────────────────────────────────────
 // Solo super_admin. Suspender deshabilita y revoca a todos los miembros.
 exports.cambiarEstadoSuscripcion = functions.https.onCall(async (data, context) => {

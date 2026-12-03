@@ -26,8 +26,10 @@ async function claimsPara(db, uid) {
   return claims;
 }
 
-async function crearOrganizacion(db, { orgId, nombre, uid, email, por, estado = 'activa', venceEn = null }) {
-  const batch = db.batch();
+// Con `batch` externo (cualquier objeto con .set(ref, data, opts), p. ej. una transacción)
+// solo añade las operaciones y NO hace commit: lo hace el llamador.
+async function crearOrganizacion(db, { orgId, nombre, uid, email, por, estado = 'activa', venceEn = null }, { batch: externo } = {}) {
+  const batch = externo || db.batch();
   batch.set(db.collection('organizaciones').doc(orgId), {
     nombre,
     creadoEn: FieldValue.serverTimestamp(),
@@ -37,7 +39,7 @@ async function crearOrganizacion(db, { orgId, nombre, uid, email, por, estado = 
     uid, rol: 'dueno', email, nombre, creadoEn: FieldValue.serverTimestamp(),
   });
   batch.set(db.collection('usuarios').doc(uid), { orgId }, { merge: true });
-  await batch.commit();
+  if (!externo) await batch.commit();
   return orgId;
 }
 
