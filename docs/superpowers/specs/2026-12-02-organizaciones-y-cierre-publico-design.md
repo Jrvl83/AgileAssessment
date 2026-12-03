@@ -297,3 +297,28 @@ nuevos van a `DEUDA_TECNICA.md`; D11 se mueve a "Resuelto".
   `assessment-config`, o módulo común), siempre que haya una sola fuente.
 - Índices compuestos que hagan falta (`orgId` + campos de orden actuales).
 - Textos de los mensajes "no disponible" y del aviso de solo lectura (en español, tono AgileLabs).
+
+## Cambios respecto al diseño durante la implementación
+
+- **Sin job diario programado.** La ficha guarda `encuesta.venceEn` (ms o `null`) y la página trata
+  un vencimiento pasado como "no disponible". Reglas, funciones y `enviarRespuesta` calculan el
+  estado efectivo con la fecha en el momento de cada acceso; el `estado` guardado no se normaliza.
+  Evita Cloud Scheduler y un permiso nuevo para la cuenta de despliegue.
+- **`enviarRespuesta` no dispara webhooks.** Se mantiene el comportamiento previo: el webhook sale
+  por cierre de ciclo y por reporte, desde el panel.
+- **Suspensión antigua.** `usuarios.activo === false` se migra a una organización `suspendida`;
+  los botones Suspender/Reactivar del panel usan `cambiarEstadoSuscripcion`.
+- **Membresía por puntero.** `usuarios/{uid}.orgId` apunta a la org y
+  `organizaciones/{orgId}/miembros/{uid}` lo confirma (rol `dueno`); los claims se derivan de
+  ambos. No se usa consulta `collectionGroup` ni su índice.
+- **El super_admin no crea contenido en otras organizaciones.** Puede leer, editar y borrar en
+  cualquier org (sin sujeción a estados), pero crear requiere ser miembro de la org, según la
+  decisión del diseño.
+- **Solo lectura también desactiva los borrados en el panel**, no solo las altas y ediciones.
+- **`workspaces/{orgId}` se limpia en la migración.** `migrarOrganizaciones` quita los campos fuera
+  de la lista cerrada; un `webhookUrl` https pasa a `workspaces_privado/{orgId}` y se descarta si
+  no es https o si ya existía uno allí.
+- **Smoke** (`npm run smoke:organizaciones`): en el emulador de Functions el token App Check se
+  decodifica sin verificar firma, así que el smoke manda un JWT sin firmar; sin cabecera la
+  llamada se rechaza. En el emulador `admin.firestore.FieldValue/Timestamp` son `undefined`;
+  `functions/index.js` los importa de `firebase-admin/firestore`.
