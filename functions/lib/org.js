@@ -70,4 +70,20 @@ async function assertTeamInOrg(db, context, teamId, { escribir = true } = {}) {
   return team;
 }
 
-module.exports = { claimsPara, crearOrganizacion, contextoOrg, assertTeamInOrg };
+// Idempotente: siempre fija el acceso de cada miembro según `suspendida`, sin depender
+// de la transición, para que un reintento converja tras un fallo parcial.
+async function sincronizarAccesoMiembros(db, auth, orgId, suspendida) {
+  const miembros = await db.collection('organizaciones').doc(orgId).collection('miembros').get();
+  const fallidos = [];
+  for (const m of miembros.docs) {
+    try {
+      await auth.updateUser(m.id, { disabled: suspendida });
+      if (suspendida) await auth.revokeRefreshTokens(m.id);
+    } catch (e) {
+      if (!e || e.code !== 'auth/user-not-found') fallidos.push(m.id);
+    }
+  }
+  return { fallidos };
+}
+
+module.exports = { claimsPara, crearOrganizacion, contextoOrg, assertTeamInOrg, sincronizarAccesoMiembros };

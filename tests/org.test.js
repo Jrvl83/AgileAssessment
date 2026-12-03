@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { claimsPara, crearOrganizacion, contextoOrg, assertTeamInOrg } = require('../functions/lib/org.js');
+const { claimsPara, crearOrganizacion, contextoOrg, assertTeamInOrg, sincronizarAccesoMiembros } = require('../functions/lib/org.js');
 
 // db falso: store = { 'col/id': data }
 function fakeDb(store = {}) {
@@ -11,7 +11,14 @@ function fakeDb(store = {}) {
     path,
     id: path.split('/').pop(),
     get: async () => ({ exists: path in store, data: () => store[path] }),
-    collection: (c) => ({ doc: (i) => ref(`${path}/${c}/${i}`) }),
+    collection: (c) => ({
+      doc: (i) => ref(`${path}/${c}/${i}`),
+      get: async () => ({
+        docs: Object.keys(store)
+          .filter((k) => k.startsWith(`${path}/${c}/`) && !k.slice(path.length + c.length + 2).includes('/'))
+          .map((k) => ({ id: k.split('/').pop(), data: () => store[k] })),
+      }),
+    }),
   });
   return {
     writes,
@@ -117,5 +124,43 @@ describe('assertTeamInOrg', () => {
     const db = fakeDb({ ...base, 'organizaciones/o1': susc('vencida') });
     expect(await code(assertTeamInOrg(db, ctx({ orgId: 'o1' }), 't1'))).toBe('permission-denied');
     expect((await assertTeamInOrg(db, ctx({ orgId: 'o1' }), 't1', { escribir: false })).orgId).toBe('o1');
+  });
+});
+
+describe('sincronizarAccesoMiembros', () => {
+  const miembros = { 'organizaciones/o1/miembros/a': { uid: 'a' }, 'organizaciones/o1/miembros/b': { uid: 'b' }, 'organizaciones/o1/miembros/c': { uid: 'c' } };
+  const fakeAuth = (fallaEn = []) => {
+    const calls = { upd: [], rev: [] };
+    return {
+      calls,
+      updateUser: async (uid, p) => { if (fallaEn.includes(uid)) throw new Error('boom'); calls.upd.push([uid, p]); },
+      revokeRefreshTokens: async (uid) => { calls.rev.push(uid); },
+    };
+  };
+  it('suspender: deshabilita y revoca a todos', async () => {
+    const a = fakeAuth();
+    const r = await sincronizarAccesoMiembros(fakeDb(miembros), a, 'o1', true);
+    expect(r).toEqual({ fallidos: [] });
+    expect(a.calls.upd.map((x) => x[0]).sort()).toEqual(['a', 'b', 'c']);
+    expect(a.calls.upd.every((x) => x[1].disabled === true)).toBe(true);
+    expect(a.calls.rev.sort()).toEqual(['a', 'b', 'c']);
+  });
+  it('un fallo no detiene a los demás y se lista', async () => {
+    const a = fakeAuth(['b']);
+    const r = await sincronizarAccesoMiembros(fakeDb(miembros), a, 'o1', true);
+    expect(r).toEqual({ fallidos: ['b'] });
+    expect(a.calls.upd.map((x) => x[0]).sort()).toEqual(['a', 'c']);
+    expect(a.calls.rev.sort()).toEqual(['a', 'c']);
+  });
+  it('reactivar siempre pone disabled:false en todos (convergencia al reintentar)', async () => {
+    const a = fakeAuth();
+    await sincronizarAccesoMiembros(fakeDb(miembros), a, 'o1', false);
+    expect(a.calls.upd.map((x) => x[1].disabled)).toEqual([false, false, false]);
+    expect(a.calls.rev).toEqual([]);
+  });
+  it('usuario inexistente en Auth no cuenta como fallo', async () => {
+    const a = fakeAuth();
+    a.updateUser = async (uid) => { if (uid === 'a') { const e = new Error('x'); e.code = 'auth/user-not-found'; throw e; } };
+    expect(await sincronizarAccesoMiembros(fakeDb(miembros), a, 'o1', true)).toEqual({ fallidos: [] });
   });
 });

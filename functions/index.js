@@ -29,7 +29,7 @@ async function writeAudit({ accion, realizadoPor, detalles, severity }) {
 const { DIMS: DIMS_CFG, SECTIONS: SECTIONS_CFG } = require('./assessment-config');
 
 const { getLevel } = require('./lib/publicacion');
-const { claimsPara, crearOrganizacion, contextoOrg, assertTeamInOrg } = require('./lib/org'); // eslint-disable-line no-unused-vars
+const { claimsPara, crearOrganizacion, contextoOrg, assertTeamInOrg, sincronizarAccesoMiembros } = require('./lib/org'); // eslint-disable-line no-unused-vars
 const { nuevaSuscripcion } = require('./lib/suscripcion');
 
 // ── Guard: verifica que el llamador sea super_admin ───────────────
@@ -198,30 +198,21 @@ exports.cambiarEstadoSuscripcion = functions.https.onCall(async (data, context) 
   const antes = snap.data().suscripcion || null;
   await orgRef.update({ suscripcion: nueva });
 
-  const eraSuspendida = !!antes && antes.estado === 'suspendida';
   const ahoraSuspendida = estado === 'suspendida';
-  if (eraSuspendida !== ahoraSuspendida) {
-    const miembros = await orgRef.collection('miembros').get();
-    for (const m of miembros.docs) {
-      try {
-        await auth.updateUser(m.id, { disabled: ahoraSuspendida });
-        if (ahoraSuspendida) await auth.revokeRefreshTokens(m.id);
-      } catch (e) {
-        if (e.code !== 'auth/user-not-found') {
-          logger.error('cambiarEstadoSuscripcion.authFailed', { orgId, uid: m.id, error: e.message });
-          throw new functions.https.HttpsError('internal', 'Error al actualizar una cuenta.');
-        }
-      }
-    }
-  }
+  const { fallidos } = await sincronizarAccesoMiembros(db, auth, orgId, ahoraSuspendida);
 
   const plano = (s) => (s ? { estado: s.estado, venceEn: s.venceEn && s.venceEn.toMillis ? s.venceEn.toMillis() : (s.venceEn ?? null), origen: s.origen || null } : null);
   await writeAudit({
     accion: 'suscripcion.changed',
     realizadoPor: callerUid,
-    detalles: { orgId, antes: plano(antes), despues: { estado, venceEn, origen: 'manual' } },
-    severity: ahoraSuspendida ? 'warn' : 'info',
+    detalles: { orgId, antes: plano(antes), despues: { estado, venceEn, origen: 'manual' }, ...(fallidos.length ? { fallidos } : {}) },
+    severity: ahoraSuspendida || fallidos.length ? 'warn' : 'info',
   });
+
+  if (fallidos.length) {
+    logger.error('cambiarEstadoSuscripcion.authFailed', { orgId, fallidos });
+    throw new functions.https.HttpsError('internal', 'El estado se guardó, pero no se pudo actualizar el acceso de algunas cuentas. Vuelve a aplicar el cambio.');
+  }
 
   return { orgId, estado, venceEn };
 });
