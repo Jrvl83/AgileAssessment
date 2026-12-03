@@ -1,6 +1,8 @@
 const functions = require('firebase-functions/v1');
 const logger = require('firebase-functions/logger');
 const admin = require('firebase-admin');
+// FieldValue/Timestamp desde el submódulo: en el emulador de Functions admin.firestore.FieldValue es undefined.
+const { FieldValue, Timestamp } = require('firebase-admin/firestore');
 const { postWebhook } = require('./lib/safe-webhook');
 
 admin.initializeApp();
@@ -19,7 +21,7 @@ async function writeAudit({ accion, realizadoPor, detalles, severity }) {
       realizadoPor: realizadoPor || null,
       detalles: detalles || {},
       severity: severity || 'info',
-      timestamp: admin.firestore.FieldValue.serverTimestamp(),
+      timestamp: FieldValue.serverTimestamp(),
     });
   } catch (e) {
     logger.error('auditLog.write.failed', { accion, error: e.message });
@@ -78,7 +80,7 @@ exports.createWorkspaceAdmin = functions.https.onCall(async (data, context) => {
     email,
     role: 'admin',
     activo: true,
-    creadoEn: admin.firestore.FieldValue.serverTimestamp(),
+    creadoEn: FieldValue.serverTimestamp(),
   });
 
   // Organización propia (id aleatorio) + miembro dueño + puntero usuarios.orgId
@@ -184,7 +186,7 @@ exports.cambiarEstadoSuscripcion = functions.https.onCall(async (data, context) 
   try {
     nueva = nuevaSuscripcion({
       estado,
-      venceEn: venceEn === null ? null : admin.firestore.Timestamp.fromMillis(venceEn),
+      venceEn: venceEn === null ? null : Timestamp.fromMillis(venceEn),
       origen: 'manual',
       por: callerUid,
     });
@@ -625,7 +627,6 @@ exports.runSecurityMigration = functions
   .https.onCall(async (data, context) => {
     await assertSuperAdmin(context);
     const { responsePatch, analysisPatch, planPatch, webhookPatch } = require('./lib/migration');
-    const FieldValue = admin.firestore.FieldValue;
     const counts = { respuestas: 0, planes: 0, analisis: 0, webhooks: 0, huerfanos: 0 };
 
     let batch = db.batch();
