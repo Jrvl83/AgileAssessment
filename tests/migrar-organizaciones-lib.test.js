@@ -130,4 +130,27 @@ describe('migrarOrganizaciones', () => {
     expect(db.store.get('equipos/t9').orgId).toBe('sa');
     expect(auth.claims.sa).toEqual({ orgId: 'sa', rol: 'dueno', superAdmin: true });
   });
+
+  it('respeta la org existente de un coach cuyo orgId no es su uid', async () => {
+    const s = seed();
+    s['usuarios/c3'] = { role: 'admin', email: 'c@x.com', orgId: 'org-xyz' };
+    s['organizaciones/org-xyz'] = { nombre: 'Real', suscripcion: { estado: 'suspendida', marca: 'keep' } };
+    s['organizaciones/org-xyz/miembros/c3'] = { uid: 'c3', rol: 'dueno' };
+    s['equipos/t3'] = { ownerId: 'c3' };
+    s['ciclos/k3'] = { ownerId: 'c3', equipoId: 't3' };
+    const db = fakeDb(s);
+    const auth = mkAuth();
+    await migrarOrganizaciones(db, auth, { portalService });
+    expect(db.store.get('usuarios/c3').orgId).toBe('org-xyz');
+    expect(db.store.get('organizaciones/org-xyz')).toEqual({ nombre: 'Real', suscripcion: { estado: 'suspendida', marca: 'keep' } });
+    expect(db.store.has('organizaciones/c3')).toBe(false);
+    expect(db.store.get('equipos/t3').orgId).toBe('org-xyz');
+    expect(db.store.get('ciclos/k3').orgId).toBe('org-xyz');
+    expect(auth.claims.c3).toEqual({ orgId: 'org-xyz', rol: 'dueno' });
+    const r = await migrarOrganizaciones(db, auth, { portalService });
+    for (const k of ['organizaciones', 'equipos', 'ciclos', 'respuestas', 'planes', 'analisis_ia', 'reportes', 'portales', 'workspacesLimpiados']) {
+      expect(r[k], k).toBe(0);
+    }
+    expect(db.store.has('organizaciones/c3')).toBe(false);
+  });
 });

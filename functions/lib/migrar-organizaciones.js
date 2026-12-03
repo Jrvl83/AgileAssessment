@@ -46,6 +46,16 @@ async function migrarOrganizaciones(db, auth, { portalService, logger } = {}) {
     const data = u.data();
     const migra = data.role === 'admin' || (data.role === 'super_admin' && ownerIds.has(u.id));
     if (!migra) continue;
+    // Si el coach ya pertenece a una org real (p. ej. creado por createWorkspaceAdmin), se respeta.
+    let existente = null;
+    if (typeof data.orgId === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(data.orgId)) {
+      const m = await db.collection('organizaciones').doc(data.orgId).collection('miembros').doc(u.id).get();
+      if (m.exists) existente = data.orgId;
+    }
+    if (existente) {
+      ownerToOrg[u.id] = existente;
+      continue;
+    }
     ownerToOrg[u.id] = u.id;
     const { orgId, estado } = orgParaUsuario(u.id, data);
     const nombre = data.nombre || data.email || u.id;
