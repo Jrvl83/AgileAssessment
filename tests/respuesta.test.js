@@ -93,4 +93,34 @@ describe('validarYConstruir', () => {
     expect(validarYConstruir(input, ctx).doc.teamType).toBe('knowledge');
     expect(() => validarYConstruir({ ...input, answers: { [`tecnico_${n}`]: 1 } }, ctx)).toThrow(RespuestaInvalida);
   });
+  describe('entradas hostiles', () => {
+    const c = { ...ctx, customQuestions: cq, healthEnabled: true };
+    const hostil = (parcial) => () => validarYConstruir({ ...base, ...parcial }, c);
+    it('claves __proto__ y constructor en answers/customAnswers/comments', () => {
+      for (const campo of ['answers', 'customAnswers', 'comments', 'healthAnswers']) {
+        expect(hostil({ [campo]: JSON.parse('{"__proto__": 1}') }), campo).toThrow(RespuestaInvalida);
+        expect(hostil({ [campo]: JSON.parse('{"constructor": 1}') }), campo).toThrow(RespuestaInvalida);
+        expect(hostil({ [campo]: JSON.parse('{"__proto__": {"x": 1}}') }), campo).toThrow(RespuestaInvalida);
+      }
+    });
+    it('arrays como mapas', () => {
+      for (const campo of ['answers', 'customAnswers', 'comments', 'healthAnswers']) {
+        expect(hostil({ [campo]: [1, 2] }), campo).toThrow(RespuestaInvalida);
+      }
+    });
+    it('más de 100 claves', () => {
+      const m = {};
+      for (let i = 0; i < 101; i++) m[`eventos_${i}`] = 1;
+      expect(hostil({ answers: m })).toThrow(RespuestaInvalida);
+    });
+    it('puntajes NaN, string o decimales', () => {
+      for (const v of [NaN, '2', 1.5, Infinity, null, true]) {
+        expect(hostil({ answers: { eventos_0: v } }), String(v)).toThrow(RespuestaInvalida);
+        expect(hostil({ customAnswers: { cq_tecnico_1: v } }), String(v)).toThrow(RespuestaInvalida);
+      }
+    });
+    it('participante no string', () => {
+      for (const v of [123, {}, [], true]) expect(hostil({ participante: v }), String(v)).toThrow(RespuestaInvalida);
+    });
+  });
 });
