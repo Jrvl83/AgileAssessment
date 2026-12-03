@@ -168,7 +168,7 @@ function semilla() {
     'limites/ficha_legacy_cHuerf': { n: 1 },
     'limites/ip_abcdef': { n: 1 },
     'auditLog/l1': { accion: 'workspace_admin.created', realizadoPor: 'sa', detalles: { uid: 'u1', email: 'u1@x.com', nombre: 'U1', orgId: 'o1' } },
-    'auditLog/l2': { accion: 'workspace_admin.created', realizadoPor: 'sa', detalles: { uid: 'u2', email: 'u2@x.com' } },
+    'auditLog/l2': { accion: 'workspace_admin.created', realizadoPor: 'sa', detalles: { uid: 'u2', email: 'u2@x.com', nombre: 'U2' } },
     'auditLog/l3': { accion: 'cuenta.eliminacion_solicitada', realizadoPor: 'u1', detalles: { orgId: 'o1', borrarEn: 5 } },
     'auditLog/l4': { accion: 'workspace_admin.created', realizadoPor: 'sa', detalles: { uid: 'u9', email: 'u9@x.com', orgId: 'o2' } },
   };
@@ -259,8 +259,8 @@ describe('purgarOrg', () => {
     expect(db.store.get('limites/ficha_legacy_cHuerf')).toEqual({ n: 1 });
 
     // auditLog: se conserva, email sustituido solo en los de la org.
-    expect(db.store.get('auditLog/l1').detalles).toEqual({ uid: 'u1', email: '[eliminado]', nombre: 'U1', orgId: 'o1' });
-    expect(db.store.get('auditLog/l2').detalles).toEqual({ uid: 'u2', email: '[eliminado]' });
+    expect(db.store.get('auditLog/l1').detalles).toEqual({ uid: 'u1', email: '[eliminado]', nombre: '[eliminado]', orgId: 'o1' });
+    expect(db.store.get('auditLog/l2').detalles).toEqual({ uid: 'u2', email: '[eliminado]', nombre: '[eliminado]' });
     expect(db.store.get('auditLog/l3').detalles).toEqual({ orgId: 'o1', borrarEn: 5 });
     expect(db.store.get('auditLog/l4').detalles.email).toBe('u9@x.com');
 

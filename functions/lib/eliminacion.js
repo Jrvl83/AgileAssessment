@@ -35,13 +35,14 @@ async function solicitarEliminacion(db, { uid, token, ahoraMs }) {
   });
 }
 
-async function restaurarCuenta(db, { orgId, por }) {
+async function restaurarCuenta(db, { orgId, por, ahoraMs = Date.now() }) {
   if (!validId(orgId)) throw new Error('sin-eliminacion');
   await db.runTransaction(async (tx) => {
     const orgRef = db.collection('organizaciones').doc(orgId);
     const snap = await tx.get(orgRef);
     const org = snap.exists ? snap.data() : null;
     if (!eliminacionPendiente(org)) throw new Error('sin-eliminacion');
+    if (org.eliminacion.purga || org.eliminacion.borrarEn <= ahoraMs) throw new Error('purga-iniciada');
     tx.update(orgRef, {
       suscripcion: { ...org.eliminacion.estadoPrevio, actualizadoEn: FieldValue.serverTimestamp(), actualizadoPor: por },
       eliminacion: FieldValue.delete(),

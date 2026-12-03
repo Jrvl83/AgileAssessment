@@ -86,7 +86,7 @@ describe('restaurarCuenta', () => {
     const previa = { estado: 'prueba', venceEn: AHORA + 1000, origen: 'manual', por: 'sistema' };
     const db = escenario(previa);
     await pedir(db);
-    await restaurarCuenta(db, { orgId: 'o1', por: 'admin1' });
+    await restaurarCuenta(db, { orgId: 'o1', por: 'admin1', ahoraMs: AHORA });
     const o = db.store['organizaciones/o1'];
     expect(o.eliminacion).toBeUndefined();
     expect(o.suscripcion).toMatchObject(previa);
@@ -96,6 +96,23 @@ describe('restaurarCuenta', () => {
   it('sin eliminacion → sin-eliminacion', async () => {
     expect(await err(restaurarCuenta(escenario(), { orgId: 'o1', por: 'a' }))).toBe('sin-eliminacion');
     expect(await err(restaurarCuenta(fakeDb(), { orgId: 'o1', por: 'a' }))).toBe('sin-eliminacion');
+  });
+  it('purga-iniciada si borrarEn ya pasó o la purga comenzó', async () => {
+    const db = escenario();
+    await pedir(db);
+    const borrarEn = db.store['organizaciones/o1'].eliminacion.borrarEn;
+    expect(await err(restaurarCuenta(db, { orgId: 'o1', por: 'a', ahoraMs: borrarEn }))).toBe('purga-iniciada');
+    expect(await err(restaurarCuenta(db, { orgId: 'o1', por: 'a', ahoraMs: borrarEn + 1 }))).toBe('purga-iniciada');
+    expect(db.store['organizaciones/o1'].eliminacion).toBeDefined();
+    db.store['organizaciones/o1'].eliminacion.purga = { iniciadaEn: AHORA };
+    expect(await err(restaurarCuenta(db, { orgId: 'o1', por: 'a', ahoraMs: AHORA }))).toBe('purga-iniciada');
+    expect(db.store['organizaciones/o1'].eliminacion).toBeDefined();
+  });
+  it('dentro de la gracia restaura con ahoraMs', async () => {
+    const db = escenario();
+    await pedir(db);
+    await restaurarCuenta(db, { orgId: 'o1', por: 'a', ahoraMs: AHORA + 1000 });
+    expect(db.store['organizaciones/o1'].eliminacion).toBeUndefined();
   });
 });
 

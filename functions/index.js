@@ -329,11 +329,20 @@ exports.restaurarCuenta = functions.https.onCall(async (data, context) => {
     throw new functions.https.HttpsError('invalid-argument', 'Organización inválida.');
   }
   try {
-    await eliminacionLib.restaurarCuenta(db, { orgId, por: callerUid });
+    await eliminacionLib.restaurarCuenta(db, { orgId, por: callerUid, ahoraMs: Date.now() });
   } catch (e) {
-    if (e && e.message === 'sin-eliminacion') throw new functions.https.HttpsError('failed-precondition', 'La cuenta no tiene una eliminación programada.');
-    logger.error('restaurarCuenta.failed', { orgId, error: e && e.message });
-    throw new functions.https.HttpsError('internal', 'Error interno.');
+    if (e && e.message === 'purga-iniciada') throw new functions.https.HttpsError('failed-precondition', 'La purga de esta cuenta ya comenzó; no se puede restaurar.');
+    if (e && e.message === 'sin-eliminacion') {
+      // Reintento tras un fallo al reactivar miembros: si la org ya está restaurada, solo se re-sincroniza el acceso.
+      const oSnap = await db.collection('organizaciones').doc(orgId).get();
+      const o = oSnap.exists ? oSnap.data() : null;
+      if (!o || estadoEfectivo(o, Date.now()) === 'suspendida') {
+        throw new functions.https.HttpsError('failed-precondition', 'La cuenta no tiene una eliminación programada.');
+      }
+    } else {
+      logger.error('restaurarCuenta.failed', { orgId, error: e && e.message });
+      throw new functions.https.HttpsError('internal', 'Error interno.');
+    }
   }
   const { fallidos } = await sincronizarAccesoMiembros(db, auth, orgId, false);
   await writeAudit({

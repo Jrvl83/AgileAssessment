@@ -175,13 +175,14 @@ async function purgarOrg(db, auth, orgId, { log = () => {}, ahoraMs = Date.now()
   const entradas = new Map();
   (await docsDe(audit.where('detalles.orgId', '==', orgId))).forEach((d) => entradas.set(d.ref.path, d));
   (await docsIn(audit, 'detalles.uid', borrables)).forEach((d) => entradas.set(d.ref.path, d));
-  const conEmail = [...entradas.values()].filter((d) => {
-    const e = ((d.data() || {}).detalles || {}).email;
-    return typeof e === 'string' && e !== ANONIMO;
+  const campos = (d) => ['email', 'nombre'].filter((k) => {
+    const v = ((d.data() || {}).detalles || {})[k];
+    return typeof v === 'string' && v !== ANONIMO;
   });
+  const conEmail = [...entradas.values()].filter((d) => campos(d).length > 0);
   for (const parte of trozos(conEmail, LOTE)) {
     const batch = db.batch();
-    parte.forEach((d) => batch.update(d.ref, { 'detalles.email': ANONIMO }));
+    parte.forEach((d) => batch.update(d.ref, Object.fromEntries(campos(d).map((k) => [`detalles.${k}`, ANONIMO]))));
     await batch.commit();
   }
   log('purga.paso', { orgId, paso: 7, anonimizados: conEmail.length });
