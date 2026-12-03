@@ -34,6 +34,7 @@ const { getLevel } = require('./lib/publicacion');
 const { claimsPara, crearOrganizacion, contextoOrg, assertTeamInOrg, sincronizarAccesoMiembros } = require('./lib/org'); // eslint-disable-line no-unused-vars
 const { nuevaSuscripcion, estadoEfectivo } = require('./lib/suscripcion');
 const ia = require('./lib/ia');
+const eliminacionLib = require('./lib/eliminacion');
 const { VERSION_CONSENTIMIENTO_IA } = require('./legal-config.cjs');
 
 // ── Guard: verifica que el llamador sea super_admin ───────────────
@@ -112,6 +113,16 @@ exports.deleteWorkspaceAdmin = functions.https.onCall(async (data, context) => {
   }
 
   logger.info('deleteWorkspaceAdmin.start', { callerUid, targetUid: uid });
+
+  // Cuenta con eliminación programada: no se borra desde aquí (antes de tocar Auth).
+  const uPrev = await db.collection('usuarios').doc(uid).get();
+  const orgPrev = uPrev.exists ? uPrev.data().orgId : null;
+  if (typeof orgPrev === 'string' && orgPrev) {
+    const oPrev = await db.collection('organizaciones').doc(orgPrev).get();
+    if (oPrev.exists && eliminacionLib.eliminacionPendiente(oPrev.data())) {
+      throw new functions.https.HttpsError('failed-precondition', 'La cuenta ya está programada para borrado.');
+    }
+  }
 
   // Eliminar de Firebase Auth
   try {
@@ -238,6 +249,9 @@ exports.cambiarEstadoSuscripcion = functions.https.onCall(async (data, context) 
   const orgRef = db.collection('organizaciones').doc(orgId);
   const snap = await orgRef.get();
   if (!snap.exists) throw new functions.https.HttpsError('not-found', 'Organización no encontrada.');
+  if (eliminacionLib.eliminacionPendiente(snap.data())) {
+    throw new functions.https.HttpsError('failed-precondition', 'La cuenta tiene una eliminación programada: usa Restaurar.');
+  }
 
   let nueva;
   try {
@@ -274,6 +288,63 @@ exports.cambiarEstadoSuscripcion = functions.https.onCall(async (data, context) 
   }
 
   return { orgId, estado, venceEn };
+});
+
+// ── solicitarEliminacion / restaurarCuenta ───────────────────────
+// El dueño pide borrar su cuenta (gracia de 30 días, org suspendida); solo super_admin la restaura.
+exports.solicitarEliminacion = functions.https.onCall(async (data, context) => {
+  if (!context.auth) throw new functions.https.HttpsError('unauthenticated', 'No autenticado.');
+  const uid = context.auth.uid;
+  let res;
+  try {
+    res = await eliminacionLib.solicitarEliminacion(db, { uid, token: context.auth.token, ahoraMs: Date.now() });
+  } catch (e) {
+    const m = e && e.message;
+    if (m === 'sin-permiso') throw new functions.https.HttpsError('permission-denied', 'Solo el dueño de la cuenta puede eliminarla.');
+    if (m === 'super-admin') throw new functions.https.HttpsError('permission-denied', 'Una cuenta de super admin no se puede eliminar.');
+    if (m === 'reauth') throw new functions.https.HttpsError('failed-precondition', 'Confirma tu contraseña para continuar.', { motivo: 'reauth' });
+    if (m === 'suspendida') throw new functions.https.HttpsError('failed-precondition', 'La cuenta está suspendida.');
+    if (m === 'ya-solicitada') throw new functions.https.HttpsError('failed-precondition', 'La cuenta ya está programada para borrado.');
+    logger.error('solicitarEliminacion.failed', { uid, error: m });
+    throw new functions.https.HttpsError('internal', 'Error interno.');
+  }
+  const { fallidos } = await sincronizarAccesoMiembros(db, auth, res.orgId, true);
+  await writeAudit({
+    accion: 'cuenta.eliminacion_solicitada',
+    realizadoPor: uid,
+    detalles: { orgId: res.orgId, borrarEn: res.borrarEn, ...(fallidos.length ? { fallidos } : {}) },
+    severity: 'warn',
+  });
+  if (fallidos.length) logger.error('solicitarEliminacion.authFailed', { orgId: res.orgId, fallidos });
+  return { borrarEn: res.borrarEn };
+});
+
+exports.restaurarCuenta = functions.https.onCall(async (data, context) => {
+  await assertSuperAdmin(context);
+  const callerUid = context.auth.uid;
+  const orgId = data && data.orgId;
+  if (typeof orgId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(orgId)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Organización inválida.');
+  }
+  try {
+    await eliminacionLib.restaurarCuenta(db, { orgId, por: callerUid });
+  } catch (e) {
+    if (e && e.message === 'sin-eliminacion') throw new functions.https.HttpsError('failed-precondition', 'La cuenta no tiene una eliminación programada.');
+    logger.error('restaurarCuenta.failed', { orgId, error: e && e.message });
+    throw new functions.https.HttpsError('internal', 'Error interno.');
+  }
+  const { fallidos } = await sincronizarAccesoMiembros(db, auth, orgId, false);
+  await writeAudit({
+    accion: 'cuenta.restaurada',
+    realizadoPor: callerUid,
+    detalles: { orgId, ...(fallidos.length ? { fallidos } : {}) },
+    severity: fallidos.length ? 'warn' : 'info',
+  });
+  if (fallidos.length) {
+    logger.error('restaurarCuenta.authFailed', { orgId, fallidos });
+    throw new functions.https.HttpsError('internal', 'La cuenta se restauró, pero no se pudo reactivar el acceso de algunas cuentas. Vuelve a intentarlo.');
+  }
+  return { orgId };
 });
 
 // ── getWebhookUrl ───────────────────────────────────────────────
