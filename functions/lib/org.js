@@ -1,0 +1,73 @@
+'use strict';
+// Organizaciones, claims de sesión y guardas por organización.
+const functions = require('firebase-functions/v1');
+const { FieldValue } = require('firebase-admin/firestore');
+const { estadoEfectivo, esEscribible, esLegible, nuevaSuscripcion } = require('./suscripcion');
+
+const { HttpsError } = functions.https;
+
+const validId = (v) => typeof v === 'string' && v.length > 0 && v.length <= 128;
+
+// Claims de sesión de un usuario. Solo se derivan de datos escritos por el servidor:
+// usuarios/{uid}.orgId (puntero) confirmado por organizaciones/{orgId}/miembros/{uid}.
+async function claimsPara(db, uid) {
+  const uSnap = await db.collection('usuarios').doc(uid).get();
+  const u = uSnap.exists ? uSnap.data() : {};
+  const claims = {};
+  if (validId(u.orgId)) {
+    const m = await db.collection('organizaciones').doc(u.orgId).collection('miembros').doc(uid).get();
+    if (m.exists && m.data().rol === 'dueno') {
+      claims.orgId = u.orgId;
+      claims.rol = 'dueno';
+    }
+  }
+  if (u.role === 'super_admin') claims.superAdmin = true;
+  if (!claims.orgId && !claims.superAdmin) throw new Error('sin-organizacion');
+  return claims;
+}
+
+async function crearOrganizacion(db, { orgId, nombre, uid, email, por, estado = 'activa', venceEn = null }) {
+  const batch = db.batch();
+  batch.set(db.collection('organizaciones').doc(orgId), {
+    nombre,
+    creadoEn: FieldValue.serverTimestamp(),
+    suscripcion: nuevaSuscripcion({ estado, venceEn, origen: 'manual', por }),
+  });
+  batch.set(db.collection('organizaciones').doc(orgId).collection('miembros').doc(uid), {
+    uid, rol: 'dueno', email, nombre, creadoEn: FieldValue.serverTimestamp(),
+  });
+  batch.set(db.collection('usuarios').doc(uid), { orgId }, { merge: true });
+  await batch.commit();
+  return orgId;
+}
+
+async function contextoOrg(db, context, { escribir }) {
+  if (!context || !context.auth) throw new HttpsError('unauthenticated', 'No autenticado.');
+  const uid = context.auth.uid;
+  const token = context.auth.token || {};
+  if (token.superAdmin === true) {
+    return { orgId: token.orgId || null, uid, superAdmin: true, estado: null };
+  }
+  const denegado = () => new HttpsError('permission-denied', 'Tu suscripción no está activa.');
+  if (!validId(token.orgId)) throw new HttpsError('permission-denied', 'No tienes permiso.');
+  const snap = await db.collection('organizaciones').doc(token.orgId).get();
+  const estado = estadoEfectivo(snap.exists ? snap.data() : null, Date.now());
+  if (!esLegible(estado) || (escribir && !esEscribible(estado))) throw denegado();
+  return { orgId: token.orgId, uid, superAdmin: false, estado };
+}
+
+// Devuelve el equipo si es de la org del llamador (o es super_admin).
+async function assertTeamInOrg(db, context, teamId, { escribir = true } = {}) {
+  const ctx = await contextoOrg(db, context, { escribir });
+  if (!validId(teamId)) throw new HttpsError('invalid-argument', 'Equipo inválido.');
+  const snap = await db.collection('equipos').doc(teamId).get();
+  const team = snap.exists ? snap.data() : null;
+  if (!ctx.superAdmin && (!team || team.orgId !== ctx.orgId)) {
+    // Mismo error si el equipo no existe o es ajeno: no revela existencia.
+    throw new HttpsError('permission-denied', 'No tienes permiso sobre este equipo.');
+  }
+  if (!team) throw new HttpsError('not-found', 'Equipo no encontrado.');
+  return team;
+}
+
+module.exports = { claimsPara, crearOrganizacion, contextoOrg, assertTeamInOrg };

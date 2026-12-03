@@ -29,6 +29,8 @@ async function writeAudit({ accion, realizadoPor, detalles, severity }) {
 const { DIMS: DIMS_CFG, SECTIONS: SECTIONS_CFG } = require('./assessment-config');
 
 const { getLevel } = require('./lib/publicacion');
+const { claimsPara, crearOrganizacion, contextoOrg, assertTeamInOrg } = require('./lib/org'); // eslint-disable-line no-unused-vars
+const { nuevaSuscripcion } = require('./lib/suscripcion');
 
 // ── Guard: verifica que el llamador sea super_admin ───────────────
 async function assertSuperAdmin(context) {
@@ -79,13 +81,18 @@ exports.createWorkspaceAdmin = functions.https.onCall(async (data, context) => {
     creadoEn: admin.firestore.FieldValue.serverTimestamp(),
   });
 
+  // Organización propia (id aleatorio) + miembro dueño + puntero usuarios.orgId
+  const orgId = db.collection('organizaciones').doc().id;
+  await crearOrganizacion(db, { orgId, nombre, uid: userRecord.uid, email, por: callerUid });
+  await auth.setCustomUserClaims(userRecord.uid, { orgId, rol: 'dueno' });
+
   await writeAudit({
     accion: 'workspace_admin.created',
     realizadoPor: callerUid,
-    detalles: { uid: userRecord.uid, email, nombre },
+    detalles: { uid: userRecord.uid, email, nombre, orgId },
   });
 
-  return { uid: userRecord.uid, email };
+  return { uid: userRecord.uid, email, orgId };
 });
 
 // ── deleteWorkspaceAdmin ──────────────────────────────────────────
@@ -113,6 +120,16 @@ exports.deleteWorkspaceAdmin = functions.https.onCall(async (data, context) => {
     logger.warn('deleteWorkspaceAdmin.authUserNotFound', { callerUid, targetUid: uid });
   }
 
+  // Membresía y organización (los datos de clientes NO se borran aquí).
+  const uDoc = await db.collection('usuarios').doc(uid).get();
+  const orgId = uDoc.exists ? uDoc.data().orgId : null;
+  if (typeof orgId === 'string' && orgId) {
+    const miembros = db.collection('organizaciones').doc(orgId).collection('miembros');
+    await miembros.doc(uid).delete();
+    const resto = await miembros.limit(1).get();
+    if (resto.empty) await db.collection('organizaciones').doc(orgId).delete();
+  }
+
   // Eliminar documento de Firestore
   await db.collection('usuarios').doc(uid).delete();
 
@@ -124,6 +141,89 @@ exports.deleteWorkspaceAdmin = functions.https.onCall(async (data, context) => {
   });
 
   return { uid };
+});
+
+// ── sincronizarSesion ─────────────────────────────────────────────
+// Pone los custom claims del llamador, derivados solo de datos del servidor.
+exports.sincronizarSesion = functions.https.onCall(async (data, context) => {
+  if (!context.auth) {
+    throw new functions.https.HttpsError('unauthenticated', 'No autenticado.');
+  }
+  const uid = context.auth.uid;
+  let claims;
+  try {
+    claims = await claimsPara(db, uid);
+  } catch (e) {
+    if (e && e.message === 'sin-organizacion') {
+      throw new functions.https.HttpsError('failed-precondition', 'Tu cuenta se está actualizando, vuelve a intentarlo en unos minutos.');
+    }
+    logger.error('sincronizarSesion.failed', { uid, error: e && e.message });
+    throw new functions.https.HttpsError('internal', 'Error interno.');
+  }
+  await auth.setCustomUserClaims(uid, claims);
+  return claims;
+});
+
+// ── cambiarEstadoSuscripcion ──────────────────────────────────────
+// Solo super_admin. Suspender deshabilita y revoca a todos los miembros.
+exports.cambiarEstadoSuscripcion = functions.https.onCall(async (data, context) => {
+  await assertSuperAdmin(context);
+  const callerUid = context.auth.uid;
+  const { orgId, estado, venceEn = null } = data || {};
+  if (typeof orgId !== 'string' || !orgId || orgId.length > 128) {
+    throw new functions.https.HttpsError('invalid-argument', 'Organización inválida.');
+  }
+  if (venceEn !== null && !(typeof venceEn === 'number' && Number.isFinite(venceEn))) {
+    throw new functions.https.HttpsError('invalid-argument', 'Fecha de vencimiento inválida.');
+  }
+  const orgRef = db.collection('organizaciones').doc(orgId);
+  const snap = await orgRef.get();
+  if (!snap.exists) throw new functions.https.HttpsError('not-found', 'Organización no encontrada.');
+
+  let nueva;
+  try {
+    nueva = nuevaSuscripcion({
+      estado,
+      venceEn: venceEn === null ? null : admin.firestore.Timestamp.fromMillis(venceEn),
+      origen: 'manual',
+      por: callerUid,
+    });
+  } catch (e) {
+    if (e.message === 'estado-invalido' || e.message === 'vence-requerido') {
+      throw new functions.https.HttpsError('invalid-argument', e.message === 'estado-invalido' ? 'Estado inválido.' : 'La prueba requiere fecha de vencimiento.');
+    }
+    throw e;
+  }
+
+  const antes = snap.data().suscripcion || null;
+  await orgRef.update({ suscripcion: nueva });
+
+  const eraSuspendida = !!antes && antes.estado === 'suspendida';
+  const ahoraSuspendida = estado === 'suspendida';
+  if (eraSuspendida !== ahoraSuspendida) {
+    const miembros = await orgRef.collection('miembros').get();
+    for (const m of miembros.docs) {
+      try {
+        await auth.updateUser(m.id, { disabled: ahoraSuspendida });
+        if (ahoraSuspendida) await auth.revokeRefreshTokens(m.id);
+      } catch (e) {
+        if (e.code !== 'auth/user-not-found') {
+          logger.error('cambiarEstadoSuscripcion.authFailed', { orgId, uid: m.id, error: e.message });
+          throw new functions.https.HttpsError('internal', 'Error al actualizar una cuenta.');
+        }
+      }
+    }
+  }
+
+  const plano = (s) => (s ? { estado: s.estado, venceEn: s.venceEn && s.venceEn.toMillis ? s.venceEn.toMillis() : (s.venceEn ?? null), origen: s.origen || null } : null);
+  await writeAudit({
+    accion: 'suscripcion.changed',
+    realizadoPor: callerUid,
+    detalles: { orgId, antes: plano(antes), despues: { estado, venceEn, origen: 'manual' } },
+    severity: ahoraSuspendida ? 'warn' : 'info',
+  });
+
+  return { orgId, estado, venceEn };
 });
 
 // ── getWebhookUrl ───────────────────────────────────────────────

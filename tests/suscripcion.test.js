@@ -28,4 +28,9 @@ describe('suscripcion', () => {
     expect(s).toMatchObject({ estado: 'activa', venceEn: null, origen: 'manual', por: 'u' });
     expect(s.actualizadoEn).toBeDefined();
   });
+  it('nuevaSuscripcion exige origen valido y por', () => {
+    expect(() => nuevaSuscripcion({ estado: 'activa', origen: 'x', por: 'u' })).toThrow('origen-invalido');
+    expect(() => nuevaSuscripcion({ estado: 'activa' })).toThrow('por-requerido');
+    expect(() => nuevaSuscripcion({ estado: 'activa', por: '' })).toThrow('por-requerido');
+  });
 });

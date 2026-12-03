@@ -27,6 +27,8 @@ const esLegible = (estado) => estado !== 'suspendida';
 function nuevaSuscripcion({ estado, venceEn = null, origen = 'manual', por }) {
   if (!ESTADOS.includes(estado)) throw new Error('estado-invalido');
   if (estado === 'prueba' && venceEn == null) throw new Error('vence-requerido');
+  if (!ORIGENES.includes(origen)) throw new Error('origen-invalido');
+  if (typeof por !== 'string' || !por) throw new Error('por-requerido');
   return { estado, venceEn, origen, por, actualizadoEn: FieldValue.serverTimestamp() };
 }
 
