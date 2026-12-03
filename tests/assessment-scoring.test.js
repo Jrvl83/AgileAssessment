@@ -80,4 +80,8 @@ describe('buildResponseDoc', () => {
   it('teamType knowledge cuando responde No', () => {
     expect(buildResponseDoc({ ...base, teamTypeAnswer: 'No' }).teamType).toBe('knowledge');
   });
+
+  it('incluye cicloId cuando se pasa', () => {
+    expect(buildResponseDoc({ ...base, cicloId: 'c2' }).cicloId).toBe('c2');
+  });
 });

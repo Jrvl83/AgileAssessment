@@ -37,7 +37,7 @@
           @click="state.cycleFilter = c">{{ c }}</button>
         <button v-if="activeCycleObj" class="btn sm danger no-print"
           style="margin-left:auto;flex-shrink:0;"
-          :title="'Cierre formal del ciclo activo — sincroniza portales y registra el cierre'"
+          :title="'Cierre formal del ciclo activo. Publica los resultados a cada equipo después de la Retro.'"
           @click="showCloseCycleModal(activeCycleObj.id, activeCycleObj.name)">
           ⊘ Cerrar ciclo
         </button>

@@ -756,7 +756,7 @@ export function renderAnalysis() {
   const closeCycleBtn = activeCycleObj
     ? `<button class="btn sm danger no-print" style="margin-left:auto;flex-shrink:0;"
         onclick="showCloseCycleModal('${activeCycleObj.id}','${activeCycleObj.name.replace(/'/g, "\\'")}')"
-        title="Cierre formal del ciclo activo — sincroniza portales y registra el cierre">
+        title="Cierre formal del ciclo activo. Publica los resultados a cada equipo después de la Retro.">
         ⊘ Cerrar ciclo
       </button>`
     : '';
@@ -1844,10 +1844,6 @@ export function renderTeams() {
               const ownerLabel = ownerUser
                 ? `<span style="font-size:10px;background:var(--al-track);color:var(--al-ink);padding:1px 7px;border-radius:99px;margin-left:6px;">${ownerUser.nombre || ownerUser.email}</span>`
                 : '';
-              const hasPortal = !!(state.portals && state.portals[t.id]);
-              const portalBtn = hasPortal
-                ? `<button class="btn sm" onclick="showExistingPortal('${t.id}','${esc}')">Portal ↗</button>`
-                : `<button class="btn sm" onclick="createPortal('${t.id}')">+ Portal</button>`;
               return `<div class="team-row">
               <div class="team-row-name">${t.name}${ownerLabel}</div>
               <span class="team-count-badge">${count} respuesta${count !== 1 ? 's' : ''}</span>
@@ -1862,7 +1858,6 @@ export function renderTeams() {
               <div style="display:flex;gap:6px;">
                 <button class="btn sm" onclick="showQR('${t.id}','${esc}')">QR</button>
                 <button class="btn sm" onclick="openFacilitar('${t.id}')" title="Abrir modo facilitación para este equipo">Facilitar →</button>
-                ${portalBtn}
                 <button class="btn sm" onclick="toggleActive('${t.id}','${esc}',${t.active})">
                   ${t.active ? 'Desactivar' : 'Activar'}
                 </button>
@@ -1927,41 +1922,6 @@ export function renderTeams() {
       <p style="font-size:11px;color:var(--al-ink-3);margin-top:6px;">Guardado automáticamente. Si lo dejas vacío, no se muestra pantalla de briefing.</p>
     </div>`;
 
-  const portalEntries = state.portals ? Object.entries(state.portals) : [];
-  const portalsSection = portalEntries.length
-    ? `
-    <div class="section-card">
-      <div class="section-title">Portales de equipo activos</div>
-      <p style="font-size:12px;color:var(--al-ink-3);margin-bottom:14px;line-height:1.5;">Links permanentes para que el equipo vea sus resultados, evolución y plan de acción. Sin login ni controles de admin.</p>
-      <div class="team-list">
-        ${portalEntries
-          .map(([tid, p]) => {
-            const team = state.teams.find((t) => t.id === tid);
-            if (!team) return '';
-            const portalUrl = location.origin + '/equipo.html?t=' + p.token;
-            const escUrl = portalUrl.replace(/'/g, "\\'");
-            const escName = team.name.replace(/'/g, "\\'");
-            const updAt =
-              p.updatedAt instanceof Date
-                ? p.updatedAt
-                : p.updatedAt && p.updatedAt.toDate
-                  ? p.updatedAt.toDate()
-                  : null;
-            const updStr = updAt ? updAt.toLocaleDateString('es') : '—';
-            return `<div class="team-row">
-            <div class="team-row-name" style="font-size:13px;">${team.name}</div>
-            <span style="font-size:11px;color:var(--al-ink-3);">Actualizado: ${updStr}</span>
-            <div style="display:flex;gap:6px;">
-              <button class="btn sm" onclick="copyQRUrl('${escUrl}')">Copiar link</button>
-              <button class="btn sm" onclick="syncPortalAndRefresh('${tid}')">Sincronizar</button>
-              <button class="btn sm danger" onclick="revokePortal('${tid}','${escName}')">Revocar</button>
-            </div>
-          </div>`;
-          })
-          .join('')}
-      </div>
-    </div>`
-    : '';
 
   const now = new Date();
   const reportsSection = state.reports.length
@@ -1995,7 +1955,6 @@ export function renderTeams() {
   return (
     cyclesSection +
     reportsSection +
-    portalsSection +
     brandSection +
     briefingSection +
     addForm +
@@ -2170,12 +2129,6 @@ export function showPortalLink(url, teamName) {
   state.qrModal = { type: 'portal', url, teamName };
 }
 
-export function showExistingPortal(teamId, teamName) {
-  const portal = state.portals[teamId];
-  if (!portal) return;
-  showPortalLink(location.origin + '/equipo.html?t=' + portal.token, teamName);
-}
-
 // ── Modo facilitación ─────────────────────────────────────────────
 export function openFacilitar(tid) {
   const ciclo =
@@ -2184,9 +2137,23 @@ export function openFacilitar(tid) {
 }
 
 // ── QR Code ──────────────────────────────────────────────────────
-export function showQR(teamId, teamName) {
-  const url = window.location.origin + '/?workspaceId=' + state.currentUser.uid + '&equipoId=' + teamId;
-  state.qrModal = { type: 'qr', url, teamName };
+export async function showQR(teamId, teamName) {
+  let token = state.portals && state.portals[teamId] && state.portals[teamId].token;
+  if (!token) {
+    // El workspace es el dueño del equipo (super_admin abre equipos de otros coaches).
+    const team = state.teams.find((t) => t.id === teamId);
+    try {
+      const res = await fns.httpsCallable('resolverEnlaceEquipo')({
+        workspaceId: (team && team.ownerId) || state.currentUser.uid,
+        equipoId: teamId,
+      });
+      token = res.data.token;
+    } catch (err) {
+      toast((err && err.message) || 'No se pudo obtener el link del equipo');
+      return;
+    }
+  }
+  state.qrModal = { type: 'qr', url: window.location.origin + '/e/' + token, teamName };
 }
 
 export function closeQR() {
@@ -2496,7 +2463,7 @@ export function renderConfig() {
               onchange="saveAnonymityMode('${m.key}')"
               style="margin-top:2px;accent-color:var(--al-ink);flex-shrink:0;"/>
             <div>
-              <div style="font-size:13px;font-weight:600;color:${state.anonymityMode === m.key ? 'var(--al-ink)' : 'var(--al-ink)'};">${m.label}${m.key === 'full' ? ' <span style="font-size:10px;font-weight:500;background:var(--al-line);color:var(--al-ink-3);padding:1px 6px;border-radius:99px;">Por defecto</span>' : ''}</div>
+              <div style="font-size:13px;font-weight:600;color:${state.anonymityMode === m.key ? 'var(--al-ink)' : 'var(--al-ink)'};">${m.label}${m.key === 'nominal' ? ' <span style="font-size:10px;font-weight:500;background:var(--al-line);color:var(--al-ink-3);padding:1px 6px;border-radius:99px;">Por defecto</span>' : ''}</div>
               <div style="font-size:12px;color:var(--al-ink-2);margin-top:2px;">${m.desc}</div>
             </div>
           </label>`

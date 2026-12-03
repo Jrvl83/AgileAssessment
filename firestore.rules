@@ -66,15 +66,19 @@ service cloud.firestore {
     function optional(d, key, ok) {
       return !(key in d) || ok;
     }
+    function validResponseRefs(d, eq, ci) {
+      return eq.activo == true && eq.ownerId == d.ownerId
+        && ci.activo == true && ci.ownerId == d.ownerId && ci.nombre == d.ciclo;
+    }
     function validResponse(d) {
       return d.keys().hasOnly([
-          'equipoId', 'equipoNombre', 'ownerId', 'participante', 'rol', 'ciclo',
+          'equipoId', 'equipoNombre', 'ownerId', 'participante', 'rol', 'cicloId', 'ciclo',
           'tamanoEquipo', 'tiempoScrum', 'teamAge', 'teamSize', 'dedicatedPO', 'workMode', 'teamType',
           'scoreTotalPct', 'nivel', 'answers', 'comments', 'customAnswers', 'fecha',
           'scoreEventos', 'scoreBacklog', 'scoreDevTeam', 'scoreTransparencia', 'scoreTecnico', 'scoreCliente',
           'completionSeconds', 'flaggedFast', 'teamHealthScore', 'healthAnswers'])
-        && d.keys().hasAll(['equipoId', 'ownerId', 'rol', 'ciclo', 'answers', 'fecha', 'scoreTotalPct'])
-        && isShortString(d.equipoId) && isShortString(d.ownerId) && isShortString(d.ciclo)
+        && d.keys().hasAll(['equipoId', 'ownerId', 'rol', 'cicloId', 'ciclo', 'answers', 'fecha', 'scoreTotalPct'])
+        && isShortString(d.equipoId) && isShortString(d.ownerId) && isShortString(d.ciclo) && isShortString(d.cicloId)
         && d.rol in ['Product Owner', 'Dev Team', 'Scrum Master', 'Otro']
         && d.fecha == request.time
         && d.scoreTotalPct is number && d.scoreTotalPct >= 0 && d.scoreTotalPct <= 100
@@ -101,9 +105,9 @@ service cloud.firestore {
         && optional(d, 'teamHealthScore', isIntIn(d.get('teamHealthScore', 0), 0, 100))
         && optional(d, 'completionSeconds', isIntIn(d.get('completionSeconds', 0), 0, 86400 * 30))
         && optional(d, 'flaggedFast', d.get('flaggedFast', false) is bool)
-        && exists(/databases/$(database)/documents/equipos/$(d.equipoId))
-        && get(/databases/$(database)/documents/equipos/$(d.equipoId)).data.activo == true
-        && get(/databases/$(database)/documents/equipos/$(d.equipoId)).data.ownerId == d.ownerId;
+        && validResponseRefs(d,
+          get(/databases/$(database)/documents/equipos/$(d.equipoId)).data,
+          get(/databases/$(database)/documents/ciclos/$(d.cicloId)).data);
     }
     match /respuestas/{id} {
       allow create: if validResponse(request.resource.data);
@@ -208,17 +212,16 @@ service cloud.firestore {
 
     // ── Portales de equipo ────────────────────────────────────────
     // Lectura pública SOLO por token (get). Listar: solo el dueño.
-    // Creación/actualización: solo el workspace admin dueño.
-    // Eliminación: solo el owner (para revocar).
+    // Escritura exclusivamente vía Cloud Function (admin SDK bypassa reglas).
     match /portales/{token} {
       allow get: if true;
       allow list: if request.auth != null && resource.data.ownerId == request.auth.uid;
-      allow create: if request.auth != null
-        && request.resource.data.ownerId == request.auth.uid;
-      allow update: if request.auth != null
-        && resource.data.ownerId == request.auth.uid;
-      allow delete: if request.auth != null
-        && resource.data.ownerId == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    // Índice interno teamId → token de la ficha. Solo Cloud Functions (admin SDK).
+    match /portalIndex/{id} {
+      allow read, write: if false;
     }
   }
 }

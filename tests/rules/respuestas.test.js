@@ -13,6 +13,9 @@ afterAll(async () => {
 beforeEach(async () => {
   await env.clearFirestore();
   await seedBase(env);
+  await seed(env, 'ciclos/c1', { nombre: 'Q1', activo: true, ownerId: 'coachA' });
+  await seed(env, 'ciclos/c0', { nombre: 'Q0', activo: false, ownerId: 'coachA' });
+  await seed(env, 'ciclos/cB', { nombre: 'Q1', activo: true, ownerId: 'coachB' });
   await seed(env, 'respuestas/old1', { equipoId: 'teamA', ownerId: 'coachA', rol: 'Dev Team' });
 });
 
@@ -23,6 +26,7 @@ function validResp(over = {}) {
     ownerId: 'coachA',
     participante: 'Anónimo',
     rol: 'Dev Team',
+    cicloId: 'c1',
     ciclo: 'Q1',
     tamanoEquipo: '',
     tiempoScrum: '',
@@ -65,6 +69,23 @@ describe('respuestas — creación anónima', () => {
   });
   it('rechaza equipo inexistente', async () => {
     await assertFails(send(validResp({ equipoId: 'nope' })));
+  });
+  it('rechaza respuesta sin cicloId', async () => {
+    const d = validResp();
+    delete d.cicloId;
+    await assertFails(send(d));
+  });
+  it('rechaza ciclo inactivo', async () => {
+    await assertFails(send(validResp({ cicloId: 'c0', ciclo: 'Q0' })));
+  });
+  it('rechaza ciclo cuyo nombre no coincide', async () => {
+    await assertFails(send(validResp({ cicloId: 'c1', ciclo: 'Otro' })));
+  });
+  it('rechaza ciclo de otro coach', async () => {
+    await assertFails(send(validResp({ cicloId: 'cB', ciclo: 'Q1' })));
+  });
+  it('rechaza ciclo inexistente', async () => {
+    await assertFails(send(validResp({ cicloId: 'nope' })));
   });
   it('rechaza campos no permitidos', async () => {
     await assertFails(send(validResp({ hack: 1 })));
@@ -147,7 +168,8 @@ describe('respuestas — documento real del formulario', () => {
       teamName: 'Team A',
       participant: 'x'.repeat(200),
       role: 'Scrum Master',
-      ciclo: '',
+      ciclo: 'Q1',
+      cicloId: 'c1',
       teamAge: '',
       teamSize: '',
       dedicatedPO: '',

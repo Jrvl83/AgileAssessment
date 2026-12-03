@@ -1,6 +1,7 @@
 import { state, setState, MIN_ROLE_RESPONSES } from './admin-state.js';
 import { db, auth, fns, firebase } from '../src/firebase-compat.js';
 import { toast } from './admin-toast.js';
+import { orderCycles, needsFewConfirm } from '../src/lib/publicacion-ui.js';
 import { SECTIONS, DIMS, LEVELS, RECS, RECS_ROLE, CROSS_PATTERNS, DIM_COLORS, HEALTH_QUESTIONS, detectPatterns, getContextNote, getLevel, getRec } from '../assessment-config.js';
 
 // ── Helpers ──────────────────────────────────────────────────────
@@ -396,8 +397,13 @@ export async function fetchAllData() {
     if (state.currentRole === 'admin') cQuery = cQuery.where('ownerId', '==', state.currentUser.uid);
     const cSnap = await cQuery.get();
     state.cycles = cSnap.docs
-      .map((d) => ({ id: d.id, name: d.data().nombre, active: !!d.data().activo }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .map((d) => {
+        const c = d.data();
+        const ts = c.creadoEn;
+        const creadoEn = ts ? (ts.toMillis ? ts.toMillis() : ts instanceof Date ? ts.getTime() : ts) : null;
+        return { id: d.id, name: c.nombre, active: !!c.activo, creadoEn, ownerId: c.ownerId || null };
+      });
+    state.cycles = orderCycles(state.cycles);
 
     await fetchPlans();
     computeStats();
@@ -417,7 +423,7 @@ export async function fetchAllData() {
         console.warn('No se pudo leer la configuración privada del workspace', e);
         state.webhookUrl = '';
       }
-      state.anonymityMode = wsData.anonymityMode || 'full';
+      state.anonymityMode = wsData.anonymityMode || 'nominal';
       state.aiEnabled = wsData.aiEnabled || false;
       state.assessmentCadenceWeeks = wsData.assessmentCadenceWeeks || 0;
       state.teamHealthEnabled = wsData.teamHealthEnabled || false;
@@ -428,7 +434,7 @@ export async function fetchAllData() {
       state.logoUrl = '';
       state.colorAcento = '';
       state.webhookUrl = '';
-      state.anonymityMode = 'full';
+      state.anonymityMode = 'nominal';
       state.aiEnabled = false;
       state.assessmentCadenceWeeks = 0;
       state.teamHealthEnabled = false;
@@ -454,13 +460,6 @@ export async function fetchAllData() {
 
     await fetchConfig();
     await fetchPortals();
-    // Sync portales en background — no bloquea la UI
-    const portalTeamIds = Object.keys(state.portals);
-    if (portalTeamIds.length) {
-      Promise.all(portalTeamIds.map((tid) => syncPortalData(tid))).catch((err) => {
-        console.warn('portal background sync failed:', err);
-      });
-    }
   } catch (e) {
     toast('Error al conectar con Firebase');
   }
@@ -545,8 +544,18 @@ export async function deleteTeam(id, name) {
 export async function addCycle() {
   const name = state.newCycleName.trim();
   if (!name) return;
+  const norm = (x) => String(x || '').trim().toLowerCase();
+  if (state.cycles.some((c) => norm(c.name) === norm(name))) {
+    toast(`Ya existe un ciclo llamado "${name}"`);
+    return;
+  }
   try {
-    await db.collection('ciclos').add({ nombre: name, activo: false, ownerId: state.currentUser.uid });
+    await db.collection('ciclos').add({
+      nombre: name,
+      activo: false,
+      ownerId: state.currentUser.uid,
+      creadoEn: firebase.firestore.FieldValue.serverTimestamp(),
+    });
     state.newCycleName = '';
     toast(`Ciclo "${name}" creado`);
     await fetchAllData();
@@ -1161,12 +1170,6 @@ export function saveCustomQuestionField(sectionId, idx, field, value) {
 }
 
 // ── Portal del equipo ─────────────────────────────────────────────
-export function generateToken() {
-  const arr = new Uint8Array(16);
-  crypto.getRandomValues(arr);
-  return Array.from(arr, (b) => b.toString(16).padStart(2, '0')).join('');
-}
-
 export async function fetchPortals() {
   if (!state.currentUser) return;
   try {
@@ -1174,7 +1177,7 @@ export async function fetchPortals() {
     const portals = {};
     snap.docs.forEach((d) => {
       const data = d.data();
-      if (data.teamId) portals[data.teamId] = { token: d.id, updatedAt: data.updatedAt || null };
+      if (data.teamId) portals[data.teamId] = { token: d.id, publicaciones: data.publicaciones || {} };
     });
     state.portals = portals;
   } catch (e) {
@@ -1182,126 +1185,53 @@ export async function fetchPortals() {
   }
 }
 
-export async function syncPortalData(teamId) {
-  const portal = state.portals[teamId];
-  if (!portal) return;
+// Cantidad de respuestas de un equipo en un ciclo (por nombre, como el resto del admin)
+export function teamCycleCount(teamId, cycle) {
+  if (!cycle) return 0;
+  return state.responses.filter((r) => (r.fields.Equipo || []).includes(teamId) && r.fields.Ciclo === cycle.name).length;
+}
+
+function callableMessage(e, fallback) {
+  return (e && e.message) || fallback;
+}
+
+export async function publishTeam(teamId, cicloId, count) {
   const team = state.teams.find((t) => t.id === teamId);
-  if (!team) return;
-
-  const ds = getTeamFilteredStats(teamId, 'Todos', 'Todos');
-  const evData = getEvolutionData(teamId, 'Todos');
-  const activeCycle = (state.cycles.find((c) => c.active) || {}).name || '';
-  const teamPlans = state.plans
-    .filter((p) => p.equipoId === teamId)
-    .map((p) => ({
-      id: p.id,
-      iniciativa: p.iniciativa || '',
-      responsable: p.responsable || '',
-      fechaObjetivo: p.fechaObjetivo || '',
-      estado: p.estado || 'pendiente',
-      ciclo: p.ciclo || '',
-      dimension: p.dimension || '',
-    }));
-
-  const portalUpdate = {
-    teamName: team.name,
-    branding: { marca: state.marca || '', logoUrl: state.logoUrl || '', colorAcento: state.colorAcento || '' },
-    updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
-    data: ds
-      ? {
-          avgTotal: ds.avgTotal,
-          count: ds.count,
-          level: ds.level,
-          avgDims: ds.avgDims,
-          dims: DIMS.map((d) => ({ key: d.key, label: d.label, color: DIM_COLORS[d.key], max: d.max })),
-          radarValues: DIMS.map((d) => ds.avgDims[d.key].pct),
-          radarLabels: DIMS.map((d) => d.label),
-          evolutionData: evData.map((e) => ({ cycleName: e.cycleName, avgTotal: e.avgTotal, count: e.count })),
-          plans: teamPlans,
-          activeCycle,
-        }
-      : {
-          dims: DIMS.map((d) => ({ key: d.key, label: d.label })),
-          plans: teamPlans,
-          activeCycle,
-        },
-  };
-
-  try {
-    await db.collection('portales').doc(portal.token).set(portalUpdate, { merge: true });
-    if (state.portals[teamId]) state.portals[teamId].updatedAt = new Date();
-  } catch (e) {
-    console.warn('syncPortalData failed for team', teamId, e);
+  const name = team ? team.name : '';
+  if (needsFewConfirm(count)) {
+    if (!confirm(`Con ${count} respuestas, el equipo podría deducir cómo respondió cada persona. ¿Publicar igual?`)) return;
   }
-}
-
-// Asigna portalToken a todos los planes de un equipo (en batch)
-export async function setPortalTokenOnPlans(teamId, token) {
-  const plans = state.plans.filter((p) => p.equipoId === teamId);
-  if (!plans.length) return;
-  const batch = db.batch();
-  plans.forEach((p) => batch.update(db.collection('planes').doc(p.id), { portalToken: token }));
-  await batch.commit();
-}
-
-// Elimina portalToken de todos los planes de un equipo
-export async function clearPortalTokenOnPlans(teamId) {
-  const plans = state.plans.filter((p) => p.equipoId === teamId);
-  if (!plans.length) return;
-  const batch = db.batch();
-  plans.forEach((p) =>
-    batch.update(db.collection('planes').doc(p.id), { portalToken: firebase.firestore.FieldValue.delete() })
-  );
-  await batch.commit();
-}
-
-export async function createPortal(teamId) {
-  const team = state.teams.find((t) => t.id === teamId);
-  if (!team) return;
-  const token = generateToken();
   try {
-    await db
-      .collection('portales')
-      .doc(token)
-      .set({
-        teamId,
-        ownerId: state.currentUser.uid,
-        teamName: team.name,
-        branding: { marca: state.marca || '', logoUrl: state.logoUrl || '', colorAcento: state.colorAcento || '' },
-        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-        updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
-        data: {},
-      });
-    state.portals[teamId] = { token };
-    await setPortalTokenOnPlans(teamId, token);
-    await syncPortalData(teamId);
-    state.qrModal = { type: 'portal', url: location.origin + '/equipo.html?t=' + token, teamName: team.name };
-    toast('Portal del equipo creado');
+    await fns.httpsCallable('publicarEquipo')({ teamId, cicloId });
+    toast(`Resultados publicados a ${name}`);
+    await fetchPortals();
     setState({});
   } catch (e) {
-    toast('Error al crear el portal');
+    toast(callableMessage(e, 'Error al publicar'));
   }
 }
 
-export async function revokePortal(teamId, teamName) {
-  const portal = state.portals[teamId];
-  if (!portal) return;
-  if (!confirm(`¿Revocar el portal de "${teamName}"?\n\nEl link dejará de funcionar inmediatamente.`)) return;
+export async function unpublishTeam(teamId, cicloId) {
   try {
-    await clearPortalTokenOnPlans(teamId);
-    await db.collection('portales').doc(portal.token).delete();
-    delete state.portals[teamId];
-    toast('Portal revocado');
+    await fns.httpsCallable('despublicarEquipo')({ teamId, cicloId });
+    toast('Resultados despublicados');
+    await fetchPortals();
     setState({});
   } catch (e) {
-    toast('Error al revocar el portal');
+    toast(callableMessage(e, 'Error al despublicar'));
   }
 }
 
-export async function syncPortalAndRefresh(teamId) {
-  await syncPortalData(teamId);
-  toast('Portal actualizado');
-  setState({});
+export async function regenerateTeamLink(teamId, teamName) {
+  if (!confirm(`¿Regenerar el link de "${teamName}"? El QR y el link actuales dejarán de funcionar.`)) return;
+  try {
+    await fns.httpsCallable('regenerarEnlaceEquipo')({ teamId });
+    toast('Link regenerado');
+    await fetchPortals();
+    setState({});
+  } catch (e) {
+    toast(callableMessage(e, 'Error al regenerar el link'));
+  }
 }
 
 // Tendencia org por ciclo — score promedio de TODOS los equipos activos por ciclo
@@ -1337,3 +1267,14 @@ if (typeof module !== 'undefined' && module.exports) {
     calcOrgTrend,
   };
 }
+
+// ── Migración "Publicar al equipo" (temporal, 2026-12) ────────────
+// Uso tras el deploy: con sesión de super_admin, en la consola del navegador del admin:
+//   await migrarPublicaciones()
+// La CF verifica el rol y es idempotente. Eliminar tras ejecutar la migración.
+export async function migrarPublicaciones() {
+  const res = await fns.httpsCallable('migrarPublicaciones', { timeout: 540000 })();
+  console.log('migrarPublicaciones', res.data);
+  return res.data;
+}
+if (typeof window !== 'undefined') window.migrarPublicaciones = migrarPublicaciones;

@@ -12,7 +12,7 @@
           style="background:none;border:none;font-size:20px;line-height:1;cursor:pointer;color:var(--al-ink-3);padding:0 2px;">✕</button>
       </div>
       <div style="font-size:13px;color:var(--al-ink-2);margin-bottom:20px;">
-        Comparte este QR con el equipo <strong>{{ modal.teamName }}</strong> para que accedan al assessment con el equipo pre-seleccionado.
+        Este es el link único del equipo <strong>{{ modal.teamName }}</strong>. Aquí responden la encuesta y, cuando publiques los resultados, verán en este mismo link sus resultados y el plan de acción.
       </div>
       <div ref="qrDiv" style="display:flex;justify-content:center;margin-bottom:20px;"></div>
       <div style="background:var(--al-track);border:1px solid var(--al-line);border-radius:var(--al-radius-control);padding:10px 12px;font-size:11px;color:var(--al-ink-2);word-break:break-all;margin-bottom:16px;">{{ modal.url }}</div>

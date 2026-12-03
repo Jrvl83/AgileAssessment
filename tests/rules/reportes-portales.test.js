@@ -1,6 +1,6 @@
 import { describe, it, beforeAll, beforeEach, afterAll } from 'vitest';
 import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, getDoc, deleteDoc, getDocs, query, setDoc, updateDoc, where, serverTimestamp } from 'firebase/firestore';
 import { setupEnv, seed, seedBase, asAnon, asUser } from './helpers.js';
 
 let env;
@@ -69,6 +69,15 @@ describe('portales', () => {
   it('coach no puede listar portales sin filtro', async () => {
     await assertFails(getDocs(collection(asUser(env, 'coachA'), 'portales')));
   });
+  it('el dueño no puede crear un portal (solo servidor)', async () => {
+    await assertFails(setDoc(doc(asUser(env, 'coachA'), 'portales/nuevo'), { ownerId: 'coachA', teamId: 'teamA' }));
+  });
+  it('el dueño no puede actualizar un portal', async () => {
+    await assertFails(updateDoc(doc(asUser(env, 'coachA'), 'portales/tok'), { teamName: 'X' }));
+  });
+  it('el dueño no puede eliminar un portal', async () => {
+    await assertFails(deleteDoc(doc(asUser(env, 'coachA'), 'portales/tok')));
+  });
 });
 
 describe('planes desde el portal (regresión)', () => {
@@ -80,5 +89,14 @@ describe('planes desde el portal (regresión)', () => {
         updatedByTeamAt: serverTimestamp(),
       }),
     );
+  });
+});
+
+describe('portalIndex', () => {
+  it('nadie lee ni escribe el índice desde el cliente', async () => {
+    await seed(env, 'portalIndex/teamA', { token: 'tok' });
+    await assertFails(getDoc(doc(asAnon(env), 'portalIndex/teamA')));
+    await assertFails(getDoc(doc(asUser(env, 'coachA'), 'portalIndex/teamA')));
+    await assertFails(setDoc(doc(asUser(env, 'coachA'), 'portalIndex/teamA'), { token: 'x' }));
   });
 });
