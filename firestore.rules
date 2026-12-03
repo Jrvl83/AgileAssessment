@@ -2,134 +2,135 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Verifica si el usuario autenticado es super_admin
+    // ── Sesión ───────────────────────────────────────────────────
+    // Claims puestos solo por Cloud Functions: orgId (string), rol ('dueno'),
+    // superAdmin (true, solo super_admin). Ninguna regla autoriza por ownerId.
+
+    // orgId del claim, o null si no hay sesión o el token no lo trae.
+    function orgClaim() {
+      return request.auth == null ? null : request.auth.token.get('orgId', null);
+    }
+    function tieneOrg() {
+      return orgClaim() is string && orgClaim() != '';
+    }
+    // super_admin: solo por claim (lo deriva el servidor de usuarios.role).
     function isSuperAdmin() {
-      return request.auth != null
-        && get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.role == 'super_admin';
+      return request.auth != null && request.auth.token.get('superAdmin', false) == true;
+    }
+    // El documento d pertenece a la org del claim.
+    function mismaOrg(d) {
+      return request.auth != null && tieneOrg() && d.get('orgId', null) == orgClaim();
+    }
+    function esMiOrg(id) {
+      return tieneOrg() && id == orgClaim();
     }
 
-    // Verifica si el equipo con ese ID pertenece al usuario autenticado
-    function ownsEquipo(equipoId) {
-      return request.auth != null
-        && get(/databases/$(database)/documents/equipos/$(equipoId)).data.ownerId == request.auth.uid;
+    // ── Estado de suscripción ────────────────────────────────────
+    // Espejo de functions/lib/suscripcion.js (estadoEfectivo):
+    // sin org → suspendida; 'suspendida' gana; venceEn <= ahora → vencida;
+    // si no, el estado guardado; estado desconocido → suspendida.
+    // La fuente es el documento de la org (no el claim) para que el cambio sea inmediato.
+    function orgPath(id) {
+      return /databases/$(database)/documents/organizaciones/$(id);
+    }
+    function orgDoc(id) {
+      return get(orgPath(id));
+    }
+    // venceEn se guarda en ms (number); se acepta también Timestamp.
+    function vencido(v) {
+      return v is timestamp ? v <= request.time
+        : (v is number ? v <= request.time.toMillis() : false);
+    }
+    function estadoDe(s) {
+      return !(s is map) ? 'suspendida'
+        : s.get('estado', '') == 'suspendida' ? 'suspendida'
+        : vencido(s.get('venceEn', null)) ? 'vencida'
+        : s.get('estado', '') in ['activa', 'prueba', 'vencida'] ? s.get('estado', '')
+        : 'suspendida';
+    }
+    function estadoEf(id) {
+      return !(id is string) || id == '' || !exists(orgPath(id)) ? 'suspendida'
+        : estadoDe(orgDoc(id).data.get('suscripcion', null));
+    }
+    function escribible(id) {
+      return estadoEf(id) in ['activa', 'prueba'];
+    }
+    function legible(id) {
+      return estadoEf(id) != 'suspendida';
     }
 
-    // ── Equipos ──────────────────────────────────────────────────
-    // Lectura pública: el formulario de assessment carga equipos sin login.
-    // Los nombres de equipos no son datos sensibles.
-    // RIESGO RESIDUAL (D11): equipos, ciclos y configuraciones son legibles sin login
-    // porque el formulario público los necesita. Conociendo un workspaceId se pueden
-    // enumerar nombres de equipos/ciclos. Se elimina en el proyecto 2 (formulario vía
-    // Cloud Functions + App Check).
+    // Lectura de datos de la org: miembro con org legible, o super_admin.
+    // Se usa legible(orgClaim()) (no del recurso) para que las consultas
+    // filtradas por orgId se evalúen una sola vez.
+    function leeOrg(d) {
+      return isSuperAdmin() || (mismaOrg(d) && legible(orgClaim()));
+    }
+    // Escritura del miembro: misma org, org escribible.
+    function escribeOrg(d) {
+      return mismaOrg(d) && escribible(orgClaim());
+    }
+    // orgId inmutable en updates.
+    function orgIdIntacto() {
+      return request.resource.data.get('orgId', null) == resource.data.get('orgId', null);
+    }
+    // El equipo referenciado existe y es de la org del claim.
+    function equipoDeMiOrg(equipoId) {
+      return equipoId is string && equipoId != ''
+        && exists(/databases/$(database)/documents/equipos/$(equipoId))
+        && get(/databases/$(database)/documents/equipos/$(equipoId)).data.get('orgId', null) == orgClaim();
+    }
+
+    // ── Organizaciones ───────────────────────────────────────────
+    // Solo el servidor (Admin SDK) escribe organizaciones y miembros.
+    match /organizaciones/{orgId} {
+      allow read: if isSuperAdmin() || esMiOrg(orgId);
+      allow write: if false;
+
+      match /miembros/{uid} {
+        allow read: if isSuperAdmin() || esMiOrg(orgId);
+        allow write: if false;
+      }
+    }
+
+    // ── Equipos y ciclos ─────────────────────────────────────────
+    // Sin lectura pública (cierre D11): el formulario usa la ficha del portal
+    // y enviarRespuesta.
     match /equipos/{id} {
-      allow read: if true;
-      allow create: if request.auth != null
-                    && request.resource.data.ownerId == request.auth.uid;
-      allow update, delete: if isSuperAdmin()
-                            || (request.auth != null && resource.data.ownerId == request.auth.uid);
+      allow read: if leeOrg(resource.data);
+      allow create: if escribeOrg(request.resource.data);
+      allow update: if orgIdIntacto() && (isSuperAdmin() || escribeOrg(resource.data));
+      allow delete: if isSuperAdmin() || escribeOrg(resource.data);
     }
 
-    // ── Ciclos ───────────────────────────────────────────────────
-    // Lectura pública: el formulario necesita saber el ciclo activo.
     match /ciclos/{id} {
-      allow read: if true;
-      allow create: if request.auth != null
-                    && request.resource.data.ownerId == request.auth.uid;
-      allow update, delete: if isSuperAdmin()
-                            || (request.auth != null && resource.data.ownerId == request.auth.uid);
+      allow read: if leeOrg(resource.data);
+      allow create: if escribeOrg(request.resource.data);
+      allow update: if orgIdIntacto() && (isSuperAdmin() || escribeOrg(resource.data));
+      allow delete: if isSuperAdmin() || escribeOrg(resource.data);
     }
 
     // ── Respuestas ───────────────────────────────────────────────
-    // Creación pública (formulario anónimo) con validación de forma y rangos.
-    // El ownerId debe coincidir con el dueño de un equipo activo.
-    // Nota: las reglas no pueden recorrer mapas de claves variables; el rango 0–3 de cada
-    // valor de answers se valida en servidor en el proyecto 2 (submitResponse).
-    // comments sí se valida clave a clave (claves fijas = ids de sección).
-    function isShortString(v) {
-      return v is string && v.size() <= 200;
-    }
-    function isIntIn(v, lo, hi) {
-      return v is int && v >= lo && v <= hi;
-    }
-    function isSmallMap(v) {
-      return v is map && v.size() <= 100;
-    }
-    function isComment(c, key) {
-      return !(key in c) || (c[key] is string && c[key].size() <= 2000);
-    }
-    function validComments(c) {
-      return c is map
-        && c.keys().hasOnly(['eventos', 'backlog', 'devteam', 'transparencia', 'tecnico', 'cliente'])
-        && isComment(c, 'eventos') && isComment(c, 'backlog') && isComment(c, 'devteam')
-        && isComment(c, 'transparencia') && isComment(c, 'tecnico') && isComment(c, 'cliente');
-    }
-    function optional(d, key, ok) {
-      return !(key in d) || ok;
-    }
-    function validResponseRefs(d, eq, ci) {
-      return eq.activo == true && eq.ownerId == d.ownerId
-        && ci.activo == true && ci.ownerId == d.ownerId && ci.nombre == d.ciclo;
-    }
-    function validResponse(d) {
-      return d.keys().hasOnly([
-          'equipoId', 'equipoNombre', 'ownerId', 'participante', 'rol', 'cicloId', 'ciclo',
-          'tamanoEquipo', 'tiempoScrum', 'teamAge', 'teamSize', 'dedicatedPO', 'workMode', 'teamType',
-          'scoreTotalPct', 'nivel', 'answers', 'comments', 'customAnswers', 'fecha',
-          'scoreEventos', 'scoreBacklog', 'scoreDevTeam', 'scoreTransparencia', 'scoreTecnico', 'scoreCliente',
-          'completionSeconds', 'flaggedFast', 'teamHealthScore', 'healthAnswers'])
-        && d.keys().hasAll(['equipoId', 'ownerId', 'rol', 'cicloId', 'ciclo', 'answers', 'fecha', 'scoreTotalPct'])
-        && isShortString(d.equipoId) && isShortString(d.ownerId) && isShortString(d.ciclo) && isShortString(d.cicloId)
-        && d.rol in ['Product Owner', 'Dev Team', 'Scrum Master', 'Otro']
-        && d.fecha == request.time
-        && d.scoreTotalPct is number && d.scoreTotalPct >= 0 && d.scoreTotalPct <= 100
-        && isSmallMap(d.answers)
-        && optional(d, 'equipoNombre', isShortString(d.get('equipoNombre', '')))
-        && optional(d, 'participante', isShortString(d.get('participante', '')))
-        && optional(d, 'nivel', isShortString(d.get('nivel', '')))
-        && optional(d, 'tamanoEquipo', isShortString(d.get('tamanoEquipo', '')))
-        && optional(d, 'tiempoScrum', isShortString(d.get('tiempoScrum', '')))
-        && optional(d, 'teamAge', isShortString(d.get('teamAge', '')))
-        && optional(d, 'teamSize', isShortString(d.get('teamSize', '')))
-        && optional(d, 'dedicatedPO', isShortString(d.get('dedicatedPO', '')))
-        && optional(d, 'workMode', isShortString(d.get('workMode', '')))
-        && optional(d, 'teamType', d.get('teamType', '') in ['software', 'knowledge'])
-        && optional(d, 'comments', validComments(d.get('comments', {})))
-        && optional(d, 'customAnswers', isSmallMap(d.get('customAnswers', {})))
-        && optional(d, 'healthAnswers', isSmallMap(d.get('healthAnswers', {})))
-        && optional(d, 'scoreEventos', isIntIn(d.get('scoreEventos', 0), 0, 12))
-        && optional(d, 'scoreBacklog', isIntIn(d.get('scoreBacklog', 0), 0, 9))
-        && optional(d, 'scoreDevTeam', isIntIn(d.get('scoreDevTeam', 0), 0, 12))
-        && optional(d, 'scoreTransparencia', isIntIn(d.get('scoreTransparencia', 0), 0, 12))
-        && optional(d, 'scoreTecnico', isIntIn(d.get('scoreTecnico', 0), 0, 9))
-        && optional(d, 'scoreCliente', isIntIn(d.get('scoreCliente', 0), 0, 9))
-        && optional(d, 'teamHealthScore', isIntIn(d.get('teamHealthScore', 0), 0, 100))
-        && optional(d, 'completionSeconds', isIntIn(d.get('completionSeconds', 0), 0, 86400 * 30))
-        && optional(d, 'flaggedFast', d.get('flaggedFast', false) is bool)
-        && validResponseRefs(d,
-          get(/databases/$(database)/documents/equipos/$(d.equipoId)).data,
-          get(/databases/$(database)/documents/ciclos/$(d.cicloId)).data);
-    }
+    // Creación: nadie desde el cliente (solo enviarRespuesta, Admin SDK, que valida).
     match /respuestas/{id} {
-      allow create: if validResponse(request.resource.data);
-      allow read, update, delete: if isSuperAdmin()
-        || (request.auth != null && resource.data.ownerId == request.auth.uid);
+      allow read: if leeOrg(resource.data);
+      allow create: if false;
+      allow update: if isSuperAdmin() && orgIdIntacto();
+      allow delete: if isSuperAdmin() || escribeOrg(resource.data);
     }
 
     // ── Planes de acción ─────────────────────────────────────────
-    // Lectura/eliminación: dueño (ownerId) o super_admin.
-    // Actualización completa: dueño (sin cambiar ownerId) o super_admin.
-    // Actualización de estado: el equipo puede cambiar estado via portal si el plan
-    //   tiene portalToken y existe el portal correspondiente.
+    // Miembro: misma org y org escribible; orgId inmutable; el equipo es de la org.
+    // Equipo vía portal: solo estado/updatedByTeam*, con token válido del mismo
+    //   equipo y la org del plan escribible.
     match /planes/{id} {
-      allow read, delete: if isSuperAdmin()
-                    || (request.auth != null && resource.data.ownerId == request.auth.uid);
-      allow create: if request.auth != null
-                    && (isSuperAdmin()
-                      || (request.resource.data.ownerId == request.auth.uid
-                        && ownsEquipo(request.resource.data.equipoId)));
-      allow update: if isSuperAdmin()
-                    || (request.auth != null && resource.data.ownerId == request.auth.uid
-                      && request.resource.data.ownerId == resource.data.ownerId)
+      allow read: if leeOrg(resource.data);
+      allow create: if escribeOrg(request.resource.data)
+                    && equipoDeMiOrg(request.resource.data.get('equipoId', null));
+      allow delete: if isSuperAdmin() || escribeOrg(resource.data);
+      allow update: if (isSuperAdmin() && orgIdIntacto())
+                    || (escribeOrg(resource.data) && orgIdIntacto()
+                      && (request.resource.data.get('equipoId', null) == resource.data.get('equipoId', null)
+                        || equipoDeMiOrg(request.resource.data.get('equipoId', null))))
                     || (
                       request.resource.data.diff(resource.data).affectedKeys()
                         .hasOnly(['estado', 'updatedByTeam', 'updatedByTeamAt'])
@@ -137,31 +138,33 @@ service cloud.firestore {
                       && resource.data.get('portalToken', '') != ''
                       && exists(/databases/$(database)/documents/portales/$(resource.data.portalToken))
                       && get(/databases/$(database)/documents/portales/$(resource.data.portalToken)).data.teamId == resource.data.equipoId
+                      && escribible(resource.data.get('orgId', null))
                     );
     }
 
     // ── Usuarios ─────────────────────────────────────────────────
-    // Lectura: el propio usuario (login lee su doc) o super_admin.
-    // Escritura: solo super_admin.
+    // Lectura: el propio usuario o super_admin. Escritura: solo super_admin.
     match /usuarios/{uid} {
       allow read: if request.auth != null && (request.auth.uid == uid || isSuperAdmin());
       allow write: if isSuperAdmin();
     }
 
-    // ── Configuración de workspace ────────────────────────────────
-    // Lectura pública: el formulario de assessment lee el briefing sin login.
-    // Escritura: solo el propio workspace admin.
+    // ── Configuración de la org (id = orgId) ──────────────────────
+    // Ya no es pública: el formulario la recibe en la ficha del portal.
+    // Lista cerrada de campos (el webhook va en workspaces_privado).
     match /workspaces/{id} {
-      allow read: if true;
-      allow write: if request.auth != null && request.auth.uid == id;
+      allow read: if isSuperAdmin() || (esMiOrg(id) && legible(id));
+      allow write: if esMiOrg(id) && escribible(id)
+        && request.resource.data.keys().hasOnly([
+          'briefingTexto', 'aiEnabled', 'teamHealthEnabled', 'guidanceText', 'anonymityMode',
+          'assessmentCadenceWeeks', 'marca', 'logoUrl', 'colorAcento']);
     }
 
-    // ── Configuración privada del workspace ───────────────────────
-    // Datos que el formulario público no necesita (p. ej. URL del webhook).
-    // Solo el propio workspace admin. El webhook debe ser https.
+    // ── Configuración privada de la org ───────────────────────────
+    // Solo miembros de la org. El webhook debe ser https.
     match /workspaces_privado/{id} {
-      allow read: if request.auth != null && request.auth.uid == id;
-      allow write: if request.auth != null && request.auth.uid == id
+      allow read: if esMiOrg(id) && legible(id);
+      allow write: if esMiOrg(id) && escribible(id)
         && request.resource.data.keys().hasOnly(['webhookUrl'])
         && (!('webhookUrl' in request.resource.data)
           || (request.resource.data.webhookUrl is string
@@ -170,52 +173,42 @@ service cloud.firestore {
               || request.resource.data.webhookUrl.matches('^https://.+'))));
     }
 
+    // ── Configuración de preguntas (id = orgId) ───────────────────
+    match /configuraciones/{id} {
+      allow read: if isSuperAdmin() || (esMiOrg(id) && legible(id));
+      allow write: if esMiOrg(id) && escribible(id);
+    }
+
     // ── Reportes compartibles ─────────────────────────────────────
-    // Lectura pública SOLO por token (get). Listar: dueño o super_admin.
-    // Creación: cualquier admin autenticado.
-    // Eliminación: solo el owner o super_admin (para revocar).
+    // get público por token si la org del reporte no está suspendida.
+    // list: misma org o super_admin. delete (revocar): misma org o super_admin.
     match /reportes/{token} {
-      allow get: if true;
-      allow list: if isSuperAdmin()
-        || (request.auth != null && resource.data.ownerId == request.auth.uid);
-      allow create: if request.auth != null
-        && request.resource.data.ownerId == request.auth.uid;
-      allow delete: if request.auth != null
-        && (resource.data.ownerId == request.auth.uid || isSuperAdmin());
+      allow get: if isSuperAdmin() || legible(resource.data.get('orgId', null));
+      allow list: if leeOrg(resource.data);
+      allow create: if escribeOrg(request.resource.data);
+      allow delete: if isSuperAdmin() || (mismaOrg(resource.data) && legible(orgClaim()));
       allow update: if false;
     }
 
-    // ── Configuración de preguntas ────────────────────────────────
-    // Lectura pública: assessment-agile.html aplica overrides sin login.
-    // Escritura: solo el propio workspace admin.
-    match /configuraciones/{id} {
-      allow read: if true;
-      allow write: if request.auth != null && request.auth.uid == id;
-    }
-
     // ── Análisis de IA ────────────────────────────────────────────
-    // Solo el admin dueño del equipo puede leer su análisis.
-    // Escritura exclusivamente vía Cloud Function (admin SDK bypasses rules).
+    // Escritura exclusivamente vía Cloud Function.
     match /analisis_ia/{docId} {
-      allow read: if isSuperAdmin()
-        || (request.auth != null && resource.data.ownerId == request.auth.uid);
+      allow read: if leeOrg(resource.data);
       allow write: if false;
     }
 
     // ── Audit log ─────────────────────────────────────────────────
-    // Lectura solo para super_admin (trazabilidad de acciones críticas).
-    // Escritura exclusivamente vía Cloud Function (admin SDK bypassa reglas).
     match /auditLog/{id} {
       allow read: if isSuperAdmin();
       allow write: if false;
     }
 
     // ── Portales de equipo ────────────────────────────────────────
-    // Lectura pública SOLO por token (get). Listar: solo el dueño.
-    // Escritura exclusivamente vía Cloud Function (admin SDK bypassa reglas).
+    // get público por token si la org no está suspendida. list: misma org o super_admin.
+    // Escritura exclusivamente vía Cloud Function.
     match /portales/{token} {
-      allow get: if true;
-      allow list: if request.auth != null && resource.data.ownerId == request.auth.uid;
+      allow get: if isSuperAdmin() || legible(resource.data.get('orgId', null));
+      allow list: if leeOrg(resource.data);
       allow create, update, delete: if false;
     }
 
