@@ -696,7 +696,7 @@ exports.runSecurityMigration = functions
 // La ficha pública portales/{token} solo la escriben las funciones (lib/portal-service).
 const portalService = require('./lib/portal-service');
 const { mapPortalError } = require('./lib/portal-errors');
-const { closedCycleExclusions, planChangeAffectsFicha } = require('./lib/publicacion');
+const { closedCycleExclusions, planChangeAffectsFicha, changedKeys } = require('./lib/publicacion');
 
 function validId(v) {
   return typeof v === 'string' && v.length > 0 && v.length <= 128;
@@ -731,10 +731,11 @@ exports.resolverEnlaceEquipo = functions.https.onCall(async (data) => {
     const snap = await db.collection('equipos').doc(equipoId).get();
     if (!snap.exists) throw notFound();
     const team = snap.data();
-    if (!team.activo || team.ownerId !== workspaceId) throw notFound();
+    if (!team.activo || team.orgId !== workspaceId) throw notFound();
     // Si la ficha ya existe se devuelve su token sin reconstruirla (endpoint anónimo).
     const existing = await portalService.findFicha(db, equipoId);
     const token = existing ? existing.id : await portalService.ensurePortal(db, equipoId);
+    if (!token) throw notFound();
     return { token };
   } catch (e) {
     if (e instanceof functions.https.HttpsError) throw e;
@@ -824,8 +825,8 @@ async function ensureTeams(teamIds, origen, opts = {}) {
   });
 }
 
-async function teamIdsOfOwner(ownerId) {
-  const snap = await db.collection('equipos').where('ownerId', '==', ownerId).get();
+async function teamIdsOfOrg(orgId) {
+  const snap = await db.collection('equipos').where('orgId', '==', orgId).get();
   return snap.docs.map((d) => d.id);
 }
 
@@ -848,19 +849,29 @@ exports.onEquipoWrite = functions.firestore.document('equipos/{id}').onWrite(asy
 exports.onCicloWrite = functions.firestore.document('ciclos/{id}').onWrite(async (change, context) => {
   const after = change.after.exists ? change.after.data() : null;
   const before = change.before.exists ? change.before.data() : null;
-  const ownerId = (after && after.ownerId) || (before && before.ownerId);
-  if (!ownerId) return null;
+  const orgId = (after && after.orgId) || (before && before.orgId);
+  if (!orgId) return null;
   // Si este cambio cierra el ciclo, la migración perezosa de fichas legadas no debe publicarlo.
   const excludeFromMigration = closedCycleExclusions(context.params.id, before, after);
   try {
-    await ensureTeams(await teamIdsOfOwner(ownerId), 'onCicloWrite', { excludeFromMigration });
+    await ensureTeams(await teamIdsOfOrg(orgId), 'onCicloWrite', { excludeFromMigration });
   } catch (e) {
-    logger.error('onCicloWrite.failed', { ownerId, error: e.message });
+    logger.error('onCicloWrite.failed', { orgId, error: e.message });
   }
   return null;
 });
 
-const WORKSPACE_PORTAL_FIELDS = ['anonymityMode', 'marca', 'logoUrl', 'colorAcento'];
+const WORKSPACE_PORTAL_FIELDS = [
+  'briefingTexto',
+  'aiEnabled',
+  'teamHealthEnabled',
+  'guidanceText',
+  'anonymityMode',
+  'assessmentCadenceWeeks',
+  'marca',
+  'logoUrl',
+  'colorAcento',
+];
 
 exports.onWorkspaceWrite = functions.firestore.document('workspaces/{uid}').onWrite(async (change, context) => {
   const after = change.after.exists ? change.after.data() : {};
@@ -868,9 +879,42 @@ exports.onWorkspaceWrite = functions.firestore.document('workspaces/{uid}').onWr
   const changed = WORKSPACE_PORTAL_FIELDS.some((k) => (before[k] ?? null) !== (after[k] ?? null));
   if (!changed) return null;
   try {
-    await ensureTeams(await teamIdsOfOwner(context.params.uid), 'onWorkspaceWrite');
+    await ensureTeams(await teamIdsOfOrg(context.params.uid), 'onWorkspaceWrite');
   } catch (e) {
-    logger.error('onWorkspaceWrite.failed', { uid: context.params.uid, error: e.message });
+    logger.error('onWorkspaceWrite.failed', { orgId: context.params.uid, error: e.message });
+  }
+  return null;
+});
+
+// Preguntas personalizadas / overrides de la org: viajan en la ficha para la encuesta pública.
+exports.onConfiguracionWrite = functions.firestore.document('configuraciones/{orgId}').onWrite(async (change, context) => {
+  const after = change.after.exists ? change.after.data() : {};
+  const before = change.before.exists ? change.before.data() : {};
+  if (!changedKeys(before, after).some((k) => k === 'questionOverrides' || k === 'customQuestions')) return null;
+  try {
+    await ensureTeams(await teamIdsOfOrg(context.params.orgId), 'onConfiguracionWrite');
+  } catch (e) {
+    logger.error('onConfiguracionWrite.failed', { orgId: context.params.orgId, error: e.message });
+  }
+  return null;
+});
+
+// La suscripción define la disponibilidad de la encuesta: se reconstruye solo si cambió estado o venceEn.
+function suscripcionKey(org) {
+  const s = (org && org.suscripcion) || {};
+  const v = s.venceEn;
+  const ms = v == null ? null : typeof v.toMillis === 'function' ? v.toMillis() : v;
+  return `${s.estado || ''}|${ms}`;
+}
+
+exports.onOrganizacionWrite = functions.firestore.document('organizaciones/{orgId}').onWrite(async (change, context) => {
+  const after = change.after.exists ? change.after.data() : null;
+  const before = change.before.exists ? change.before.data() : null;
+  if (suscripcionKey(before) === suscripcionKey(after)) return null;
+  try {
+    await ensureTeams(await teamIdsOfOrg(context.params.orgId), 'onOrganizacionWrite');
+  } catch (e) {
+    logger.error('onOrganizacionWrite.failed', { orgId: context.params.orgId, error: e.message });
   }
   return null;
 });

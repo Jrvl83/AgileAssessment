@@ -45,6 +45,13 @@ async function withTxRetry(fn) {
   }
 }
 
+// La org de un equipo es solo team.orgId; sin ella no se construye ficha (la migración la rellena).
+const hasOrg = (team) => typeof team.orgId === 'string' && team.orgId.length > 0;
+function skipSinOrg(team) {
+  logger.warn('portal.equipoSinOrgId', { teamId: team.id });
+  return 0;
+}
+
 function toMillis(v) {
   if (v && typeof v.toMillis === 'function') return v.toMillis();
   return typeof v === 'number' ? v : null;
@@ -69,8 +76,8 @@ async function loadTeam(db, teamId) {
 
 const plainGet = (q) => q.get();
 
-async function loadCycles(db, ownerId, get = plainGet) {
-  const snap = await get(db.collection('ciclos').where('ownerId', '==', ownerId));
+async function loadCycles(db, orgId, get = plainGet) {
+  const snap = await get(db.collection('ciclos').where('orgId', '==', orgId));
   return snap.docs.map((d) => {
     const x = d.data();
     return { id: d.id, nombre: x.nombre, activo: !!x.activo, creadoEn: toMillis(x.creadoEn) };
@@ -116,6 +123,7 @@ async function resolveFicha(db, team, { create = true } = {}) {
       tx.set(ref, {
         teamId: team.id,
         ownerId: team.ownerId,
+        orgId: team.orgId,
         teamName: team.nombre,
         createdAt: FieldValue.serverTimestamp(),
       });
@@ -155,19 +163,25 @@ async function rebuildRef(db, ref, team, opts = {}) {
 }
 
 async function rebuildRefOnce(db, ref, team, { mutate, excludeFromMigration = [] } = {}) {
+  if (!hasOrg(team)) return skipSinOrg(team);
   const migrated = await db.runTransaction(async (tx) => {
     const get = (q) => tx.get(q);
     const snap = await tx.get(ref);
     if (!snap.exists) return 0;
     const ficha = snap.data() || {};
     const ownerId = team.ownerId || ficha.ownerId;
+    const orgId = team.orgId;
     // Lecturas en serie: con transacciones concurrentes, un abort a mitad de un Promise.all
     // dejaba lecturas huérfanas sobre una transacción ya cerrada.
-    const cycles = await loadCycles(db, ownerId, get);
-    const wsSnap = await tx.get(db.collection('workspaces').doc(ownerId));
+    const cycles = await loadCycles(db, orgId, get);
+    const wsSnap = await tx.get(db.collection('workspaces').doc(orgId));
+    const cfgSnap = await tx.get(db.collection('configuraciones').doc(orgId));
+    const orgSnap = await tx.get(db.collection('organizaciones').doc(orgId));
     const responses = await loadResponses(db, team.id, get);
     const plansSnap = await tx.get(db.collection('planes').where('equipoId', '==', team.id));
     const ws = wsSnap.exists ? wsSnap.data() : {};
+    const cfg = cfgSnap.exists ? cfgSnap.data() : {};
+    const org = orgSnap.exists ? orgSnap.data() : null;
     const base = { ...(ficha.publicaciones || {}) };
     // Ficha legada o recién creada: migración perezosa, una sola vez (marca migradoEn).
     const needsMigration = !ficha.migradoEn && !ficha.publicaciones;
@@ -193,13 +207,14 @@ async function rebuildRefOnce(db, ref, team, { mutate, excludeFromMigration = []
     const next = {
       teamId: ficha.teamId || team.id,
       ownerId,
+      orgId,
       teamName: team.nombre,
       branding: {
         marca: ws.marca || null,
         logoUrl: ws.logoUrl || null,
         colorAcento: ws.colorAcento || null,
       },
-      encuesta: buildEncuesta({ cycles, workspace: ws, teamActive: team.activo }),
+      encuesta: buildEncuesta({ cycles, workspace: ws, config: cfg, teamActive: team.activo, org, nowMs: Date.now() }),
       publicado: publicado ? { ...publicado, publicadoAt: publicado.publicadoAt || null } : null,
       evolucion,
       publicaciones,
@@ -217,6 +232,10 @@ async function rebuildRefOnce(db, ref, team, { mutate, excludeFromMigration = []
 
 async function ensurePortal(db, teamId, { excludeFromMigration = [] } = {}) {
   const team = await loadTeam(db, teamId);
+  if (!hasOrg(team)) {
+    skipSinOrg(team);
+    return null;
+  }
   const { ref } = await resolveAndSync(db, team);
   await rebuildRef(db, ref, team, { excludeFromMigration });
   return ref.id;
@@ -231,7 +250,8 @@ async function rebuildPortal(db, teamId) {
 
 async function publish(db, { teamId, cicloId, uid }) {
   const team = await loadTeam(db, teamId);
-  const cycles = await loadCycles(db, team.ownerId);
+  if (!hasOrg(team)) throw Object.assign(new Error('Equipo sin organización'), { code: 'equipo-sin-org' });
+  const cycles = await loadCycles(db, team.orgId);
   const cycle = cycles.find((c) => c.id === cicloId);
   if (!cycle) throw Object.assign(new Error('Ciclo no encontrado'), { code: 'ciclo-no-existe' });
   const responses = await loadResponses(db, teamId);
@@ -283,6 +303,7 @@ async function regenerate(db, teamId) {
         clean({
           teamId,
           ownerId: oldData.ownerId || team.ownerId,
+          orgId: team.orgId,
           teamName: team.nombre,
           createdAt: oldData.createdAt || FieldValue.serverTimestamp(),
           // sin publicaciones/migradoEn la ficha sigue sin migrar y rebuildRef la migrará
@@ -323,7 +344,10 @@ async function migrateAll(db) {
   const resueltos = new Set(); // equipos procesados sin error en esta ejecución
   for (const t of teams.docs) {
     const team = { id: t.id, ...t.data() };
-    if (!team.ownerId) continue;
+    if (!hasOrg(team)) {
+      skipSinOrg(team);
+      continue;
+    }
     try {
       const { ref, created, data: prevData } = await resolveFicha(db, team);
       if (prevData && prevData.data !== undefined) out.limpiadas += 1;
@@ -339,7 +363,7 @@ async function migrateAll(db) {
 
   // Barrido de todas las fichas: huérfanas (sin equipo) y duplicadas que no son la indexada.
   // Solo se borran duplicadas de equipos resueltos en esta ejecución; las de equipos con error o
-  // sin ownerId se dejan (sus tokens pueden ser links en uso).
+  // sin orgId se dejan (sus tokens pueden ser links en uso).
   const fichas = await db.collection('portales').get();
   for (const doc of fichas.docs) {
     const teamId = doc.data().teamId;
@@ -361,7 +385,7 @@ async function migrateAll(db) {
           continue;
         }
       }
-      // Ficha que se conserva (p. ej. equipo con error o sin ownerId): sin los datos legados públicos.
+      // Ficha que se conserva (p. ej. equipo con error o sin orgId): sin los datos legados públicos.
       if (doc.data().data !== undefined) {
         await doc.ref.update({ data: FieldValue.delete() });
         out.limpiadas += 1;

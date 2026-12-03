@@ -18,7 +18,7 @@ afterAll(async () => {
 });
 
 async function clear() {
-  for (const c of ['equipos', 'ciclos', 'workspaces', 'respuestas', 'planes', 'portales', 'portalIndex']) {
+  for (const c of ['equipos', 'ciclos', 'workspaces', 'configuraciones', 'organizaciones', 'respuestas', 'planes', 'portales', 'portalIndex']) {
     const snap = await db.collection(c).get();
     await Promise.all(snap.docs.map((d) => d.ref.delete()));
   }
@@ -39,15 +39,17 @@ const resp = (ciclo, cicloId, pct) => ({
 
 beforeEach(async () => {
   await clear();
-  await db.doc('equipos/teamA').set({ nombre: 'Team A', activo: true, ownerId: 'coachA' });
-  await db.doc('ciclos/c1').set({ nombre: 'Q1', activo: false, ownerId: 'coachA', creadoEn: Timestamp.fromMillis(1000) });
-  await db.doc('ciclos/c2').set({ nombre: 'Q2', activo: true, ownerId: 'coachA', creadoEn: Timestamp.fromMillis(2000) });
-  await db.doc('workspaces/coachA').set({ anonymityMode: 'anonimo', marca: 'M' });
+  await db.doc('equipos/teamA').set({ nombre: 'Team A', activo: true, ownerId: 'coachA', orgId: 'orgA' });
+  await db.doc('ciclos/c1').set({ nombre: 'Q1', activo: false, ownerId: 'coachA', orgId: 'orgA', creadoEn: Timestamp.fromMillis(1000) });
+  await db.doc('ciclos/c2').set({ nombre: 'Q2', activo: true, ownerId: 'coachA', orgId: 'orgA', creadoEn: Timestamp.fromMillis(2000) });
+  await db.doc('workspaces/orgA').set({ anonymityMode: 'anonimo', marca: 'M', briefingTexto: 'brief', webhookUrl: 'https://secreto' });
+  await db.doc('configuraciones/orgA').set({ customQuestions: { custom_1: { texto: 'x' } }, questionOverrides: {} });
+  await db.doc('organizaciones/orgA').set({ suscripcion: { estado: 'activa', venceEn: null } });
   await db.doc('respuestas/r1').set(resp('Q1', 'c1', 50));
   await db.doc('respuestas/r2').set(resp('Q1', 'c1', 70));
   await db.doc('respuestas/r3').set(resp('Q2', 'c2', 80));
-  await db.doc('planes/p1').set({ equipoId: 'teamA', ownerId: 'coachA', iniciativa: 'i', ciclo: 'Q1' });
-  await db.doc('portales/tok').set({ teamId: 'teamA', ownerId: 'coachA', data: { avgTotal: 99 } });
+  await db.doc('planes/p1').set({ equipoId: 'teamA', ownerId: 'coachA', orgId: 'orgA', iniciativa: 'i', ciclo: 'Q1' });
+  await db.doc('portales/tok').set({ teamId: 'teamA', ownerId: 'coachA', orgId: 'orgA', data: { avgTotal: 99 } });
 });
 
 const get = async (p) => (await db.doc(p).get()).data();
@@ -64,6 +66,10 @@ describe('portal-service', () => {
     expect(f.encuesta.cicloAbierto.id).toBe('c2');
     expect(f.encuesta.anonymityMode).toBe('anonimo');
     expect(f.branding.marca).toBe('M');
+    expect(f.orgId).toBe('orgA');
+    expect(f.encuesta).toMatchObject({ briefingTexto: 'brief', disponible: true, motivo: null, venceEn: null });
+    expect(f.encuesta.customQuestions).toEqual({ custom_1: { texto: 'x' } });
+    expect(JSON.stringify(f)).not.toContain('secreto');
     expect(f.plans).toHaveLength(1);
     expect(f.createdAt).toBeUndefined();
     const r2 = await svc.migrateAll(db);
@@ -106,7 +112,7 @@ describe('portal-service', () => {
   });
 
   it('publish sin respuestas rechaza con sin-respuestas', async () => {
-    await db.doc('ciclos/c3').set({ nombre: 'Q3', activo: false, ownerId: 'coachA' });
+    await db.doc('ciclos/c3').set({ nombre: 'Q3', activo: false, ownerId: 'coachA', orgId: 'orgA' });
     await expect(svc.publish(db, { teamId: 'teamA', cicloId: 'c3', uid: 'coachA' })).rejects.toMatchObject({
       code: 'sin-respuestas',
     });
@@ -142,7 +148,7 @@ describe('portal-service', () => {
 
   it('migrateAll no re-publica ciclos de equipos con ficha creada despues de migrar', async () => {
     await svc.migrateAll(db);
-    await db.doc('equipos/teamB').set({ nombre: 'Team B', activo: true, ownerId: 'coachA' });
+    await db.doc('equipos/teamB').set({ nombre: 'Team B', activo: true, ownerId: 'coachA', orgId: 'orgA' });
     const token = await svc.ensurePortal(db, 'teamB');
     await db.doc('respuestas/rb').set({ ...resp('Q1', 'c1', 60), equipoId: 'teamB' });
     await svc.rebuildPortal(db, 'teamB');
@@ -152,7 +158,7 @@ describe('portal-service', () => {
   });
 
   it('migrateAll no migra una ficha con publicaciones aunque falte migradoEn', async () => {
-    await db.doc('portales/tok').set({ teamId: 'teamA', ownerId: 'coachA', publicaciones: {} });
+    await db.doc('portales/tok').set({ teamId: 'teamA', ownerId: 'coachA', orgId: 'orgA', publicaciones: {} });
     await svc.migrateAll(db);
     expect((await get('portales/tok')).publicaciones).toEqual({});
   });
@@ -167,7 +173,7 @@ describe('portal-service', () => {
   });
 
   it('plans excluye planes de ciclos no publicados', async () => {
-    await db.doc('planes/p2').set({ equipoId: 'teamA', ownerId: 'coachA', iniciativa: 'j', ciclo: 'Q2' });
+    await db.doc('planes/p2').set({ equipoId: 'teamA', ownerId: 'coachA', orgId: 'orgA', iniciativa: 'j', ciclo: 'Q2' });
     await svc.migrateAll(db);
     const ids = (await get('portales/tok')).plans.map((p) => p.id);
     expect(ids).toContain('p1');
@@ -216,7 +222,7 @@ describe('portal-service', () => {
   });
 
   it('equipo legado con dos fichas queda con una sola tras ensurePortal', async () => {
-    await db.doc('portales/zzz').set({ teamId: 'teamA', ownerId: 'coachA', data: { x: 1 } });
+    await db.doc('portales/zzz').set({ teamId: 'teamA', ownerId: 'coachA', orgId: 'orgA', data: { x: 1 } });
     const token = await svc.ensurePortal(db, 'teamA');
     const snap = await db.collection('portales').where('teamId', '==', 'teamA').get();
     expect(snap.size).toBe(1);
@@ -255,7 +261,7 @@ describe('portal-service', () => {
   });
 
   it('una entrada publicada sin snapshot se congela en la siguiente reconstrucción', async () => {
-    await db.doc('portales/tok').set({ teamId: 'teamA', ownerId: 'coachA', publicaciones: { c1: { publicadoPor: 'u' } } });
+    await db.doc('portales/tok').set({ teamId: 'teamA', ownerId: 'coachA', orgId: 'orgA', publicaciones: { c1: { publicadoPor: 'u' } } });
     await svc.rebuildPortal(db, 'teamA');
     expect((await get('portales/tok')).publicaciones.c1.snapshot.participantes).toBe(2);
     await db.doc('respuestas/r5').set(resp('Q1', 'c1', 10));
@@ -265,7 +271,7 @@ describe('portal-service', () => {
 
   // I1: planes previos al lanzamiento reciben portalToken.
   it('migrateAll pone portalToken a los planes del equipo', async () => {
-    await db.doc('planes/p3').set({ equipoId: 'teamA', ownerId: 'coachA', iniciativa: 'k', ciclo: 'Q2', portalToken: 'viejo' });
+    await db.doc('planes/p3').set({ equipoId: 'teamA', ownerId: 'coachA', orgId: 'orgA', iniciativa: 'k', ciclo: 'Q2', portalToken: 'viejo' });
     const r = await svc.migrateAll(db);
     expect(r.planes).toBe(2);
     expect((await get('planes/p1')).portalToken).toBe('tok');
@@ -285,10 +291,10 @@ describe('portal-service', () => {
 
   // I2: limpieza de todas las fichas.
   it('migrateAll borra fichas huérfanas y duplicadas no indexadas', async () => {
-    await db.doc('portales/ghost').set({ teamId: 'borrado', ownerId: 'coachA', data: { x: 1 } });
-    await db.doc('portales/sinteam').set({ ownerId: 'coachA' });
+    await db.doc('portales/ghost').set({ teamId: 'borrado', ownerId: 'coachA', orgId: 'orgA', data: { x: 1 } });
+    await db.doc('portales/sinteam').set({ ownerId: 'coachA', orgId: 'orgA' });
     await svc.ensurePortal(db, 'teamA');
-    await db.doc('portales/dup').set({ teamId: 'teamA', ownerId: 'coachA', data: { x: 1 } });
+    await db.doc('portales/dup').set({ teamId: 'teamA', ownerId: 'coachA', orgId: 'orgA', data: { x: 1 } });
     const r = await svc.migrateAll(db);
     expect(r.huerfanas).toBe(2);
     expect(r.duplicadas).toBe(1);
@@ -300,9 +306,9 @@ describe('portal-service', () => {
   });
 
   it('migrateAll sigue con los demás equipos si uno falla y no borra sus fichas', async () => {
-    await db.doc('equipos/teamBad').set({ nombre: 'Bad', activo: true, ownerId: 5 });
-    await db.doc('portales/bad1').set({ teamId: 'teamBad', ownerId: 5, data: { avgTotal: 1 } });
-    await db.doc('portales/bad2').set({ teamId: 'teamBad', ownerId: 5, data: { avgTotal: 2 } });
+    await db.doc('equipos/teamBad').set({ nombre: 'Bad', activo: true, ownerId: 5, orgId: 'a/b' });
+    await db.doc('portales/bad1').set({ teamId: 'teamBad', ownerId: 5, orgId: 'a/b', data: { avgTotal: 1 } });
+    await db.doc('portales/bad2').set({ teamId: 'teamBad', ownerId: 5, orgId: 'a/b', data: { avgTotal: 2 } });
     const r = await svc.migrateAll(db);
     expect(r.errores).toBe(1);
     expect(r.publicados).toBe(1);
@@ -312,16 +318,16 @@ describe('portal-service', () => {
     bad.docs.forEach((d) => expect(d.data().data).toBeUndefined());
   });
 
-  it('migrateAll conserva la ficha de un equipo sin ownerId pero le quita data', async () => {
-    await db.doc('equipos/teamSinOwner').set({ nombre: 'X', activo: true });
-    await db.doc('portales/so').set({ teamId: 'teamSinOwner', data: { avgTotal: 3 } });
+  it('migrateAll conserva la ficha de un equipo sin orgId pero le quita data', async () => {
+    await db.doc('equipos/teamSinOrg').set({ nombre: 'X', activo: true });
+    await db.doc('portales/so').set({ teamId: 'teamSinOrg', data: { avgTotal: 3 } });
     const r = await svc.migrateAll(db);
     expect(r.errores).toBe(0);
     expect(r.limpiadas).toBe(2);
     const f = await db.doc('portales/so').get();
     expect(f.exists).toBe(true);
     expect(f.data().data).toBeUndefined();
-    expect(f.data().teamId).toBe('teamSinOwner');
+    expect(f.data().teamId).toBe('teamSinOrg');
   });
 
   // I3: cerrar el ciclo no lo auto-publica en una ficha legada.
@@ -334,4 +340,23 @@ describe('portal-service', () => {
     await svc.migrateAll(db);
     expect(Object.keys((await get('portales/tok')).publicaciones)).toEqual(['c1']);
   });
+
+  it('ficha nueva lleva orgId y la ficha refleja org vencida', async () => {
+    await db.doc('portales/tok').delete();
+    await db.doc('organizaciones/orgA').set({ suscripcion: { estado: 'prueba', venceEn: Timestamp.fromMillis(Date.now() - 1000) } });
+    const token = await svc.ensurePortal(db, 'teamA');
+    const f = await get(`portales/${token}`);
+    expect(f.orgId).toBe('orgA');
+    expect(f.ownerId).toBe('coachA');
+    expect(f.encuesta).toMatchObject({ disponible: false, motivo: 'org-no-activa' });
+    expect(typeof f.encuesta.venceEn).toBe('number');
+  });
+
+  it('equipo sin orgId no genera ficha (se omite)', async () => {
+    await db.doc('equipos/teamSinOrg2').set({ nombre: 'S', activo: true, ownerId: 'coachA' });
+    expect(await svc.ensurePortal(db, 'teamSinOrg2')).toBeNull();
+    const snap = await db.collection('portales').where('teamId', '==', 'teamSinOrg2').get();
+    expect(snap.empty).toBe(true);
+  });
 });
+
