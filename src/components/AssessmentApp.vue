@@ -62,21 +62,10 @@
       <TeamResults :publicado="portal.publicado" :evolucion="portal.evolucion || []" :plans="portal.plans || []" />
     </div>
 
-    <!-- Link viejo sin equipo: selector -->
-    <div v-else-if="screen === 'picker'" class="intro">
-      <div class="field-group">
-        <label>¿A qué equipo perteneces?</label>
-        <div v-if="!teamsLoaded" class="teams-loading">Cargando equipos…</div>
-        <div v-else-if="teams.length === 0" class="teams-loading">No hay equipos disponibles. Pide el link de tu equipo a tu coach.</div>
-        <select v-else class="field-input" :value="teamId" @change="onTeamChange">
-          <option value="">— Selecciona tu equipo —</option>
-          <option v-for="t in teams" :key="t.id" :value="t.id">{{ t.name }}</option>
-        </select>
-      </div>
-      <div class="nav" style="border-top:none;padding-top:0;margin-top:28px;">
-        <button class="btn primary" @click="pickTeam" :disabled="!teamId || resolving">Comenzar assessment →</button>
-      </div>
-      <p v-if="pickError" style="margin-top:12px;font-size:13px;color:var(--al-on-action-soft);">{{ pickError }}</p>
+    <!-- Encuesta no disponible (organización sin suscripción activa o vencida) -->
+    <div v-else-if="screen === 'unavailable'" class="state-msg">
+      <h2>{{ teamName || 'Equipo' }}</h2>
+      <p>{{ MSG_NO_DISPONIBLE }}</p>
     </div>
 
     <!-- Briefing -->
@@ -318,14 +307,16 @@
     <!-- Envío de la respuesta -->
     <div v-else-if="screen === 'submit'" class="state-msg">
       <p v-if="submitStatus === 'sending'">Enviando tu respuesta…</p>
-      <p v-else-if="submitStatus === 'denied' && cycleClosed" style="color:var(--al-on-action-soft);">
+      <p v-else-if="submitStatus === 'denied' && submitDenial === 'sin-ciclo'" style="color:var(--al-on-action-soft);">
         El ciclo se cerró antes de que enviaras tu respuesta. Avísale a tu coach.
       </p>
-      <p v-else-if="submitStatus === 'error' || submitStatus === 'denied'" style="color:var(--al-on-action-soft);">
+      <p v-else-if="submitStatus === 'denied'" style="color:var(--al-on-action-soft);">{{ MSG_NO_DISPONIBLE }}</p>
+      <p v-else-if="submitStatus === 'ratelimit'" style="color:var(--al-on-action-soft);">Demasiados envíos. Inténtalo más tarde.</p>
+      <p v-else-if="submitStatus === 'error'" style="color:var(--al-on-action-soft);">
         Error al guardar.
         <button class="btn" @click="submitResults" style="padding:3px 10px;font-size:12px;margin-left:6px;">Reintentar</button>
       </p>
-      <div v-if="submitStatus === 'denied' || submitStatus === 'error'" style="margin-top:24px;">
+      <div v-if="['denied', 'error', 'ratelimit'].includes(submitStatus)" style="margin-top:24px;">
         <button class="btn" @click="backToStart">← Volver</button>
       </div>
     </div>
@@ -343,25 +334,23 @@ import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue';
 import { applyAccent, BRAND_NAME, logoSvg } from '../../shared/brand.js';
 
 const logo = logoSvg({ size: 22, themed: true });
-import { collection, query, where, getDocs, getDoc, doc, addDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
+import { doc, onSnapshot } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, fns } from '../firebase.js';
-import { SECTIONS, HEALTH_QUESTIONS, getLevel } from '../../assessment-config.js';
-import { calcResults as calcScores, buildResponseDoc } from '../lib/assessment-scoring.js';
+import { SECTIONS, HEALTH_QUESTIONS } from '../../assessment-config.js';
 import { teamPageView } from '../lib/team-page-state.js';
 import TeamResults from './TeamResults.vue';
 
-// mode: cómo se abrió la página. 'team' = /e/<token>; 'picker' = link viejo sin equipo.
-const mode = ref('loading'); // 'loading' | 'team' | 'picker' | 'invalid' | 'error'
+const MSG_NO_DISPONIBLE = 'La encuesta no está disponible en este momento. Avísale a tu coach.';
+
+// mode: cómo se abrió la página. 'team' = /e/<token>; un link viejo sin equipo es 'invalid'.
+const mode = ref('loading'); // 'loading' | 'team' | 'invalid' | 'error'
 const portal = ref(null);
 const portalLoaded = ref(false);
-const wsReady = ref(false);
+let stageInit = false;
 // Paso de la encuesta dentro de la vista 'survey' (o en curso aunque la ficha cambie).
 const stage = ref('intro'); // 'briefing' | 'intro' | 'context' | 'section' | 'health' | 'submit'
 const showLastResult = ref(false);
-const resolving = ref(false);
-const pickError = ref('');
-const teamsLoaded = ref(false);
 const submitCiclo = ref(null); // ciclo con el que se respondió: {id, nombre}
 const answeredTick = ref(0);
 const answeredLocal = new Set();
@@ -374,7 +363,8 @@ const teamId = ref('');
 const teamName = ref('');
 const teamLocked = ref(false);
 const participantName = ref('');
-const submitStatus = ref('');
+const submitStatus = ref(''); // '' | 'sending' | 'ok' | 'denied' | 'ratelimit' | 'error'
+const submitDenial = ref(''); // motivo de failed-precondition
 const teamSize = ref('');
 const teamAge = ref('');
 const dedicatedPO = ref('');
@@ -391,7 +381,7 @@ const guidanceText = ref('');
 const wsConfig = reactive({ questionOverrides: {}, customQuestions: {} });
 const branding = reactive({ marca: '', logoUrl: '', colorAcento: '' });
 
-let wsId = '';
+let pageToken = '';
 
 // ── Context fields config ──────────────────────────────────────────────
 const contextFields = [
@@ -482,6 +472,12 @@ const answered = computed(() => {
   try { return !!localStorage.getItem(key) || (!!c.nombre && !!localStorage.getItem(legacyKey)); } catch { return false; }
 });
 
+// La ficha marca la encuesta como no disponible, o su suscripción venció desde que se publicó.
+const encuestaNoDisponible = computed(() => {
+  const e = portal.value?.encuesta || {};
+  return e.disponible === false || !!(e.venceEn && e.venceEn <= Date.now());
+});
+
 const pageView = computed(() => teamPageView({ portal: portal.value, answered: answered.value }));
 
 // Pasos ya empezados de la encuesta: no se interrumpen aunque la ficha cambie (p. ej. se cierra el ciclo).
@@ -492,15 +488,9 @@ const screen = computed(() => {
   if (!portalLoaded.value) return 'loading';
   if (IN_PROGRESS.includes(stage.value)) return stage.value;
   if (!portal.value) return 'invalid';
-  if (!wsReady.value) return 'loading';
   const v = pageView.value;
+  if (v === 'survey' && encuestaNoDisponible.value) return 'unavailable';
   return v === 'survey' ? stage.value : v;
-});
-
-// El envío fue rechazado porque el ciclo con el que se respondió ya no es el abierto.
-const cycleClosed = computed(() => {
-  const c = cicloAbierto.value;
-  return !c || c.id !== submitCiclo.value?.id;
 });
 
 const healthDone = computed(() => HEALTH_QUESTIONS.every(q => healthAnswers[q.id] !== undefined));
@@ -634,49 +624,51 @@ function clearSurvey() {
   startedAt.value = null;
 }
 
-function calcResults() {
-  return calcScores(answers, { overrides: wsConfig.questionOverrides || {}, nonSoftware: teamType.value === 'No' });
+function errCode(e) {
+  return String(e?.code || '').replace(/^functions\//, '');
 }
 
 async function submitResults() {
   if (submitStatus.value === 'ok' || submitStatus.value === 'sending') return;
   submitStatus.value = 'sending';
+  submitDenial.value = '';
 
   const ciclo = submitCiclo.value;
-  if (!ciclo) { submitStatus.value = 'denied'; return; }
+  if (!ciclo) { submitStatus.value = 'denied'; submitDenial.value = 'sin-ciclo'; return; }
 
-  const { pct, dims } = calcResults();
-  const level = getLevel(pct);
+  // Solo estos campos viajan; el servidor recalcula puntajes, ciclo y equipo.
+  const respuesta = {
+    participante: participantName.value,
+    rol: role.value,
+    teamAge: teamAge.value,
+    teamSize: teamSize.value,
+    dedicatedPO: dedicatedPO.value,
+    workMode: workMode.value,
+    teamTypeAnswer: teamType.value,
+    answers: { ...answers },
+    comments: { ...openTexts },
+    customAnswers: { ...customAnswers },
+    completionSeconds: startedAt.value ? Math.round((Date.now() - startedAt.value) / 1000) : null,
+  };
+  if (healthEnabled.value) respuesta.healthAnswers = { ...healthAnswers };
 
   try {
-    const completionSeconds = startedAt.value ? Math.round((Date.now() - startedAt.value) / 1000) : null;
-    const respDoc = buildResponseDoc({
-      wsId,
-      teamId: teamId.value,
-      teamName: teamName.value,
-      participant: participantName.value,
-      role: role.value,
-      ciclo: ciclo.nombre,
-      cicloId: ciclo.id,
-      teamAge: teamAge.value,
-      teamSize: teamSize.value,
-      dedicatedPO: dedicatedPO.value,
-      workMode: workMode.value,
-      teamTypeAnswer: teamType.value,
-      answers,
-      openTexts,
-      customAnswers,
-      healthAnswers: healthEnabled.value ? healthAnswers : null,
-      completionSeconds,
-      results: { pct, dims },
-      levelLabel: level.label,
-      fecha: serverTimestamp(),
-    });
-
-    await addDoc(collection(db, 'respuestas'), respDoc);
+    await httpsCallable(fns, 'enviarRespuesta')({ token: pageToken, respuesta });
   } catch (e) {
-    // La regla rechaza (permission-denied) si el ciclo ya no está activo.
-    submitStatus.value = e?.code === 'permission-denied' ? 'denied' : 'error';
+    const code = errCode(e);
+    if (code === 'failed-precondition') {
+      submitDenial.value = e?.details?.motivo === 'sin-ciclo' ? 'sin-ciclo' : 'otro';
+      submitStatus.value = 'denied';
+    } else if (code === 'resource-exhausted') {
+      submitStatus.value = 'ratelimit';
+    } else if (code === 'not-found') {
+      clearSurvey();
+      submitStatus.value = '';
+      stage.value = 'intro';
+      mode.value = 'invalid';
+    } else {
+      submitStatus.value = 'error';
+    }
     return;
   }
 
@@ -717,54 +709,21 @@ function isNotFound(e) {
   return e?.code === 'functions/not-found' || e?.code === 'not-found';
 }
 
-async function pickTeam() {
-  if (!teamId.value || resolving.value) return;
-  resolving.value = true;
-  pickError.value = '';
-  try {
-    await resolveAndRedirect(wsId, teamId.value);
-  } catch (e) {
-    resolving.value = false;
-    if (isNotFound(e)) mode.value = 'invalid';
-    else pickError.value = 'No se pudo abrir el assessment. Revisa tu conexión e inténtalo de nuevo.';
-  }
-}
-
-// ── Workspace (briefing, IA, salud, guía y preguntas configuradas) ─────
-async function loadWorkspace(id, { withBranding = false } = {}) {
-  try {
-    const wsSnap = await getDoc(doc(db, 'workspaces', id));
-    const d = wsSnap.exists() ? wsSnap.data() : {};
-    briefingTexto.value = d.briefingTexto || '';
-    aiEnabled.value = d.aiEnabled || false;
-    healthEnabled.value = d.teamHealthEnabled || false;
-    guidanceText.value = d.guidanceText || '';
-    if (withBranding) {
-      if (d.colorAcento) branding.colorAcento = d.colorAcento;
-      if (d.marca) branding.marca = d.marca;
-      if (d.logoUrl) branding.logoUrl = d.logoUrl;
-    }
-  } catch { briefingTexto.value = ''; }
-
-  try {
-    const cfgSnap = await getDoc(doc(db, 'configuraciones', id));
-    if (cfgSnap.exists()) {
-      wsConfig.questionOverrides = cfgSnap.data().questionOverrides || {};
-      wsConfig.customQuestions = cfgSnap.data().customQuestions || {};
-    }
-  } catch {
-    wsConfig.questionOverrides = {};
-    wsConfig.customQuestions = {};
-  }
-}
-
+// La ficha trae todo lo que la encuesta necesita: no se lee ninguna otra colección.
 function applyPortal(p) {
   portal.value = p;
   teamId.value = p.teamId || '';
   teamName.value = p.teamName || '';
   teams.value = teamId.value ? [{ id: teamId.value, name: teamName.value }] : [];
   teamLocked.value = true;
-  anonymityMode.value = p.encuesta?.anonymityMode || 'nominal';
+  const e = p.encuesta || {};
+  anonymityMode.value = e.anonymityMode || 'nominal';
+  briefingTexto.value = e.briefingTexto || '';
+  aiEnabled.value = e.aiEnabled || false;
+  healthEnabled.value = e.teamHealthEnabled || false;
+  guidanceText.value = e.guidanceText || '';
+  wsConfig.questionOverrides = e.questionOverrides || {};
+  wsConfig.customQuestions = e.customQuestions || {};
   const b = p.branding || {};
   branding.marca = b.marca || '';
   branding.logoUrl = b.logoUrl || '';
@@ -774,28 +733,22 @@ function applyPortal(p) {
 
 function watchPortal(token) {
   mode.value = 'team';
-  let wsLoading = false;
   unsubscribe = onSnapshot(
     doc(db, 'portales', token),
     (snap) => {
       portalLoaded.value = true;
       if (!snap.exists()) { portal.value = null; return; }
-      const p = snap.data();
-      applyPortal(p);
-      if (!wsLoading && p.ownerId) {
-        wsLoading = true;
-        wsId = p.ownerId;
-        loadWorkspace(wsId).then(() => {
-          if (!IN_PROGRESS.includes(stage.value)) stage.value = briefingTexto.value.trim() ? 'briefing' : 'intro';
-          wsReady.value = true;
-        });
-      } else if (!p.ownerId) {
-        wsReady.value = true;
+      applyPortal(snap.data());
+      if (!stageInit) {
+        stageInit = true;
+        if (!IN_PROGRESS.includes(stage.value)) stage.value = briefingTexto.value.trim() ? 'briefing' : 'intro';
       }
     },
-    () => {
-      // Error al escuchar: no se muestran datos viejos, pero tampoco se interrumpe una encuesta en curso.
-      if (!IN_PROGRESS.includes(stage.value)) mode.value = 'error';
+    (e) => {
+      // Sin permiso (organización suspendida o ficha inexistente): el link ya no sirve.
+      // Otro error: no se muestran datos viejos, pero tampoco se interrumpe una encuesta en curso.
+      if (IN_PROGRESS.includes(stage.value)) return;
+      mode.value = e?.code === 'permission-denied' ? 'invalid' : 'error';
     },
   );
 }
@@ -815,39 +768,25 @@ onUnmounted(() => {
 onMounted(async () => {
   const token = tokenFromPath();
   if (token) {
+    pageToken = token;
     watchPortal(token);
     return;
   }
 
+  // Link viejo con equipo: se resuelve su token y se redirige al link único.
+  // Sin equipo (o sin coach) ya no hay selector: el link no es válido.
   const params = new URLSearchParams(window.location.search);
-  wsId = params.get('workspaceId') || '';
-  if (!wsId) {
+  const wsId = params.get('workspaceId') || '';
+  const presetId = params.get('equipoId') || params.get('teamId');
+  if (!wsId || !presetId) {
     mode.value = 'invalid';
     return;
   }
-
-  // Link viejo con equipo: se resuelve su token y se redirige al link único.
-  const presetId = params.get('equipoId') || params.get('teamId');
-  if (presetId) {
-    try {
-      await resolveAndRedirect(wsId, presetId);
-    } catch (e) {
-      mode.value = isNotFound(e) ? 'invalid' : 'error';
-    }
-    return;
-  }
-
-  // Link viejo sin equipo: selector; al elegir se resuelve y redirige.
   try {
-    const tSnap = await getDocs(query(collection(db, 'equipos'), where('ownerId', '==', wsId)));
-    teams.value = tSnap.docs
-      .filter(d => d.data().activo === true)
-      .map(d => ({ id: d.id, name: d.data().nombre }))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  } catch { teams.value = []; }
-  teamsLoaded.value = true;
-  await loadWorkspace(wsId, { withBranding: true });
-  mode.value = 'picker';
+    await resolveAndRedirect(wsId, presetId);
+  } catch (e) {
+    mode.value = isNotFound(e) ? 'invalid' : 'error';
+  }
 });
 </script>
 

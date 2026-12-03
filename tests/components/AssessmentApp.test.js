@@ -78,6 +78,9 @@ async function mountTeam(data) {
   return w;
 }
 
+const precond = (motivo) => Object.assign(new Error('La encuesta no está disponible en este momento.'), { code: 'functions/failed-precondition', details: { motivo } });
+const fnErr = (code) => Object.assign(new Error(code), { code: 'functions/' + code });
+
 const primary = (w) => w.findAll('button.btn.primary').at(-1);
 
 async function goToFirstSection(w, { name } = {}) {
@@ -141,6 +144,15 @@ describe('AssessmentApp — página del equipo /e/<token>', () => {
     expect(w.text()).toContain('No se pudo cargar');
   });
 
+  it('permission-denied en el listener de la ficha → "Este link ya no es válido"', async () => {
+    const w = mount(AssessmentApp);
+    await flushPromises();
+    const [, , onError] = vi.mocked(onSnapshot).mock.calls.at(-1);
+    onError(Object.assign(new Error('denied'), { code: 'permission-denied' }));
+    await flushPromises();
+    expect(w.text()).toContain('Este link ya no es válido. Pide el link actualizado a tu coach.');
+  });
+
   it('error del listener a mitad de la encuesta no la interrumpe', async () => {
     const w = await mountTeam(ficha());
     await goToFirstSection(w);
@@ -151,7 +163,7 @@ describe('AssessmentApp — página del equipo /e/<token>', () => {
   });
 
   it('"Volver" tras el ciclo cerrado limpia la encuesta y deja que la ficha decida (nuevo ciclo → intro)', async () => {
-    vi.mocked(addDoc).mockRejectedValueOnce(Object.assign(new Error('denied'), { code: 'permission-denied' }));
+    callable.mockRejectedValueOnce(precond('sin-ciclo'));
     const w = await mountTeam(ficha());
     await goToFirstSection(w);
     await answerSectionsUntilLast(w);
@@ -167,7 +179,7 @@ describe('AssessmentApp — página del equipo /e/<token>', () => {
   });
 
   it('"Volver" también aparece en el error genérico', async () => {
-    vi.mocked(addDoc).mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'unavailable' }));
+    callable.mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'functions/internal' }));
     const w = await mountTeam(ficha());
     await goToFirstSection(w);
     await answerSectionsUntilLast(w);
@@ -184,13 +196,46 @@ describe('AssessmentApp — página del equipo /e/<token>', () => {
     expect(w.text()).not.toContain('Gracias');
   });
 
-  it('lee briefing y configuración del workspace dueño de la ficha', async () => {
-    vi.mocked(getDoc).mockResolvedValueOnce({ exists: () => true, data: () => ({ briefingTexto: 'Hola equipo' }) });
-    const w = await mountTeam(ficha());
-    expect(vi.mocked(doc).mock.calls.some(([, ...p]) => p.join('/') === 'workspaces/ws')).toBe(true);
-    expect(vi.mocked(doc).mock.calls.some(([, ...p]) => p.join('/') === 'configuraciones/ws')).toBe(true);
+  it('no lee workspaces ni configuraciones: briefing y preguntas salen de la ficha', async () => {
+    const w = await mountTeam(ficha({ encuesta: { briefingTexto: 'Hola equipo' } }));
+    expect(getDoc).not.toHaveBeenCalled();
+    expect(getDocs).not.toHaveBeenCalled();
+    const paths = vi.mocked(doc).mock.calls.map(([, ...p]) => p.join('/'));
+    expect(paths.some((p) => p.startsWith('workspaces') || p.startsWith('configuraciones') || p.startsWith('equipos'))).toBe(false);
     expect(w.text()).toContain('Hola equipo');
     expect(w.text()).toContain('Entendido, comenzar');
+  });
+
+  it('la ficha trae overrides y preguntas personalizadas', async () => {
+    const w = await mountTeam(ficha({ encuesta: {
+      questionOverrides: { 'eventos_0': { texto: 'Texto propio' } },
+      customQuestions: { eventos: [{ id: 'custom_1', texto: 'Pregunta extra', opts: ['a', 'b'] }] },
+    } }));
+    await goToFirstSection(w);
+    expect(w.text()).toContain('Texto propio');
+    expect(w.text()).toContain('Pregunta extra');
+  });
+
+  it('ficha con disponible:false muestra no disponible', async () => {
+    const w = await mountTeam(ficha({ encuesta: { disponible: false, motivo: 'org-no-activa' } }));
+    expect(w.text()).toContain('La encuesta no está disponible en este momento. Avísale a tu coach.');
+    expect(w.text()).not.toContain('Comenzar');
+  });
+
+  it('venceEn pasado muestra no disponible', async () => {
+    const w = await mountTeam(ficha({ encuesta: { disponible: true, venceEn: Date.now() - 1000 } }));
+    expect(w.text()).toContain('La encuesta no está disponible en este momento');
+    expect(w.text()).not.toContain('Comenzar');
+  });
+
+  it('venceEn futuro y disponible:true permite la encuesta', async () => {
+    const w = await mountTeam(ficha({ encuesta: { disponible: true, venceEn: Date.now() + 86400000 } }));
+    expect(w.text()).toContain('Comenzar assessment');
+  });
+
+  it('no disponible sigue mostrando lo ya publicado', async () => {
+    const w = await mountTeam(ficha({ encuesta: { cicloAbierto: null, disponible: false, motivo: 'org-no-activa' }, publicado }));
+    expect(w.text()).toContain('72%');
   });
 
   it('con localStorage assessment_c2_teamA → "Gracias" y no "Comenzar"', async () => {
@@ -319,42 +364,88 @@ describe('AssessmentApp — página del equipo /e/<token>', () => {
     expect(primary(w).text()).toBe('Enviar');
   });
 
-  it('envía con cicloId de la ficha, guarda en localStorage y muestra "Gracias" sin "Hacer otro assessment"', async () => {
+  it('envía por enviarRespuesta con el token y solo los campos permitidos', async () => {
+    callable.mockResolvedValueOnce({ data: { id: 'r1' } });
     const w = await mountTeam(ficha({ encuesta: { anonymityMode: 'nominal' } }));
     await goToFirstSection(w, { name: 'Ana' });
     await answerSectionsUntilLast(w);
     await primary(w).trigger('click');
     await flushPromises();
-    expect(addDoc).toHaveBeenCalledOnce();
-    const [, sent] = vi.mocked(addDoc).mock.calls[0];
-    expect(sent).toMatchObject({ cicloId: 'c2', ciclo: 'Q2', equipoId: 'teamA', ownerId: 'ws', participante: 'Ana' });
+    expect(httpsCallable).toHaveBeenCalledWith(expect.anything(), 'enviarRespuesta');
+    expect(callable).toHaveBeenCalledWith(expect.objectContaining({ token: 'tok' }));
+    expect(addDoc).not.toHaveBeenCalled();
+    const { respuesta } = callable.mock.calls.at(-1)[0];
+    expect(respuesta).toMatchObject({ participante: 'Ana', rol: 'Dev Team' });
+    expect(Object.keys(respuesta).sort()).toEqual([
+      'answers', 'comments', 'completionSeconds', 'customAnswers', 'dedicatedPO', 'participante',
+      'rol', 'teamAge', 'teamSize', 'teamTypeAnswer', 'workMode',
+    ]);
     expect(localStorage.getItem('assessment_c2_teamA')).toBe('1');
     expect(w.text()).toContain('Gracias');
     expect(w.text()).not.toContain('Hacer otro assessment');
     expect(w.text()).not.toContain('Comenzar');
   });
 
-  it('addDoc rechaza con permission-denied y la ficha llega sin cicloAbierto → mensaje de ciclo cerrado', async () => {
-    vi.mocked(addDoc).mockRejectedValueOnce(Object.assign(new Error('denied'), { code: 'permission-denied' }));
+  it('con salud del equipo habilitada envía healthAnswers', async () => {
+    callable.mockResolvedValueOnce({ data: { id: 'r1' } });
+    const w = await mountTeam(ficha({ encuesta: { teamHealthEnabled: true } }));
+    await goToFirstSection(w);
+    for (let i = 0; i < 20 && !primary(w).text().includes('Salud'); i++) {
+      for (const opts of w.findAll('.options')) await opts.find('button.option').trigger('click');
+      await primary(w).trigger('click');
+    }
+    for (const opts of w.findAll('.options')) await opts.find('button.option').trigger('click');
+    await primary(w).trigger('click'); // → salud
+    for (const opts of w.findAll('.options')) await opts.find('button.option').trigger('click');
+    await primary(w).trigger('click');
+    await flushPromises();
+    const { respuesta } = callable.mock.calls.at(-1)[0];
+    expect(respuesta.healthAnswers).toBeTruthy();
+  });
+
+  async function submitFailing(err, endFicha) {
+    callable.mockRejectedValueOnce(err);
     const w = await mountTeam(ficha());
     await goToFirstSection(w);
     await answerSectionsUntilLast(w);
     await primary(w).trigger('click');
     await flushPromises();
-    fireSnapshot(ficha({ encuesta: { cicloAbierto: null } }));
-    await flushPromises();
+    if (endFicha) { fireSnapshot(endFicha); await flushPromises(); }
+    return w;
+  }
+
+  it('failed-precondition sin-ciclo → mensaje de ciclo cerrado', async () => {
+    const w = await submitFailing(precond('sin-ciclo'), ficha({ encuesta: { cicloAbierto: null } }));
     expect(w.text()).toContain('El ciclo se cerró antes de que enviaras tu respuesta. Avísale a tu coach.');
     expect(w.text()).not.toContain('Reintentar');
   });
 
-  it('permission-denied con el mismo ciclo abierto → error genérico con Reintentar', async () => {
-    vi.mocked(addDoc).mockRejectedValueOnce(Object.assign(new Error('denied'), { code: 'permission-denied' }));
-    const w = await mountTeam(ficha());
-    await goToFirstSection(w);
-    await answerSectionsUntilLast(w);
-    await primary(w).trigger('click');
-    await flushPromises();
+  it('failed-precondition sin-ciclo con el mismo ciclo aún en la ficha → igual ciclo cerrado, sin reintentar', async () => {
+    const w = await submitFailing(precond('sin-ciclo'));
+    expect(w.text()).toContain('El ciclo se cerró');
+    expect(w.text()).not.toContain('Reintentar');
+  });
+
+  it('failed-precondition otro motivo → no disponible, sin reintentar', async () => {
+    const w = await submitFailing(precond('org-no-activa'));
+    expect(w.text()).toContain('La encuesta no está disponible en este momento. Avísale a tu coach.');
+    expect(w.text()).not.toContain('Reintentar');
     expect(w.text()).not.toContain('El ciclo se cerró');
+  });
+
+  it('resource-exhausted → "Demasiados envíos"', async () => {
+    const w = await submitFailing(fnErr('resource-exhausted'));
+    expect(w.text()).toContain('Demasiados envíos. Inténtalo más tarde.');
+  });
+
+  it('not-found al enviar → link no válido', async () => {
+    const w = await submitFailing(fnErr('not-found'));
+    expect(w.text()).toContain('Este link ya no es válido. Pide el link actualizado a tu coach.');
+  });
+
+  it('otros errores → error genérico con Reintentar', async () => {
+    const w = await submitFailing(fnErr('internal'));
+    expect(w.text()).toContain('Error al guardar');
     expect(w.text()).toContain('Reintentar');
   });
 
@@ -423,21 +514,14 @@ describe('AssessmentApp — links viejos', () => {
     expect(w.text()).toContain('Este link ya no es válido');
   });
 
-  it('selector sin equipos activos → "No hay equipos disponibles"', async () => {
+  it('link viejo sin equipo (?workspaceId=ws) → "Este link ya no es válido" y no lee equipos', async () => {
     setLocation({ search: '?workspaceId=ws' });
-    vi.mocked(getDocs).mockResolvedValueOnce({ docs: [{ id: 'x', data: () => ({ nombre: 'Viejo', activo: false }) }] });
     const w = mount(AssessmentApp);
     await flushPromises();
-    expect(w.text()).toContain('No hay equipos disponibles');
-    expect(w.text()).not.toContain('Cargando equipos');
-  });
-
-  it('selector con fallo al leer equipos → "No hay equipos disponibles"', async () => {
-    setLocation({ search: '?workspaceId=ws' });
-    vi.mocked(getDocs).mockRejectedValueOnce(new Error('x'));
-    const w = mount(AssessmentApp);
-    await flushPromises();
-    expect(w.text()).toContain('No hay equipos disponibles');
+    expect(w.text()).toContain('Este link ya no es válido. Pide el link actualizado a tu coach.');
+    expect(getDocs).not.toHaveBeenCalled();
+    expect(getDoc).not.toHaveBeenCalled();
+    expect(w.find('select.field-input').exists()).toBe(false);
   });
 
   it('un fallo de red al resolver no dice que el link es inválido', async () => {
@@ -447,39 +531,5 @@ describe('AssessmentApp — links viejos', () => {
     await flushPromises();
     expect(w.text()).not.toContain('Este link ya no es válido');
     expect(w.text()).toContain('No se pudo cargar');
-  });
-
-  it('selector: si falla la red al resolver, se queda en el selector para reintentar', async () => {
-    const replace = setLocation({ search: '?workspaceId=ws' });
-    vi.mocked(getDocs).mockResolvedValueOnce({
-      docs: [{ id: 'eq1', data: () => ({ nombre: 'Fénix', activo: true }) }],
-    });
-    callable.mockRejectedValueOnce(Object.assign(new Error('offline'), { code: 'functions/unavailable' }));
-    const w = mount(AssessmentApp);
-    await flushPromises();
-    await w.get('select.field-input').setValue('eq1');
-    await primary(w).trigger('click');
-    await flushPromises();
-    expect(replace).not.toHaveBeenCalled();
-    expect(w.find('select.field-input').exists()).toBe(true);
-    expect(w.text()).toContain('No se pudo abrir');
-    expect(primary(w).attributes('disabled')).toBeUndefined();
-  });
-
-  it('?workspaceId sin equipo: selector; al elegir y comenzar resuelve y redirige', async () => {
-    const replace = setLocation({ search: '?workspaceId=ws' });
-    vi.mocked(getDocs).mockResolvedValueOnce({
-      docs: [{ id: 'eq1', data: () => ({ nombre: 'Fénix', activo: true }) }],
-    });
-    callable.mockResolvedValueOnce({ data: { token: 'tok9' } });
-    const w = mount(AssessmentApp);
-    await flushPromises();
-    expect(primary(w).attributes('disabled')).toBeDefined();
-    await w.get('select.field-input').setValue('eq1');
-    expect(primary(w).attributes('disabled')).toBeUndefined();
-    await primary(w).trigger('click');
-    await flushPromises();
-    expect(callable).toHaveBeenCalledWith({ workspaceId: 'ws', equipoId: 'eq1' });
-    expect(replace).toHaveBeenCalledWith('/e/tok9');
   });
 });

@@ -46,3 +46,25 @@ describe('ReporteApp marca', () => {
     expect(w.find('.header').text()).toContain('AgileLabs');
   });
 });
+
+describe('ReporteApp acceso denegado', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    setSearch('?t=tok');
+  });
+
+  it('permission-denied al leer el reporte → link no válido', async () => {
+    vi.mocked(getDoc).mockRejectedValue(Object.assign(new Error('denied'), { code: 'permission-denied' }));
+    const w = mount(ReporteApp);
+    await flushPromises();
+    expect(w.text()).toContain('Este link ya no es válido. Pide el link actualizado a tu coach.');
+    expect(w.text()).not.toContain('Error al cargar');
+  });
+
+  it('otro error mantiene el mensaje de error de carga', async () => {
+    vi.mocked(getDoc).mockRejectedValue(Object.assign(new Error('x'), { code: 'unavailable' }));
+    const w = mount(ReporteApp);
+    await flushPromises();
+    expect(w.text()).toContain('Error al cargar el reporte');
+  });
+});
