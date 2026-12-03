@@ -1,5 +1,6 @@
 'use strict';
 // Consentimiento de IA y cupo mensual de análisis por organización.
+const functions = require('firebase-functions/v1');
 const { FieldValue } = require('firebase-admin/firestore');
 const { VERSION_CONSENTIMIENTO_IA, topeIAPorDefecto } = require('../legal-config.cjs');
 const { claveIA } = require('./limites');
@@ -43,6 +44,44 @@ async function usoIA(db, orgId, ahoraMs) {
   return snap.exists ? snap.data().n || 0 : 0;
 }
 
+// Orquesta caché, cupo y llamada a Claude:
+// - un acierto de caché no consume cupo;
+// - si la llamada falla sin respuesta (excepción de la API), el cupo se devuelve;
+// - si Claude respondió (y cobró), el cupo queda consumido aunque la respuesta no se pueda
+//   leer: si no, una respuesta ilegible forzada permitiría gasto ilimitado.
+// tope null = sin tope (super_admin): no consume.
+async function ejecutarConCupo(db, { orgId, tope, ahoraMs }, { desdeCache, llamar, procesar }) {
+  const cache = desdeCache ? await desdeCache() : null;
+  if (cache != null) return { resultado: cache, fromCache: true, usados: await usoIA(db, orgId, ahoraMs) };
+
+  let usados;
+  if (tope === null) {
+    usados = await usoIA(db, orgId, ahoraMs);
+  } else {
+    const cupo = await consumirCupoIA(db, orgId, tope, ahoraMs);
+    if (!cupo.ok) {
+      throw new functions.https.HttpsError('resource-exhausted', `Alcanzaste el límite de ${tope} análisis este mes.`, { tope });
+    }
+    usados = cupo.usados;
+  }
+
+  let respuesta;
+  try {
+    respuesta = await llamar();
+  } catch (e) {
+    if (tope !== null) {
+      try {
+        await devolverCupoIA(db, orgId, ahoraMs);
+      } catch (re) {
+        functions.logger.error('ia.devolverCupo.failed', { orgId, error: re && re.message });
+      }
+    }
+    throw e;
+  }
+  const resultado = procesar ? await procesar(respuesta) : respuesta;
+  return { resultado, fromCache: false, usados };
+}
+
 async function activarIA(db, { orgId, uid, activar, version }) {
   const batch = db.batch();
   if (activar) {
@@ -57,4 +96,4 @@ async function activarIA(db, { orgId, uid, activar, version }) {
   await batch.commit();
 }
 
-module.exports = { topeIA, consentimientoVigente, consumirCupoIA, devolverCupoIA, usoIA, activarIA };
+module.exports = { topeIA, consentimientoVigente, consumirCupoIA, devolverCupoIA, usoIA, ejecutarConCupo, activarIA };

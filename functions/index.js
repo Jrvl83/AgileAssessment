@@ -672,65 +672,35 @@ exports.analyzeTeamWithClaude = functions
 
       // Verificar caché existente
       const cacheRef = db.collection('analisis_ia').doc(cacheKey);
-      const cacheDoc = await cacheRef.get();
-
-      if (cacheDoc.exists) {
+      const desdeCache = async () => {
+        const cacheDoc = await cacheRef.get();
+        if (!cacheDoc.exists) return null;
         const cached = cacheDoc.data();
         const cachedAt = cached.generadoEn ? new Date(cached.generadoEn) : null;
-        if (cachedAt) {
-          const newResponsesCount = cycleResps.filter((r) => {
-            const fecha = r.fecha ? r.fecha.toDate() : null;
-            return fecha && fecha > cachedAt;
-          }).length;
-          if (newResponsesCount === 0) {
-            logger.info('analyzeTeamWithClaude.cacheHit', { ownerId, teamId, ciclo });
-            await writeAudit({
-              accion: 'ai.analyzed',
-              realizadoPor: ownerId,
-              detalles: { teamId, ciclo, fromCache: true, newResponsesCount: 0 },
-            });
-            const usadosCache = await ia.usoIA(db, orgId, Date.now());
-            return { data: cached, fromCache: true, newResponsesCount: 0, uso: { usados: usadosCache, tope } };
-          }
-          // Hay respuestas nuevas: regenerar pero informar cuántas hay
+        if (!cachedAt) return null;
+        const newResponsesCount = cycleResps.filter((r) => {
+          const fecha = r.fecha ? r.fecha.toDate() : null;
+          return fecha && fecha > cachedAt;
+        }).length;
+        // Hay respuestas nuevas: regenerar
+        return newResponsesCount === 0 ? cached : null;
+      };
+
+      // Llamar a Claude (solo la llamada: si lanza, no hubo respuesta y el cupo se devuelve)
+      const llamar = async () => {
+        const built = buildTeamPrompt(teamId, ciclo, allResps, contextoCoach, documentoContexto);
+        if (!built) {
+          throw new functions.https.HttpsError('not-found', 'Sin datos para analizar.');
         }
-      }
-
-      // Construir prompt con datos calculados
-      const built = buildTeamPrompt(teamId, ciclo, allResps, contextoCoach, documentoContexto);
-      if (!built) {
-        throw new functions.https.HttpsError('not-found', 'Sin datos para analizar.');
-      }
-
-      // Llamar a Claude
-      const { Anthropic } = require('@anthropic-ai/sdk');
-      const apiKey = process.env.ANTHROPIC_API_KEY;
-      if (!apiKey) {
-        throw new functions.https.HttpsError(
-          'internal',
-          'API key no configurada. Configura ANTHROPIC_API_KEY en Secret Manager.'
-        );
-      }
-
-      const anthropic = new Anthropic({ apiKey });
-      // Consumir cupo justo antes de llamar a Claude (el super_admin no consume)
-      const ahoraCupo = Date.now();
-      let usados;
-      if (tope === null) {
-        usados = await ia.usoIA(db, orgId, ahoraCupo);
-      } else {
-        const cupo = await ia.consumirCupoIA(db, orgId, tope, ahoraCupo);
-        if (!cupo.ok) {
+        const { Anthropic } = require('@anthropic-ai/sdk');
+        const apiKey = process.env.ANTHROPIC_API_KEY;
+        if (!apiKey) {
           throw new functions.https.HttpsError(
-            'resource-exhausted',
-            `Alcanzaste el límite de ${tope} análisis este mes.`,
-            { tope }
+            'internal',
+            'API key no configurada. Configura ANTHROPIC_API_KEY en Secret Manager.'
           );
         }
-        usados = cupo.usados;
-      }
-      let parsed;
-      try {
+        const anthropic = new Anthropic({ apiKey });
         // Construir contenido del mensaje: texto + imágenes opcionales
         let msgContent;
         if (images && images.length) {
@@ -747,30 +717,47 @@ exports.analyzeTeamWithClaude = functions
         } else {
           msgContent = built.prompt;
         }
-        const message = await anthropic.messages.create({
-          model: 'claude-sonnet-4-6',
-          max_tokens: 4096,
-          messages: [{ role: 'user', content: msgContent }],
-        });
-        const rawText = message.content[0]?.type === 'text' ? message.content[0].text.trim() : '';
-        // Extraer JSON aunque el modelo añada backticks
-        const jsonStr = rawText
-          .replace(/^```(?:json)?\n?/i, '')
-          .replace(/\n?```$/i, '')
-          .trim();
-        parsed = JSON.parse(jsonStr);
-        parsed.generadoEn = new Date().toISOString();
-      } catch (e) {
-        if (tope !== null) {
-          try {
-            await ia.devolverCupoIA(db, orgId, ahoraCupo);
-            usados = Math.max(0, usados - 1);
-          } catch (re) {
-            logger.error('analyzeTeamWithClaude.refund.failed', { orgId, error: re.message });
-          }
+        try {
+          return await anthropic.messages.create({
+            model: 'claude-sonnet-4-6',
+            max_tokens: 4096,
+            messages: [{ role: 'user', content: msgContent }],
+          });
+        } catch (e) {
+          throw new functions.https.HttpsError('internal', 'Error al procesar la respuesta de IA: ' + e.message);
         }
-        throw new functions.https.HttpsError('internal', 'Error al procesar la respuesta de IA: ' + e.message);
+      };
+
+      // Leer la respuesta: si falla, Claude ya respondió y el cupo NO se devuelve
+      const procesar = (message) => {
+        try {
+          const rawText = message.content[0]?.type === 'text' ? message.content[0].text.trim() : '';
+          // Extraer JSON aunque el modelo añada backticks
+          const jsonStr = rawText
+            .replace(/^```(?:json)?\n?/i, '')
+            .replace(/\n?```$/i, '')
+            .trim();
+          const p = JSON.parse(jsonStr);
+          p.generadoEn = new Date().toISOString();
+          return p;
+        } catch (e) {
+          throw new functions.https.HttpsError('internal', 'Error al procesar la respuesta de IA: ' + e.message);
+        }
+      };
+
+      // Caché (no consume) → cupo (el super_admin no consume) → Claude → lectura
+      const res = await ia.ejecutarConCupo(db, { orgId, tope, ahoraMs: Date.now() }, { desdeCache, llamar, procesar });
+      const usados = res.usados;
+      if (res.fromCache) {
+        logger.info('analyzeTeamWithClaude.cacheHit', { ownerId, teamId, ciclo });
+        await writeAudit({
+          accion: 'ai.analyzed',
+          realizadoPor: ownerId,
+          detalles: { teamId, ciclo, fromCache: true, newResponsesCount: 0 },
+        });
+        return { data: res.resultado, fromCache: true, newResponsesCount: 0, uso: { usados, tope } };
       }
+      const parsed = res.resultado;
 
       // Guardar en caché (admin SDK — sin pasar por reglas)
       if (contextoCoach) parsed.contextoCoach = contextoCoach;

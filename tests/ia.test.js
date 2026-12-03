@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { topeIA, consentimientoVigente, consumirCupoIA, devolverCupoIA, usoIA, activarIA } = require('../functions/lib/ia.js');
+const { topeIA, consentimientoVigente, consumirCupoIA, devolverCupoIA, usoIA, activarIA, ejecutarConCupo } = require('../functions/lib/ia.js');
 const { claveIA } = require('../functions/lib/limites.js');
 
 function fakeDb(store = {}) {
@@ -100,5 +100,77 @@ describe('activarIA', () => {
     await activarIA(db, { orgId: 'o1', uid: 'u1', activar: false });
     expect(db.store['workspaces/o1']).toEqual({ aiEnabled: false });
     expect(db.store['organizaciones/o1']).toBeUndefined();
+  });
+});
+
+describe('ejecutarConCupo', () => {
+  const opts = { orgId: 'o1', tope: 2, ahoraMs: ENERO };
+  const capturar = async (p) => { try { await p; } catch (e) { return e; } return null; };
+
+  it('acierto de caché: no llama a Claude ni consume cupo', async () => {
+    const db = fakeDb();
+    await consumirCupoIA(db, 'o1', 10, ENERO);
+    let llamadas = 0;
+    const r = await ejecutarConCupo(db, opts, {
+      desdeCache: async () => ({ resumen: 'cache' }),
+      llamar: async () => { llamadas++; return 'x'; },
+    });
+    expect(r).toEqual({ resultado: { resumen: 'cache' }, fromCache: true, usados: 1 });
+    expect(llamadas).toBe(0);
+    expect(await usoIA(db, 'o1', ENERO)).toBe(1);
+  });
+  it('respuesta válida: consume una unidad y devuelve lo procesado', async () => {
+    const db = fakeDb();
+    const r = await ejecutarConCupo(db, opts, {
+      desdeCache: async () => null,
+      llamar: async () => '{"a":1}',
+      procesar: (t) => JSON.parse(t),
+    });
+    expect(r).toEqual({ resultado: { a: 1 }, fromCache: false, usados: 1 });
+    expect(await usoIA(db, 'o1', ENERO)).toBe(1);
+  });
+  it('si la llamada a la API falla (sin respuesta) devuelve el cupo', async () => {
+    const db = fakeDb();
+    const e = await capturar(ejecutarConCupo(db, opts, { llamar: async () => { throw new Error('api caída'); } }));
+    expect(e.message).toBe('api caída');
+    expect(await usoIA(db, 'o1', ENERO)).toBe(0);
+  });
+  it('si Claude respondió pero no se puede leer, el cupo NO se devuelve', async () => {
+    const db = fakeDb();
+    const e = await capturar(ejecutarConCupo(db, opts, {
+      llamar: async () => 'esto no es JSON',
+      procesar: (t) => JSON.parse(t),
+    }));
+    expect(e).toBeInstanceOf(SyntaxError);
+    expect(await usoIA(db, 'o1', ENERO)).toBe(1);
+  });
+  it('respuestas ilegibles repetidas agotan el tope (no hay gasto ilimitado)', async () => {
+    const db = fakeDb();
+    const hooks = { llamar: async () => 'basura', procesar: (t) => JSON.parse(t) };
+    await capturar(ejecutarConCupo(db, opts, hooks));
+    await capturar(ejecutarConCupo(db, opts, hooks));
+    let llamadas = 0;
+    const e = await capturar(ejecutarConCupo(db, opts, { llamar: async () => { llamadas++; return '{}'; } }));
+    expect(e.code).toBe('resource-exhausted');
+    expect(llamadas).toBe(0);
+  });
+  it('tope agotado: resource-exhausted con el mensaje exacto y sin llamar', async () => {
+    const db = fakeDb();
+    await consumirCupoIA(db, 'o1', 2, ENERO);
+    await consumirCupoIA(db, 'o1', 2, ENERO);
+    let llamadas = 0;
+    const e = await capturar(ejecutarConCupo(db, opts, { llamar: async () => { llamadas++; return '{}'; } }));
+    expect(e.code).toBe('resource-exhausted');
+    expect(e.message).toBe('Alcanzaste el límite de 2 análisis este mes.');
+    expect(e.details).toEqual({ tope: 2 });
+    expect(llamadas).toBe(0);
+    expect(await usoIA(db, 'o1', ENERO)).toBe(2);
+  });
+  it('sin tope (super_admin): no consume y reporta el uso actual', async () => {
+    const db = fakeDb();
+    await consumirCupoIA(db, 'o1', 10, ENERO);
+    const r = await ejecutarConCupo(db, { ...opts, tope: null }, { llamar: async () => 'ok' });
+    expect(r).toEqual({ resultado: 'ok', fromCache: false, usados: 1 });
+    expect(await usoIA(db, 'o1', ENERO)).toBe(1);
   });
 });
