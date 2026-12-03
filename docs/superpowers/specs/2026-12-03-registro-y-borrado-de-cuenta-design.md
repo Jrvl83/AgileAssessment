@@ -309,6 +309,6 @@ America/Lima *(decisión del autor; ajustar si el usuario está en otra)*). Para
   Si Claude respondió, el cupo queda consumido aunque la respuesta no se pueda leer.
 - **Migración de verificación vía consola:** `window.migrarVerificacion()` en el panel del
   super_admin. Solo verifica coaches previos a 2b (role `admin`, `orgId` válido, sin
-  `aceptaciones` ni `registro`); conviene correrla justo después del despliegue, antes de que
-  esos coaches acepten los términos nuevos.
+  `aceptaciones` ni `registro`). Un coach previo que ya aceptó los términos (el diálogo está en
+  producción desde el PR de registro) se salta y verifica su email con el banner.
 - **Super_admin exento de verificación en reglas:** `verificado()` incluye `isSuperAdmin()`.

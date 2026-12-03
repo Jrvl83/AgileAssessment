@@ -50,7 +50,7 @@ Registro propio, verificación de email, consentimiento/tope de IA y borrado de 
 
 **Antes de lanzar (tiendas / primeros clientes):**
 
-- **M-3 Política de contraseñas:** configurar en Firebase Auth (servidor) una política de mínimo 12 caracteres; hoy solo valida el cliente.
+- **M-3 Política de contraseñas:** configurar en Firebase Auth (servidor) una política de mínimo 12 caracteres; hoy el formulario de registro pide 8.
 - **`EMAIL_SOPORTE` es un marcador** (`soporte@pendiente.invalid` en `legal-config.cjs`): poner el email con dominio de la empresa.
 - **Textos legales definitivos** (términos y privacidad son borrador).
 - **Política de privacidad:** mencionar la retención en Cloud Logging de logs que pueden incluir emails.
