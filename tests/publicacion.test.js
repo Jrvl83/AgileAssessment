@@ -125,17 +125,65 @@ describe('selectPortalPlans', () => {
 });
 
 describe('buildEncuesta', () => {
+  const NOW = 1_700_000_000_000;
+  const org = (estado, venceEn = null) => ({ suscripcion: { estado, venceEn } });
+  const activa = org('activa');
+  const open = { id: 'c', nombre: 'Q', activo: true };
+  const closed = { id: 'c', nombre: 'Q', activo: false };
+
   it('defaults', () => {
-    expect(P.buildEncuesta({ cycles: [{ id: 'c', nombre: 'Q', activo: false }], workspace: {}, teamActive: true })).toEqual({
+    expect(P.buildEncuesta({ cycles: [closed], workspace: {}, config: {}, teamActive: true, org: activa, nowMs: NOW })).toEqual({
       cicloAbierto: null,
       anonymityMode: 'nominal',
       equipoActivo: true,
+      briefingTexto: null,
+      aiEnabled: false,
+      teamHealthEnabled: false,
+      guidanceText: null,
+      questionOverrides: {},
+      customQuestions: {},
+      disponible: false,
+      motivo: 'sin-ciclo',
+      venceEn: null,
     });
   });
-  it('ciclo abierto', () => {
-    expect(
-      P.buildEncuesta({ cycles: [{ id: 'c', nombre: 'Q', activo: true }], workspace: { anonymityMode: 'anonimo' }, teamActive: false })
-    ).toEqual({ cicloAbierto: { id: 'c', nombre: 'Q' }, anonymityMode: 'anonimo', equipoActivo: false });
+  it('ciclo abierto y disponible', () => {
+    const e = P.buildEncuesta({ cycles: [open], workspace: { anonymityMode: 'anonimo' }, teamActive: true, org: activa, nowMs: NOW });
+    expect(e).toMatchObject({ cicloAbierto: { id: 'c', nombre: 'Q' }, anonymityMode: 'anonimo', disponible: true, motivo: null });
+  });
+  it('org vencida → no disponible con motivo org-no-activa', () => {
+    const e = P.buildEncuesta({ cycles: [open], workspace: {}, config: {}, teamActive: true, org: org('prueba', NOW - 1), nowMs: NOW });
+    expect(e).toMatchObject({ disponible: false, motivo: 'org-no-activa' });
+  });
+  it('sin org → org-no-activa', () => {
+    const e = P.buildEncuesta({ cycles: [open], workspace: {}, teamActive: true, nowMs: NOW });
+    expect(e).toMatchObject({ disponible: false, motivo: 'org-no-activa' });
+  });
+  it('equipo inactivo gana a sin-ciclo; org-no-activa gana a equipo-inactivo', () => {
+    expect(P.buildEncuesta({ cycles: [closed], workspace: {}, teamActive: false, org: activa, nowMs: NOW }).motivo).toBe('equipo-inactivo');
+    expect(P.buildEncuesta({ cycles: [closed], workspace: {}, teamActive: false, org: org('suspendida'), nowMs: NOW }).motivo).toBe('org-no-activa');
+  });
+  it('copia briefing y preguntas, nunca webhookUrl', () => {
+    const e = P.buildEncuesta({
+      cycles: [open],
+      workspace: { briefingTexto: 'b', guidanceText: 'g', aiEnabled: true, teamHealthEnabled: true, webhookUrl: 'https://x', email: 'a@b.c' },
+      config: { customQuestions: { c1: {} }, questionOverrides: { q1: { disabled: true } } },
+      teamActive: true,
+      org: activa,
+      nowMs: NOW,
+    });
+    expect(e).toMatchObject({ briefingTexto: 'b', guidanceText: 'g', aiEnabled: true, teamHealthEnabled: true });
+    expect(e.customQuestions).toEqual({ c1: {} });
+    expect(e.questionOverrides).toEqual({ q1: { disabled: true } });
+    expect(JSON.stringify(e)).not.toContain('webhook');
+    expect(JSON.stringify(e)).not.toContain('a@b.c');
+  });
+  it('venceEn se expone en ms', () => {
+    const e = P.buildEncuesta({ cycles: [open], workspace: {}, teamActive: true, org: org('prueba', NOW + 5000), nowMs: NOW });
+    expect(e.venceEn).toBe(NOW + 5000);
+    expect(e.disponible).toBe(true);
+    const t = P.buildEncuesta({ cycles: [open], workspace: {}, teamActive: true, org: org('prueba', { toMillis: () => NOW + 7 }), nowMs: NOW });
+    expect(t.venceEn).toBe(NOW + 7);
   });
 });
 

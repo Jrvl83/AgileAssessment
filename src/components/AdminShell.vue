@@ -44,6 +44,12 @@
       </div>
     </div>
 
+    <!-- Banner de solo lectura (suscripción no activa) -->
+    <div v-if="state.soloLectura" role="status"
+      style="background:var(--al-action-soft);border-bottom:1px solid var(--al-on-action-soft);padding:11px 20px;font-size:13px;color:var(--al-on-action-soft);">
+      Tu suscripción no está activa: modo solo lectura.
+    </div>
+
     <!-- Banner de cadencia -->
     <div v-if="showCadenceBanner"
       style="background:var(--al-action-soft);border-bottom:1px solid var(--al-on-action-soft);padding:11px 20px;font-size:13px;color:var(--al-on-action-soft);display:flex;align-items:center;gap:8px;">

@@ -11,7 +11,7 @@
       <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px;">
         <label v-for="m in ANON_MODES" :key="m.key"
           :style="`display:flex;align-items:flex-start;gap:10px;padding:10px 14px;border:1.5px solid ${state.anonymityMode === m.key ? 'var(--al-ink)' : 'var(--al-line)'};border-radius:var(--al-radius-control);background:${state.anonymityMode === m.key ? 'var(--al-track)' : 'var(--al-card)'};cursor:pointer;`">
-          <input type="radio" name="anonymityMode" :value="m.key"
+          <input type="radio" name="anonymityMode" :disabled="state.soloLectura" :value="m.key"
             :checked="state.anonymityMode === m.key"
             @change="saveAnonymityMode(m.key)"
             style="margin-top:2px;accent-color:var(--al-ink);flex-shrink:0;" />
@@ -27,7 +27,7 @@
 
       <div style="padding-top:14px;border-top:1px solid var(--al-line);">
         <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;">
-          <input type="checkbox" :checked="state.aiEnabled" @change="saveAiEnabled($event.target.checked)"
+          <input type="checkbox" :disabled="state.soloLectura" :checked="state.aiEnabled" @change="saveAiEnabled($event.target.checked)"
             style="margin-top:3px;accent-color:var(--al-ink);flex-shrink:0;" />
           <div>
             <div style="font-size:13px;font-weight:600;color:var(--al-ink);">
@@ -41,7 +41,7 @@
 
       <div style="padding-top:14px;border-top:1px solid var(--al-line);margin-top:14px;">
         <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;">
-          <input type="checkbox" :checked="state.teamHealthEnabled" @change="saveTeamHealthEnabled($event.target.checked)"
+          <input type="checkbox" :disabled="state.soloLectura" :checked="state.teamHealthEnabled" @change="saveTeamHealthEnabled($event.target.checked)"
             style="margin-top:3px;accent-color:var(--al-data-strong);flex-shrink:0;" />
           <div>
             <div style="font-size:13px;font-weight:600;color:var(--al-ink);">Preguntas de salud del equipo</div>
@@ -56,7 +56,7 @@
         <textarea class="field-input" rows="2"
           placeholder="Este assessment está diseñado para completarse de forma individual…"
           style="font-size:13px;resize:vertical;"
-          :value="state.guidanceText || ''"
+          :disabled="state.soloLectura" :value="state.guidanceText || ''"
           @input="saveGuidanceText($event.target.value)"></textarea>
       </div>
     </div>
@@ -69,7 +69,7 @@
       </p>
       <div style="display:flex;align-items:center;gap:12px;">
         <label style="font-size:13px;color:var(--al-ink);font-weight:500;white-space:nowrap;">Recordar cada</label>
-        <select class="field-input" style="width:auto;font-size:13px;padding:6px 10px;"
+        <select class="field-input" :disabled="state.soloLectura" style="width:auto;font-size:13px;padding:6px 10px;"
           :value="state.assessmentCadenceWeeks" @change="saveCadenceWeeks($event.target.value)">
           <option :value="0">Desactivado</option>
           <option :value="1">1 semana</option>
@@ -90,7 +90,7 @@
       </p>
       <div style="display:flex;gap:8px;align-items:center;">
         <input class="field-input" type="url" placeholder="https://tu-endpoint.com/webhook"
-          style="flex:1;font-size:13px;"
+          style="flex:1;font-size:13px;" :disabled="state.soloLectura"
           :value="state.webhookUrl || ''"
           @input="saveWebhookUrl($event.target.value)" />
         <button class="btn sm" @click="testWebhook">Probar</button>
@@ -127,7 +127,7 @@
       <div v-for="(q, qi) in sec.questions" :key="qi"
         :style="`padding:14px 0;border-bottom:1px solid var(--al-line);${isDisabled(sec.id, qi) ? 'opacity:0.5;' : ''}`">
         <div style="display:flex;align-items:flex-start;gap:10px;">
-          <button @click="toggleQuestionDisabled(qKey(sec.id, qi))"
+          <button :disabled="state.soloLectura" @click="toggleQuestionDisabled(qKey(sec.id, qi))"
             :title="isDisabled(sec.id, qi) ? 'Activar' : 'Desactivar'"
             :style="`flex-shrink:0;margin-top:3px;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:600;cursor:pointer;border:1.5px solid ${isDisabled(sec.id, qi) ? 'var(--al-line)' : 'var(--al-ink)'};background:${isDisabled(sec.id, qi) ? 'var(--al-card)' : 'var(--al-track)'};color:${isDisabled(sec.id, qi) ? 'var(--al-ink-3)' : 'var(--al-ink)'};`">
             {{ isDisabled(sec.id, qi) ? 'Desactivada' : 'Activa' }}
@@ -136,10 +136,10 @@
             <div style="font-size:10px;font-weight:600;color:var(--al-ink-3);letter-spacing:0.06em;text-transform:uppercase;margin-bottom:4px;">P{{ qi + 1 }}</div>
             <textarea class="field-input" rows="2"
               style="font-size:13px;resize:vertical;min-height:52px;"
-              :disabled="isDisabled(sec.id, qi)"
+              :disabled="isDisabled(sec.id, qi) || state.soloLectura"
               :value="displayText(sec.id, qi, q.text)"
               @input="saveQuestionText(qKey(sec.id, qi), $event.target.value)"></textarea>
-            <button v-if="hasCustomText(sec.id, qi, q.text)"
+            <button v-if="hasCustomText(sec.id, qi, q.text)" :disabled="state.soloLectura"
               @click="restoreQuestionText(qKey(sec.id, qi))"
               style="font-size:11px;color:var(--al-ink-3);background:none;border:none;cursor:pointer;text-decoration:underline;padding:0;margin-top:2px;">
               Restaurar texto original
@@ -153,23 +153,23 @@
         style="background:var(--al-track);border:1.5px solid var(--al-line);border-radius:var(--al-radius-control);padding:14px;margin-top:10px;">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
           <span style="font-size:11px;font-weight:600;color:var(--al-ink);text-transform:uppercase;letter-spacing:0.06em;">Pregunta personalizada {{ cqi + 1 }}</span>
-          <button @click="removeCustomQuestion(sec.id, cqi)"
+          <button :disabled="state.soloLectura" @click="removeCustomQuestion(sec.id, cqi)"
             style="background:none;border:none;font-size:18px;cursor:pointer;color:var(--al-ink-3);padding:0;line-height:1;">✕</button>
         </div>
         <textarea class="field-input" rows="2" placeholder="Texto de la pregunta…"
-          style="font-size:13px;resize:vertical;margin-bottom:10px;"
+          style="font-size:13px;resize:vertical;margin-bottom:10px;" :disabled="state.soloLectura"
           :value="cq.texto"
           @input="saveCustomQuestionField(sec.id, cqi, 'texto', $event.target.value)"></textarea>
         <div style="font-size:11px;color:var(--al-ink-3);margin-bottom:6px;font-weight:500;">4 opciones de respuesta (de menor a mayor):</div>
         <input v-for="(opt, oi) in cq.opts" :key="oi"
           class="field-input" type="text" :placeholder="`Opción ${oi + 1}`"
-          style="font-size:12px;padding:6px 10px;margin-bottom:6px;"
+          style="font-size:12px;padding:6px 10px;margin-bottom:6px;" :disabled="state.soloLectura"
           :value="opt"
           @input="saveCustomQuestionField(sec.id, cqi, `opt${oi}`, $event.target.value)" />
       </div>
 
       <!-- Agregar pregunta personalizada -->
-      <button v-if="canAddCustom(sec.id)" class="btn sm" style="margin-top:14px;"
+      <button v-if="canAddCustom(sec.id)" class="btn sm" style="margin-top:14px;" :disabled="state.soloLectura"
         @click="addCustomQuestion(sec.id)">+ Agregar pregunta personalizada</button>
       <p v-else style="font-size:12px;color:var(--al-ink-3);margin-top:10px;">
         Máximo 3 preguntas personalizadas por sección.

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { responsePatch, analysisPatch, webhookPatch, planPatch } = require('../functions/lib/migration.js');
+const { responsePatch, analysisPatch, webhookPatch, planPatch, orgPatch, orgParaUsuario, workspaceCleanPatch } = require('../functions/lib/migration.js');
 const { SECTIONS, DIMS } = require('../assessment-config.js');
 
 const cfg = { sections: SECTIONS, dims: DIMS, overrides: {} };
@@ -88,4 +88,28 @@ describe('planPatch', () => {
   it('no inventa ownerId si el equipo no existe', () => {
     expect(planPatch({ equipoId: 'nope' }, undefined)).toBeNull();
   });
+});
+
+describe('orgPatch', () => {
+  it('añade orgId desde ownerId', () => expect(orgPatch({ ownerId: 'u1' }, { u1: 'u1' })).toEqual({ set: { orgId: 'u1' } }));
+  it('no toca si ya tiene orgId', () => expect(orgPatch({ ownerId: 'u1', orgId: 'u1' }, { u1: 'u1' })).toBeNull());
+  it('sin owner resoluble devuelve null', () => {
+    expect(orgPatch({}, {})).toBeNull();
+    expect(orgPatch({ ownerId: 'x' }, { u1: 'u1' })).toBeNull();
+  });
+});
+
+describe('orgParaUsuario', () => {
+  it('usuario inactivo da org suspendida', () => expect(orgParaUsuario('u2', { activo: false }).estado).toBe('suspendida'));
+  it('usuario activo da org activa con orgId = uid', () => {
+    expect(orgParaUsuario('u1', { activo: true })).toEqual({ orgId: 'u1', estado: 'activa' });
+    expect(orgParaUsuario('u1', {})).toEqual({ orgId: 'u1', estado: 'activa' });
+  });
+});
+
+describe('workspaceCleanPatch', () => {
+  it('quita campos fuera de la lista', () => {
+    expect(workspaceCleanPatch({ aiEnabled: true, webhookUrl: 'https://x', otro: 1 })).toEqual({ remove: ['webhookUrl', 'otro'] });
+  });
+  it('es idempotente', () => expect(workspaceCleanPatch({ aiEnabled: true, marca: 'm' })).toBeNull());
 });

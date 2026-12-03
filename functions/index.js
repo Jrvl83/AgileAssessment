@@ -1,6 +1,8 @@
 const functions = require('firebase-functions/v1');
 const logger = require('firebase-functions/logger');
 const admin = require('firebase-admin');
+// FieldValue/Timestamp desde el submódulo: en el emulador de Functions admin.firestore.FieldValue es undefined.
+const { FieldValue, Timestamp } = require('firebase-admin/firestore');
 const { postWebhook } = require('./lib/safe-webhook');
 
 admin.initializeApp();
@@ -19,7 +21,7 @@ async function writeAudit({ accion, realizadoPor, detalles, severity }) {
       realizadoPor: realizadoPor || null,
       detalles: detalles || {},
       severity: severity || 'info',
-      timestamp: admin.firestore.FieldValue.serverTimestamp(),
+      timestamp: FieldValue.serverTimestamp(),
     });
   } catch (e) {
     logger.error('auditLog.write.failed', { accion, error: e.message });
@@ -29,6 +31,8 @@ async function writeAudit({ accion, realizadoPor, detalles, severity }) {
 const { DIMS: DIMS_CFG, SECTIONS: SECTIONS_CFG } = require('./assessment-config');
 
 const { getLevel } = require('./lib/publicacion');
+const { claimsPara, crearOrganizacion, contextoOrg, assertTeamInOrg, sincronizarAccesoMiembros } = require('./lib/org'); // eslint-disable-line no-unused-vars
+const { nuevaSuscripcion, estadoEfectivo } = require('./lib/suscripcion');
 
 // ── Guard: verifica que el llamador sea super_admin ───────────────
 async function assertSuperAdmin(context) {
@@ -76,16 +80,21 @@ exports.createWorkspaceAdmin = functions.https.onCall(async (data, context) => {
     email,
     role: 'admin',
     activo: true,
-    creadoEn: admin.firestore.FieldValue.serverTimestamp(),
+    creadoEn: FieldValue.serverTimestamp(),
   });
+
+  // Organización propia (id aleatorio) + miembro dueño + puntero usuarios.orgId
+  const orgId = db.collection('organizaciones').doc().id;
+  await crearOrganizacion(db, { orgId, nombre, uid: userRecord.uid, email, por: callerUid });
+  await auth.setCustomUserClaims(userRecord.uid, { orgId, rol: 'dueno' });
 
   await writeAudit({
     accion: 'workspace_admin.created',
     realizadoPor: callerUid,
-    detalles: { uid: userRecord.uid, email, nombre },
+    detalles: { uid: userRecord.uid, email, nombre, orgId },
   });
 
-  return { uid: userRecord.uid, email };
+  return { uid: userRecord.uid, email, orgId };
 });
 
 // ── deleteWorkspaceAdmin ──────────────────────────────────────────
@@ -113,6 +122,16 @@ exports.deleteWorkspaceAdmin = functions.https.onCall(async (data, context) => {
     logger.warn('deleteWorkspaceAdmin.authUserNotFound', { callerUid, targetUid: uid });
   }
 
+  // Membresía y organización (los datos de clientes NO se borran aquí).
+  const uDoc = await db.collection('usuarios').doc(uid).get();
+  const orgId = uDoc.exists ? uDoc.data().orgId : null;
+  if (typeof orgId === 'string' && orgId) {
+    const miembros = db.collection('organizaciones').doc(orgId).collection('miembros');
+    await miembros.doc(uid).delete();
+    const resto = await miembros.limit(1).get();
+    if (resto.empty) await db.collection('organizaciones').doc(orgId).delete();
+  }
+
   // Eliminar documento de Firestore
   await db.collection('usuarios').doc(uid).delete();
 
@@ -126,34 +145,107 @@ exports.deleteWorkspaceAdmin = functions.https.onCall(async (data, context) => {
   return { uid };
 });
 
+// ── sincronizarSesion ─────────────────────────────────────────────
+// Pone los custom claims del llamador, derivados solo de datos del servidor.
+exports.sincronizarSesion = functions.https.onCall(async (data, context) => {
+  if (!context.auth) {
+    throw new functions.https.HttpsError('unauthenticated', 'No autenticado.');
+  }
+  const uid = context.auth.uid;
+  let claims;
+  try {
+    claims = await claimsPara(db, uid);
+  } catch (e) {
+    if (e && e.message === 'sin-organizacion') {
+      throw new functions.https.HttpsError('failed-precondition', 'Tu cuenta se está actualizando, vuelve a intentarlo en unos minutos.');
+    }
+    logger.error('sincronizarSesion.failed', { uid, error: e && e.message });
+    throw new functions.https.HttpsError('internal', 'Error interno.');
+  }
+  await auth.setCustomUserClaims(uid, claims);
+  return claims;
+});
+
+// ── cambiarEstadoSuscripcion ──────────────────────────────────────
+// Solo super_admin. Suspender deshabilita y revoca a todos los miembros.
+exports.cambiarEstadoSuscripcion = functions.https.onCall(async (data, context) => {
+  await assertSuperAdmin(context);
+  const callerUid = context.auth.uid;
+  const { orgId, estado, venceEn = null } = data || {};
+  if (typeof orgId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(orgId)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Organización inválida.');
+  }
+  if (venceEn !== null && !(typeof venceEn === 'number' && Number.isFinite(venceEn))) {
+    throw new functions.https.HttpsError('invalid-argument', 'Fecha de vencimiento inválida.');
+  }
+  const orgRef = db.collection('organizaciones').doc(orgId);
+  const snap = await orgRef.get();
+  if (!snap.exists) throw new functions.https.HttpsError('not-found', 'Organización no encontrada.');
+
+  let nueva;
+  try {
+    nueva = nuevaSuscripcion({
+      estado,
+      venceEn: venceEn === null ? null : Timestamp.fromMillis(venceEn),
+      origen: 'manual',
+      por: callerUid,
+    });
+  } catch (e) {
+    if (e.message === 'estado-invalido' || e.message === 'vence-requerido') {
+      throw new functions.https.HttpsError('invalid-argument', e.message === 'estado-invalido' ? 'Estado inválido.' : 'La prueba requiere fecha de vencimiento.');
+    }
+    throw e;
+  }
+
+  const antes = snap.data().suscripcion || null;
+  await orgRef.update({ suscripcion: nueva });
+
+  const ahoraSuspendida = estado === 'suspendida';
+  const { fallidos } = await sincronizarAccesoMiembros(db, auth, orgId, ahoraSuspendida);
+
+  const plano = (s) => (s ? { estado: s.estado, venceEn: s.venceEn && s.venceEn.toMillis ? s.venceEn.toMillis() : (s.venceEn ?? null), origen: s.origen || null } : null);
+  await writeAudit({
+    accion: 'suscripcion.changed',
+    realizadoPor: callerUid,
+    detalles: { orgId, antes: plano(antes), despues: { estado, venceEn, origen: 'manual' }, ...(fallidos.length ? { fallidos } : {}) },
+    severity: ahoraSuspendida || fallidos.length ? 'warn' : 'info',
+  });
+
+  if (fallidos.length) {
+    logger.error('cambiarEstadoSuscripcion.authFailed', { orgId, fallidos });
+    throw new functions.https.HttpsError('internal', 'El estado se guardó, pero no se pudo actualizar el acceso de algunas cuentas. Vuelve a aplicar el cambio.');
+  }
+
+  return { orgId, estado, venceEn };
+});
+
 // ── getWebhookUrl ───────────────────────────────────────────────
-// La URL vive solo en workspaces_privado/{uid} (migrada el 2026-12-02).
-async function getWebhookUrl(uid) {
-  const priv = await db.collection('workspaces_privado').doc(uid).get();
+// La URL vive solo en workspaces_privado/{orgId} (migrada el 2026-12-02).
+async function getWebhookUrl(orgId) {
+  const priv = await db.collection('workspaces_privado').doc(orgId).get();
   return priv.exists ? priv.data().webhookUrl || null : null;
 }
 
 // ── dispatchWebhook ───────────────────────────────────────────────
 // Lee webhookUrl del workspace del llamador y hace POST con el payload.
 exports.dispatchWebhook = functions.https.onCall(async (data, context) => {
-  if (!context.auth) {
-    throw new functions.https.HttpsError('unauthenticated', 'No autenticado.');
-  }
-  const uid = context.auth.uid;
-  const webhookUrl = await getWebhookUrl(uid);
+  const { orgId } = await contextoOrg(db, context, { escribir: false });
+  // super_admin sin organización propia: no hay workspace del que enviar.
+  if (!orgId) return { skipped: true };
+  const webhookUrl = await getWebhookUrl(orgId);
   if (!webhookUrl) return { skipped: true };
 
   const payload = {
     event: data.event,
     timestamp: new Date().toISOString(),
-    workspaceId: uid,
+    workspaceId: orgId,
     data: data.payload || {},
   };
 
   try {
     return await postWebhook(webhookUrl, payload);
   } catch (e) {
-    logger.error('dispatchWebhook.fetchFailed', { workspaceId: uid, event: data.event, error: e.message });
+    logger.error('dispatchWebhook.fetchFailed', { workspaceId: orgId, event: data.event, error: e.message });
     throw new functions.https.HttpsError('internal', 'Error al enviar webhook: ' + e.message);
   }
 });
@@ -165,16 +257,20 @@ exports.onPlanUpdatedByTeam = functions.firestore.document('planes/{planId}').on
   const after = change.after.data();
   if (!after.updatedByTeam || before.updatedByTeam === after.updatedByTeam) return null;
 
-  const ownerId = after.ownerId;
-  if (!ownerId) return null;
+  let orgId = after.orgId;
+  if (!validId(orgId) && validId(after.equipoId)) {
+    const t = await db.collection('equipos').doc(after.equipoId).get();
+    orgId = t.exists ? t.data().orgId : null;
+  }
+  if (!validId(orgId)) return null;
 
-  const webhookUrl = await getWebhookUrl(ownerId);
+  const webhookUrl = await getWebhookUrl(orgId);
   if (!webhookUrl) return null;
 
   const payload = {
     event: 'plan.actualizado',
     timestamp: new Date().toISOString(),
-    workspaceId: ownerId,
+    workspaceId: orgId,
     data: {
       planId: context.params.planId,
       equipoId: after.equipoId || '',
@@ -190,7 +286,7 @@ exports.onPlanUpdatedByTeam = functions.firestore.document('planes/{planId}').on
   } catch (e) {
     logger.error('onPlanUpdatedByTeam.webhookFailed', {
       planId: context.params.planId,
-      ownerId,
+      orgId,
       error: e.message,
     });
   }
@@ -360,11 +456,7 @@ exports.analyzeTeamWithClaude = functions
   .runWith({ secrets: ['ANTHROPIC_API_KEY'], timeoutSeconds: 300, memory: '512MB' })
   .https.onCall(async (data, context) => {
     try {
-      if (!context.auth) {
-        throw new functions.https.HttpsError('unauthenticated', 'No autenticado.');
-      }
-
-      const ownerId = context.auth.uid;
+      const ownerId = context.auth && context.auth.uid;
       const teamId = (data.teamId || '').trim();
       const ciclo = (data.ciclo || '').trim() || null;
       const contextoCoach = (data.contextoCoach || '').trim() || null;
@@ -375,14 +467,16 @@ exports.analyzeTeamWithClaude = functions
         throw new functions.https.HttpsError('invalid-argument', 'teamId es requerido.');
       }
 
-      // Verificar pertenencia del equipo
-      const teamDoc = await db.collection('equipos').doc(teamId).get();
-      if (!teamDoc.exists || teamDoc.data().ownerId !== ownerId) {
-        throw new functions.https.HttpsError('permission-denied', 'No tienes acceso a este equipo.');
+      // Verificar pertenencia del equipo a la organización (y suscripción activa)
+      const team = await assertTeamInOrg(db, context, teamId, { escribir: true });
+      // Se usa el orgId del equipo (un super_admin puede no tener organización propia)
+      const orgId = team.orgId;
+      if (!validId(orgId)) {
+        throw new functions.https.HttpsError('failed-precondition', 'El equipo no tiene organización asignada.');
       }
 
       // Verificar que la IA está activada
-      const wsDoc = await db.collection('workspaces').doc(ownerId).get();
+      const wsDoc = await db.collection('workspaces').doc(orgId).get();
       if (!wsDoc.exists || !wsDoc.data().aiEnabled) {
         throw new functions.https.HttpsError('failed-precondition', 'La IA no está activada para este workspace.');
       }
@@ -482,13 +576,15 @@ exports.analyzeTeamWithClaude = functions
 
       // Guardar en caché (admin SDK — sin pasar por reglas)
       if (contextoCoach) parsed.contextoCoach = contextoCoach;
-      // ownerId/teamId: las reglas solo dejan leer el análisis a su dueño
+      // orgId/teamId: las reglas dejan leer el análisis a la organización
       parsed.ownerId = ownerId;
+      parsed.orgId = orgId;
       parsed.teamId = teamId;
       await cacheRef.set(parsed);
 
       logger.info('analyzeTeamWithClaude.generated', {
         ownerId,
+        orgId,
         teamId,
         ciclo,
         respCount: cycleResps.length,
@@ -531,7 +627,6 @@ exports.runSecurityMigration = functions
   .https.onCall(async (data, context) => {
     await assertSuperAdmin(context);
     const { responsePatch, analysisPatch, planPatch, webhookPatch } = require('./lib/migration');
-    const FieldValue = admin.firestore.FieldValue;
     const counts = { respuestas: 0, planes: 0, analisis: 0, webhooks: 0, huerfanos: 0 };
 
     let batch = db.batch();
@@ -605,45 +700,46 @@ exports.runSecurityMigration = functions
 // La ficha pública portales/{token} solo la escriben las funciones (lib/portal-service).
 const portalService = require('./lib/portal-service');
 const { mapPortalError } = require('./lib/portal-errors');
-const { closedCycleExclusions, planChangeAffectsFicha } = require('./lib/publicacion');
+const { closedCycleExclusions, planChangeAffectsFicha, changedKeys } = require('./lib/publicacion');
 
 function validId(v) {
   return typeof v === 'string' && v.length > 0 && v.length <= 128;
 }
 
-// Devuelve los datos del equipo si el llamador es su dueño o super_admin.
-async function assertTeamOwner(context, teamId) {
-  if (!context.auth) {
-    throw new functions.https.HttpsError('unauthenticated', 'No autenticado.');
+// ── enviarRespuesta ───────────────────────────────────────────────
+// Única vía para crear `respuestas` (las reglas lo prohíben a clientes). Anónima + App Check.
+const { procesarEnvio, ErrorEnvio } = require('./lib/enviar-respuesta');
+
+exports.enviarRespuesta = functions.runWith({ enforceAppCheck: true }).https.onCall(async (data, context) => {
+  const { token, respuesta } = data || {};
+  const ip = (context.rawRequest && context.rawRequest.ip) || 'sin-ip';
+  try {
+    await procesarEnvio(db, { token, respuesta, ip, nowMs: Date.now() });
+    return { ok: true };
+  } catch (e) {
+    if (e instanceof ErrorEnvio) throw new functions.https.HttpsError(e.code, e.message, e.details);
+    logger.error('enviarRespuesta.failed', { error: e && e.message });
+    throw new functions.https.HttpsError('internal', 'Error interno.');
   }
-  if (!validId(teamId)) {
-    throw new functions.https.HttpsError('invalid-argument', 'Equipo inválido.');
-  }
-  const snap = await db.collection('equipos').doc(teamId).get();
-  const team = snap.exists ? snap.data() : null;
-  if (!team || team.ownerId !== context.auth.uid) {
-    const u = await db.collection('usuarios').doc(context.auth.uid).get();
-    if (!u.exists || u.data().role !== 'super_admin') {
-      // Mismo error si el equipo no existe o es ajeno: no revela existencia.
-      throw new functions.https.HttpsError('permission-denied', 'No tienes permiso sobre este equipo.');
-    }
-    if (!team) throw new functions.https.HttpsError('not-found', 'Equipo no encontrado.');
-  }
-  return team;
-}
+});
 
 exports.resolverEnlaceEquipo = functions.https.onCall(async (data) => {
   const { workspaceId, equipoId } = data || {};
   const notFound = () => new functions.https.HttpsError('not-found', 'Enlace no válido.');
-  if (!validId(workspaceId) || !validId(equipoId)) throw notFound();
+  const idOk = (v) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(v);
+  if (!idOk(workspaceId) || !idOk(equipoId)) throw notFound();
   try {
     const snap = await db.collection('equipos').doc(equipoId).get();
     if (!snap.exists) throw notFound();
     const team = snap.data();
-    if (!team.activo || team.ownerId !== workspaceId) throw notFound();
+    // Enlaces viejos usaban el uid del coach (ownerId) como workspaceId.
+    if (!team.activo || !validId(team.orgId) || (team.orgId !== workspaceId && team.ownerId !== workspaceId)) throw notFound();
+    const orgSnap = await db.collection('organizaciones').doc(team.orgId).get();
+    if (!orgSnap.exists || estadoEfectivo(orgSnap.data(), Date.now()) === 'suspendida') throw notFound();
     // Si la ficha ya existe se devuelve su token sin reconstruirla (endpoint anónimo).
     const existing = await portalService.findFicha(db, equipoId);
     const token = existing ? existing.id : await portalService.ensurePortal(db, equipoId);
+    if (!token) throw notFound();
     return { token };
   } catch (e) {
     if (e instanceof functions.https.HttpsError) throw e;
@@ -655,7 +751,7 @@ exports.resolverEnlaceEquipo = functions.https.onCall(async (data) => {
 
 exports.publicarEquipo = functions.https.onCall(async (data, context) => {
   const { teamId, cicloId } = data || {};
-  await assertTeamOwner(context, teamId);
+  await assertTeamInOrg(db, context, teamId, { escribir: true });
   if (!validId(cicloId)) throw new functions.https.HttpsError('invalid-argument', 'Ciclo inválido.');
   try {
     const { participantes } = await portalService.publish(db, { teamId, cicloId, uid: context.auth.uid });
@@ -672,7 +768,7 @@ exports.publicarEquipo = functions.https.onCall(async (data, context) => {
 
 exports.despublicarEquipo = functions.https.onCall(async (data, context) => {
   const { teamId, cicloId } = data || {};
-  await assertTeamOwner(context, teamId);
+  await assertTeamInOrg(db, context, teamId, { escribir: true });
   if (!validId(cicloId)) throw new functions.https.HttpsError('invalid-argument', 'Ciclo inválido.');
   try {
     await portalService.unpublish(db, { teamId, cicloId });
@@ -689,7 +785,7 @@ exports.despublicarEquipo = functions.https.onCall(async (data, context) => {
 
 exports.regenerarEnlaceEquipo = functions.https.onCall(async (data, context) => {
   const { teamId } = data || {};
-  await assertTeamOwner(context, teamId);
+  await assertTeamInOrg(db, context, teamId, { escribir: true });
   try {
     const token = await portalService.regenerate(db, teamId);
     await writeAudit({ accion: 'equipo.enlace_regenerado', realizadoPor: context.auth.uid, detalles: { teamId } });
@@ -714,6 +810,22 @@ exports.migrarPublicaciones = functions
     }
   });
 
+// Migración única e idempotente a organizaciones + claims. Solo super_admin (por usuarios.role).
+exports.migrarOrganizaciones = functions
+  .runWith({ timeoutSeconds: 540, memory: '512MB' })
+  .https.onCall(async (data, context) => {
+    await assertSuperAdmin(context);
+    try {
+      const { migrarOrganizaciones } = require('./lib/migrar-organizaciones');
+      const counts = await migrarOrganizaciones(db, auth, { portalService, logger });
+      logger.info('migrarOrganizaciones.done', counts);
+      await writeAudit({ accion: 'migration.organizaciones', realizadoPor: context.auth.uid, detalles: counts });
+      return counts;
+    } catch (e) {
+      throw mapPortalError(e, { fn: 'migrarOrganizaciones' });
+    }
+  });
+
 // Asegura y reconstruye la ficha de cada equipo; el fallo de uno no bloquea a los demás.
 async function ensureTeams(teamIds, origen, opts = {}) {
   const results = await Promise.allSettled(
@@ -733,8 +845,8 @@ async function ensureTeams(teamIds, origen, opts = {}) {
   });
 }
 
-async function teamIdsOfOwner(ownerId) {
-  const snap = await db.collection('equipos').where('ownerId', '==', ownerId).get();
+async function teamIdsOfOrg(orgId) {
+  const snap = await db.collection('equipos').where('orgId', '==', orgId).get();
   return snap.docs.map((d) => d.id);
 }
 
@@ -757,19 +869,29 @@ exports.onEquipoWrite = functions.firestore.document('equipos/{id}').onWrite(asy
 exports.onCicloWrite = functions.firestore.document('ciclos/{id}').onWrite(async (change, context) => {
   const after = change.after.exists ? change.after.data() : null;
   const before = change.before.exists ? change.before.data() : null;
-  const ownerId = (after && after.ownerId) || (before && before.ownerId);
-  if (!ownerId) return null;
+  const orgId = (after && after.orgId) || (before && before.orgId);
+  if (!orgId) return null;
   // Si este cambio cierra el ciclo, la migración perezosa de fichas legadas no debe publicarlo.
   const excludeFromMigration = closedCycleExclusions(context.params.id, before, after);
   try {
-    await ensureTeams(await teamIdsOfOwner(ownerId), 'onCicloWrite', { excludeFromMigration });
+    await ensureTeams(await teamIdsOfOrg(orgId), 'onCicloWrite', { excludeFromMigration });
   } catch (e) {
-    logger.error('onCicloWrite.failed', { ownerId, error: e.message });
+    logger.error('onCicloWrite.failed', { orgId, error: e.message });
   }
   return null;
 });
 
-const WORKSPACE_PORTAL_FIELDS = ['anonymityMode', 'marca', 'logoUrl', 'colorAcento'];
+const WORKSPACE_PORTAL_FIELDS = [
+  'briefingTexto',
+  'aiEnabled',
+  'teamHealthEnabled',
+  'guidanceText',
+  'anonymityMode',
+  'assessmentCadenceWeeks',
+  'marca',
+  'logoUrl',
+  'colorAcento',
+];
 
 exports.onWorkspaceWrite = functions.firestore.document('workspaces/{uid}').onWrite(async (change, context) => {
   const after = change.after.exists ? change.after.data() : {};
@@ -777,9 +899,42 @@ exports.onWorkspaceWrite = functions.firestore.document('workspaces/{uid}').onWr
   const changed = WORKSPACE_PORTAL_FIELDS.some((k) => (before[k] ?? null) !== (after[k] ?? null));
   if (!changed) return null;
   try {
-    await ensureTeams(await teamIdsOfOwner(context.params.uid), 'onWorkspaceWrite');
+    await ensureTeams(await teamIdsOfOrg(context.params.uid), 'onWorkspaceWrite');
   } catch (e) {
-    logger.error('onWorkspaceWrite.failed', { uid: context.params.uid, error: e.message });
+    logger.error('onWorkspaceWrite.failed', { orgId: context.params.uid, error: e.message });
+  }
+  return null;
+});
+
+// Preguntas personalizadas / overrides de la org: viajan en la ficha para la encuesta pública.
+exports.onConfiguracionWrite = functions.firestore.document('configuraciones/{orgId}').onWrite(async (change, context) => {
+  const after = change.after.exists ? change.after.data() : {};
+  const before = change.before.exists ? change.before.data() : {};
+  if (!changedKeys(before, after).some((k) => k === 'questionOverrides' || k === 'customQuestions')) return null;
+  try {
+    await ensureTeams(await teamIdsOfOrg(context.params.orgId), 'onConfiguracionWrite');
+  } catch (e) {
+    logger.error('onConfiguracionWrite.failed', { orgId: context.params.orgId, error: e.message });
+  }
+  return null;
+});
+
+// La suscripción define la disponibilidad de la encuesta: se reconstruye solo si cambió estado o venceEn.
+function suscripcionKey(org) {
+  const s = (org && org.suscripcion) || {};
+  const v = s.venceEn;
+  const ms = v == null ? null : typeof v.toMillis === 'function' ? v.toMillis() : v;
+  return `${s.estado || ''}|${ms}`;
+}
+
+exports.onOrganizacionWrite = functions.firestore.document('organizaciones/{orgId}').onWrite(async (change, context) => {
+  const after = change.after.exists ? change.after.data() : null;
+  const before = change.before.exists ? change.before.data() : null;
+  if (suscripcionKey(before) === suscripcionKey(after)) return null;
+  try {
+    await ensureTeams(await teamIdsOfOrg(context.params.orgId), 'onOrganizacionWrite');
+  } catch (e) {
+    logger.error('onOrganizacionWrite.failed', { orgId: context.params.orgId, error: e.message });
   }
   return null;
 });

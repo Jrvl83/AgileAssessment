@@ -69,4 +69,30 @@ function webhookPatch(ws) {
   return { privateSet: ws.webhookUrl ? { webhookUrl: ws.webhookUrl } : null, removeFromPublic: true };
 }
 
-module.exports = { recalcDims, responsePatch, analysisPatch, planPatch, webhookPatch };
+/** Añade orgId desde ownerId si el owner es un usuario migrado (orgId = uid). */
+function orgPatch(doc, ownerToOrg) {
+  if (doc.orgId) return null;
+  const org = doc.ownerId && ownerToOrg[doc.ownerId];
+  return org ? { set: { orgId: org } } : null;
+}
+
+/** Cada coach existente se convierte en su propia organización (orgId = uid). */
+function orgParaUsuario(uid, usuario) {
+  return { orgId: uid, estado: usuario && usuario.activo === false ? 'suspendida' : 'activa' };
+}
+
+// Campos que las reglas permiten en workspaces/{orgId} (hasOnly).
+const WORKSPACE_ALLOWED = [
+  'briefingTexto', 'aiEnabled', 'teamHealthEnabled', 'guidanceText', 'anonymityMode',
+  'assessmentCadenceWeeks', 'marca', 'logoUrl', 'colorAcento',
+];
+
+function workspaceCleanPatch(ws) {
+  const remove = Object.keys(ws || {}).filter((k) => !WORKSPACE_ALLOWED.includes(k));
+  return remove.length ? { remove } : null;
+}
+
+module.exports = {
+  recalcDims, responsePatch, analysisPatch, planPatch, webhookPatch,
+  orgPatch, orgParaUsuario, workspaceCleanPatch,
+};

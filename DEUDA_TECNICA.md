@@ -3,7 +3,7 @@
 Backlog vivo de hallazgos de auditorías tácticas. Complementa a `PLAN_ARQUITECTURA.md` (plan estratégico: Vue 3, paginación, auditoría). Acá van los ítems chicos que surgen de revisiones de código, pair-reviews, bugs de producción y auditorías de buenas prácticas.
 
 **Última auditoría:** 2026-04-23 (buenas prácticas previas a refactor Vue 3).  
-**Última actualización:** 2026-05-03 — Migración Vue 3 completa (Fase 6.3). 109 tests.
+**Última actualización:** 2026-12-02 — Organizaciones, estado de suscripción y cierre de lecturas públicas (D11).
 
 ---
 
@@ -22,13 +22,25 @@ Backlog vivo de hallazgos de auditorías tácticas. Complementa a `PLAN_ARQUITEC
 
 ---
 
-### D11 — Enumeración pública de equipos/ciclos/configuraciones
+### D12 — El estado de un plan se actualiza desde el portal solo con el id del plan
 
-**Contexto:** el formulario anónimo lee `equipos`, `ciclos`, `workspaces` y `configuraciones` sin login. Quien conozca un workspaceId puede listar los nombres de equipos y ciclos de ese cliente (no puntajes ni respuestas).
+**Contexto:** la regla de `planes` permite, sin login, cambiar `estado`/`updatedByTeam`/`updatedByTeamAt` si el plan tiene una ficha (`portalToken`) válida y la org es escribible. La petición no tiene que presentar el token de la ficha: basta conocer el id del plan (que viaja en la ficha pública). Quien tenga un enlace viejo o vea un id de plan puede cambiar su estado. Anterior a la rama de organizaciones.
 
-**Propuesta:** proyecto 2 de la hoja de ruta (`docs/superpowers/specs/2026-12-02-roadmap-saas-mobile.md`): el formulario obtiene su contexto y envía respuestas vía Cloud Functions con App Check; las colecciones dejan de ser públicas. Incluye validar cada valor de `answers` (0–3) y recalcular el puntaje en servidor.
+**Propuesta:** mover la actualización a una callable (como `enviarRespuesta`) que reciba `{ token, planId, estado }`, compruebe que el plan es de la ficha del token y aplique App Check + límites; cerrar la rama anónima de la regla.
 
-**Esfuerzo:** M.
+**Esfuerzo:** S–M.
+
+---
+
+### D13 — Pendientes de la rama de organizaciones
+
+- **Claim `superAdmin` no se revoca** al cambiar `usuarios.role`: recalcular claims con un trigger en `usuarios` y llamar a `revokeRefreshTokens`.
+- **"Regenerar link" no corta a quien tuvo un token:** la ficha expone `teamId`/`orgId` y `resolverEnlaceEquipo` devuelve el token nuevo (pre-existente).
+- **`limites/*` crece sin límite:** definir una política TTL sobre un campo `expira`.
+- **`answers` vacío se acepta** (puntaje 0): exigir todas las preguntas activas.
+- **`dispatchWebhook` se permite con suscripción vencida.**
+
+**Esfuerzo:** S cada uno.
 
 ---
 
@@ -50,6 +62,10 @@ Backlog vivo de hallazgos de auditorías tácticas. Complementa a `PLAN_ARQUITEC
 | 2026-05-02 | **D10** — Funciones gigantes en `admin-render.js`: todas las `renderXxx()` convertidas a SFCs Vue (Fases 4-5). `admin-render.js` queda solo con funciones de negocio puras (sin DOM). Bundle admin: −92 kB. | `1baea8b`…`2180a3a` |
 | 2026-05-02 | **D9** — `DIMS_CFG`/`SECTIONS_CFG` duplicados en `functions/index.js` eliminados. CF ahora usa `require('./assessment-config')` (copiado via predeploy hook en `firebase.json`). Bug colateral: `transparencia.max` corregido de 9 → 12 en functions. | — |
 | 2026-05-03 | **D6** — `@vue/test-utils` + `happy-dom`; `vitest.config.mjs`; suite de componentes: `AssessmentApp.test.js` (8 tests — screens, rol, navegación) + `EquipoApp.test.js` (5 tests — estados, plan status). Total: 96 → **109 tests**. | — |
+| 2026-12-02 | **D11** — Formulario anónimo sin lecturas públicas: contexto vía la ficha `portales/{token}` (por `orgId`, con `encuesta.disponible/motivo/venceEn`) y envío por la callable `enviarRespuesta` (App Check, validación 0–3, puntaje recalculado en servidor, límites). `equipos`/`ciclos`/`workspaces`/`configuraciones` ya no se leen sin login. Datos aislados por `orgId` con custom claims. | rama `feature/organizaciones` |
+| 2026-12-02 | Coaches suspendidos aún leían datos: la suspensión es por organización (`suspendida`), las reglas leen el estado de la org en cada acceso y `cambiarEstadoSuscripcion` deshabilita y revoca las cuentas de Auth de los miembros. | rama `feature/organizaciones` |
+| 2026-12-02 | `workspaces` aún aceptaba `webhookUrl`: las reglas admiten solo una lista cerrada de campos; `migrarOrganizaciones` quita los campos legados (la URL https pasa a `workspaces_privado`, se descarta si no es https o si ya había una). | rama `feature/organizaciones` |
+| 2026-12-02 | Webhooks `http://` fallaban en silencio: solo se guardan/aceptan URLs `https://` (la migración descarta las demás) y el envío pasa por `postWebhook` con error explícito. | rama `feature/organizaciones` |
 
 ---
 

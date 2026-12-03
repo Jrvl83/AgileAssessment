@@ -13,6 +13,7 @@
     "prepare": "simple-git-hooks",
     "test:rules": "firebase emulators:exec --only firestore --project demo-assessment \"vitest run --config vitest.rules.config.mjs\"",
     "smoke:publicar": "npx -y firebase-tools@15 emulators:exec --only firestore,functions,auth --project demo-assessment \"node scripts/smoke-publicar.mjs\"",
+    "smoke:organizaciones": "npx -y firebase-tools@15 emulators:exec --only firestore,functions,auth --project demo-assessment \"node scripts/smoke-organizaciones.mjs\"",
     "tokens": "node scripts/build-tokens.mjs"
   },
   "simple-git-hooks": {

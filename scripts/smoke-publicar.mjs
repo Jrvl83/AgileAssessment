@@ -8,6 +8,8 @@
 // (node scripts/copy-assessment-config.js) y, para cargar analyzeTeamWithClaude, un
 // functions/.secret.local con ANTHROPIC_API_KEY=<cualquier valor> (ignorado en functions/.gitignore).
 // Con SMOKE_STOP_AFTER=b deja sembrado el estado tras la migración (para ver la página).
+// Desde el modelo de organizaciones (2026-12) la migración de fichas va dentro de migrarOrganizaciones
+// (que también pone orgId y claims); los coaches refrescan su sesión con sincronizarSesion.
 import { createRequire } from 'module';
 
 const require = createRequire(new URL('../functions/package.json', import.meta.url));
@@ -109,6 +111,19 @@ function resp(score, extra) {
   };
 }
 
+// Datos ya con organización (como tras migrarOrganizaciones) pero con la ficha legada sin migrar:
+// así se prueba la migración perezosa de fichas desde los triggers (que exigen orgId).
+async function seedOrgs() {
+  const { crearOrganizacion } = require('./lib/org');
+  for (const uid of ['coachA', 'coachB']) {
+    await crearOrganizacion(db, { orgId: uid, nombre: uid, uid, email: `${uid.toLowerCase()}@smoke.test`, por: 'smoke' });
+  }
+  for (const col of ['equipos', 'ciclos', 'respuestas', 'planes', 'portales']) {
+    const snap = await db.collection(col).get();
+    await Promise.all(snap.docs.map((d) => d.ref.update({ orgId: d.data().ownerId })));
+  }
+}
+
 async function seedLegacy() {
   const ts = (d) => Timestamp.fromDate(new Date(d));
   await db.doc('usuarios/coachA').set({ role: 'admin', email: 'coacha@smoke.test' });
@@ -143,8 +158,8 @@ async function main() {
     await hub('/functions/enableBackgroundTriggers');
   }
   const tokRoot = await userToken('root');
-  const tokA = await userToken('coachA');
-  const tokB = await userToken('coachB');
+  let tokA = await userToken('coachA');
+  let tokB = await userToken('coachB');
 
   // a. semilla legada intacta
   {
@@ -157,8 +172,9 @@ async function main() {
 
   // b. migración
   {
-    const denied = await call('migrarPublicaciones', {}, tokA);
-    const { result: counts, error } = await call('migrarPublicaciones', {}, tokRoot);
+    const denied = await call('migrarOrganizaciones', {}, tokA);
+    const { result: orgCounts, error } = await call('migrarOrganizaciones', {}, tokRoot);
+    const counts = orgCounts && orgCounts.fichas;
     const f = await ficha();
     const p1 = await get('planes/P1');
     const pubs = (f && f.publicaciones) || {};
@@ -187,6 +203,11 @@ async function main() {
     );
     const again = await call('migrarPublicaciones', {}, tokRoot);
     console.log('   rerun counts', JSON.stringify(again.result || again.error));
+    // El panel llama sincronizarSesion y refresca el token: los coaches ya traen orgId en los claims.
+    await call('sincronizarSesion', {}, tokA);
+    await call('sincronizarSesion', {}, tokB);
+    tokA = await userToken('coachA');
+    tokB = await userToken('coachB');
   }
   if (STOP_AFTER === 'b') return;
 
@@ -264,7 +285,7 @@ async function main() {
   {
     const a = await call('publicarEquipo', { teamId: T, cicloId: 'C2' }, tokA);
     const before = (await ficha()).publicado;
-    await db.doc('respuestas/r4').set(resp({ e: 2, b: 2, d: 2, t: 2, k: 2, c: 2, pct: 20 }, { cicloId: 'C2', ciclo: 'Q2 2026' }));
+    await db.doc('respuestas/r4').set(resp({ e: 2, b: 2, d: 2, t: 2, k: 2, c: 2, pct: 20 }, { cicloId: 'C2', ciclo: 'Q2 2026', orgId: 'coachA' }));
     await db.doc('planes/P1').update({ iniciativa: 'Retro semanal' });
     const r = await poll(async () => {
       const f = await ficha();
@@ -288,13 +309,14 @@ async function main() {
     );
   }
 
-  // d2. cerrar un ciclo ANTES de ejecutar migrarPublicaciones (entre deploy y migración):
+  // d2. cerrar un ciclo con la ficha aún sin migrar (datos ya con orgId):
   // la migración perezosa de onCicloWrite publica C1 pero no el ciclo recién cerrado.
   {
     await clearFirestore();
     await hub('/functions/disableBackgroundTriggers');
     try {
       await seedLegacy();
+      await seedOrgs();
     } finally {
       await hub('/functions/enableBackgroundTriggers');
     }

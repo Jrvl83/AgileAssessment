@@ -2133,7 +2133,7 @@ export function showPortalLink(url, teamName) {
 export function openFacilitar(tid) {
   const ciclo =
     state.cycleFilter && state.cycleFilter !== 'Todos' ? '&ciclo=' + encodeURIComponent(state.cycleFilter) : '';
-  window.open('/facilitar?workspaceId=' + state.currentUser.uid + '&equipoId=' + tid + ciclo, '_blank');
+  window.open('/facilitar?workspaceId=' + ((state.teams.find((t) => t.id === tid) || {}).orgId || state.orgId) + '&equipoId=' + tid + ciclo, '_blank');
 }
 
 // ── QR Code ──────────────────────────────────────────────────────
@@ -2144,7 +2144,7 @@ export async function showQR(teamId, teamName) {
     const team = state.teams.find((t) => t.id === teamId);
     try {
       const res = await fns.httpsCallable('resolverEnlaceEquipo')({
-        workspaceId: (team && team.ownerId) || state.currentUser.uid,
+        workspaceId: (team && team.orgId) || state.orgId,
         equipoId: teamId,
       });
       token = res.data.token;

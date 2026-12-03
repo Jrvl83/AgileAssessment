@@ -106,9 +106,10 @@
               Cada persona nombra un compromiso concreto. Captúralos directamente en el Plan de Acción.
             </p>
             <div class="action-section">
-              <button class="action-toggle" @click="toggleActionForm">
+              <button v-if="!sinOrg" class="action-toggle" @click="toggleActionForm">
                 {{ showActionForm ? '✕ Cancelar' : '+ Nueva acción' }}
               </button>
+              <p v-else class="action-note" style="font-size:13px;opacity:.7;margin-top:8px;">Como super admin, crea contenido desde la cuenta del coach.</p>
               <div v-if="showActionForm" class="action-form">
                 <div class="af-field">
                   <label>Iniciativa / acción</label>
@@ -248,8 +249,10 @@ import LevelMeter from './ui/LevelMeter.vue';
 import LevelChip from './ui/LevelChip.vue';
 import { ref, reactive, computed, onMounted, onUnmounted, nextTick } from 'vue';
 import { collection, query, where, getDocs, getDoc, doc, addDoc, serverTimestamp } from 'firebase/firestore';
-import { signInWithEmailAndPassword, onAuthStateChanged } from 'firebase/auth';
-import { db, auth } from '../firebase.js';
+import { signInWithEmailAndPassword, onAuthStateChanged, signOut } from 'firebase/auth';
+import { httpsCallable } from 'firebase/functions';
+import { db, auth, fns } from '../firebase.js';
+import { asegurarClaims } from '../lib/sesion.js';
 import { SECTIONS, DIMS, COACHING_QUESTIONS, getLevel } from '../../assessment-config.js';
 
 // ── State ──────────────────────────────────────────────────────────────
@@ -273,6 +276,8 @@ const globalPct = ref(null);
 const responseCount = ref(0);
 
 const showActionForm = ref(false);
+const noScope = ref(false);
+const sinOrg = ref(false); // super_admin sin organización: no puede crear planes
 const sessionActions = ref([]);
 const actionSaving = ref(false);
 const afIniciativa = ref('');
@@ -396,7 +401,8 @@ async function saveAction() {
       estado: 'pendiente',
       ciclo: cicloNombre.value || '',
       dimension,
-      ownerId: workspaceId.value,
+      orgId: workspaceId.value,
+      ownerId: auth.currentUser ? auth.currentUser.uid : '',
       fechaCreacion: serverTimestamp(),
     });
     sessionActions.value.push({ iniciativa, responsable, fechaObjetivo, dimension, dimLabel });
@@ -493,10 +499,15 @@ function exportSession() {
 }
 
 // ── Data loading ────────────────────────────────────────────────────────
-async function loadData(uid, cicloParam) {
-  // Sin workspaceId en la URL, el workspace es el del usuario (lo usa también saveAction).
-  if (!workspaceId.value) workspaceId.value = uid;
-  const ownerId = workspaceId.value;
+async function loadData(claims, cicloParam) {
+  // La org sale de los claims; solo super_admin puede usar la de la URL.
+  if (!claims.superAdmin) workspaceId.value = claims.orgId || '';
+  sinOrg.value = !!claims.superAdmin && !claims.orgId;
+  // super_admin sin workspaceId en la URL: sin datos (no se lanzan consultas sin filtrar).
+  if (claims.superAdmin && !workspaceId.value) workspaceId.value = claims.orgId || '';
+  if (!workspaceId.value) { noScope.value = true; return; }
+  const orgId = workspaceId.value;
+  const orgFilter = orgId ? [where('orgId', '==', orgId)] : [];
 
   if (teamId.value) {
     try {
@@ -509,15 +520,15 @@ async function loadData(uid, cicloParam) {
     cicloNombre.value = cicloParam;
   } else {
     try {
-      const cSnap = await getDocs(query(collection(db, 'ciclos'), where('ownerId', '==', ownerId)));
+      const cSnap = await getDocs(query(collection(db, 'ciclos'), ...orgFilter));
       const active = cSnap.docs.find(d => !!d.data().activo);
       cicloNombre.value = active ? active.data().nombre || '' : '';
     } catch { cicloNombre.value = ''; }
   }
 
   try {
-    // Las reglas exigen filtrar por ownerId del workspace.
-    const constraints = [where('ownerId', '==', ownerId)];
+    // Las reglas exigen filtrar por orgId.
+    const constraints = [...orgFilter];
     if (teamId.value) constraints.push(where('equipoId', '==', teamId.value));
     if (cicloNombre.value) constraints.push(where('ciclo', '==', cicloNombre.value));
     const q = query(collection(db, 'respuestas'), ...constraints);
@@ -573,8 +584,17 @@ onMounted(() => {
       screen.value = 'no-team';
       return;
     }
-    await loadData(user.uid, cicloParam);
-    if (!slides.value.length) {
+    let claims;
+    try {
+      claims = await asegurarClaims(user, () => httpsCallable(fns, 'sincronizarSesion')());
+    } catch (e) {
+      loginErr.value = e && e.code === 'functions/failed-precondition' && e.message ? e.message : 'No se pudo iniciar sesión.';
+      loginLoading.value = false;
+      await signOut(auth);
+      return;
+    }
+    await loadData(claims, cicloParam);
+    if (noScope.value || !slides.value.length) {
       screen.value = 'no-data';
       return;
     }

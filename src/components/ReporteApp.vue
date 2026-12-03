@@ -176,9 +176,11 @@ onMounted(async () => {
     report.value = r;
     document.title = r.equipoNombre + ' — Reporte de Madurez';
     status.value = 'ready';
-  } catch {
+  } catch (e) {
     status.value = 'error';
-    errorMsg.value = 'Error al cargar el reporte. Intenta nuevamente más tarde.';
+    errorMsg.value = e?.code === 'permission-denied'
+      ? 'Este link ya no es válido. Pide el link actualizado a tu coach.'
+      : 'Error al cargar el reporte. Intenta nuevamente más tarde.';
   }
 });
 </script>

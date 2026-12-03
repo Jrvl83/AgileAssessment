@@ -1,5 +1,6 @@
 'use strict';
 // Lógica pura (sin I/O) de "Publicar al equipo".
+const { estadoEfectivo, esEscribible } = require('./suscripcion');
 
 function getLevel(pct) {
   if (pct <= 40) return 'Inicial';
@@ -119,12 +120,37 @@ function selectPortalPlans(plans, publishedCycleNames) {
     }));
 }
 
-function buildEncuesta({ cycles, workspace, teamActive }) {
+function venceEnMs(org) {
+  const v = org && org.suscripcion && org.suscripcion.venceEn;
+  if (v == null) return null;
+  if (typeof v === 'number') return v;
+  return typeof v.toMillis === 'function' ? v.toMillis() : null;
+}
+
+// Solo copia campos de la lista cerrada (nunca webhookUrl ni datos privados).
+// Prioridad de motivo: org-no-activa > equipo-inactivo > sin-ciclo.
+function buildEncuesta({ cycles, workspace, config, teamActive, org, nowMs }) {
+  const ws = workspace || {};
+  const cfg = config || {};
   const open = cycles.find((c) => c.activo);
+  const estado = estadoEfectivo(org, nowMs == null ? Date.now() : nowMs);
+  let motivo = null;
+  if (!esEscribible(estado)) motivo = 'org-no-activa';
+  else if (!teamActive) motivo = 'equipo-inactivo';
+  else if (!open) motivo = 'sin-ciclo';
   return {
     cicloAbierto: open ? { id: open.id, nombre: open.nombre } : null,
-    anonymityMode: (workspace && workspace.anonymityMode) || 'nominal',
+    anonymityMode: ws.anonymityMode || 'nominal',
     equipoActivo: !!teamActive,
+    briefingTexto: ws.briefingTexto || null,
+    aiEnabled: !!ws.aiEnabled,
+    teamHealthEnabled: !!ws.teamHealthEnabled,
+    guidanceText: ws.guidanceText || null,
+    questionOverrides: cfg.questionOverrides || {},
+    customQuestions: cfg.customQuestions || {},
+    disponible: motivo === null,
+    motivo,
+    venceEn: venceEnMs(org),
   };
 }
 

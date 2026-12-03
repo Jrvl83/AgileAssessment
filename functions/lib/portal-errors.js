@@ -8,6 +8,9 @@ function mapPortalError(e, ctx) {
   if (e && e.code === 'sin-respuestas') {
     return new functions.https.HttpsError('failed-precondition', 'Este equipo no tiene respuestas en ese ciclo');
   }
+  if (e && e.code === 'equipo-sin-org') {
+    return new functions.https.HttpsError('failed-precondition', 'El equipo no tiene organización asignada.');
+  }
   if (e && (e.code === 'ciclo-no-existe' || e.code === 'equipo-no-existe')) {
     return new functions.https.HttpsError('not-found', 'No encontrado.');
   }

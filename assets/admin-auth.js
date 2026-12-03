@@ -1,6 +1,8 @@
-import { auth, db } from '../src/firebase-compat.js';
+import { auth, db, fns } from '../src/firebase-compat.js';
 import { state, setState } from './admin-state.js';
 import { fetchAllData, fetchUsers } from './admin-api.js';
+import { asegurarClaims } from '../src/lib/sesion.js';
+import { estadoEfectivo, esEscribible } from '../src/lib/suscripcion-ui.js';
 
 // ── Auth ─────────────────────────────────────────────────────────
 export async function login(email, password) {
@@ -32,6 +34,10 @@ export function initAuth() {
         currentUser: null,
         currentRole: null,
         currentUserName: '',
+        orgId: null,
+        superAdmin: false,
+        suscripcion: null,
+        soloLectura: false,
         teams: [],
         responses: [],
         teamStats: {},
@@ -49,13 +55,39 @@ export function initAuth() {
         await auth.signOut();
         return;
       }
-      if (doc.data().activo === false) {
-        state.loginMessage = 'Cuenta suspendida. Contacta al administrador.';
+      // Claims de organización: si faltan (coach recién migrado), se sincronizan y se refresca el token.
+      let claims;
+      try {
+        claims = await asegurarClaims(firebaseUser, () => fns.httpsCallable('sincronizarSesion')());
+      } catch (e) {
+        state.loginMessage =
+          e && e.code && String(e.code).endsWith('failed-precondition') && e.message
+            ? e.message
+            : 'No se pudo iniciar sesión. Inténtalo de nuevo.';
         await auth.signOut();
         return;
       }
+      const esSuper = !!claims.superAdmin;
+      let suscripcion = null;
+      let soloLectura = false;
+      if (!esSuper) {
+        const orgSnap = await db.collection('organizaciones').doc(claims.orgId).get();
+        const org = orgSnap.exists ? orgSnap.data() : null;
+        const estado = estadoEfectivo(org, Date.now());
+        if (estado === 'suspendida') {
+          state.loginMessage = 'Cuenta suspendida. Contacta al administrador.';
+          await auth.signOut();
+          return;
+        }
+        suscripcion = org && org.suscripcion ? { ...org.suscripcion, estadoEfectivo: estado } : null;
+        soloLectura = !esEscribible(estado);
+      }
       state.currentUser = firebaseUser;
-      state.currentRole = doc.data().role;
+      state.orgId = claims.orgId || null;
+      state.superAdmin = esSuper;
+      state.suscripcion = suscripcion;
+      state.soloLectura = soloLectura;
+      state.currentRole = esSuper ? 'super_admin' : doc.data().role;
       state.currentUserName = doc.data().nombre || firebaseUser.email;
       state.loginMessage = '';
     } catch (e) {
