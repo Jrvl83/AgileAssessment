@@ -75,7 +75,7 @@ service cloud.firestore {
     }
     // El equipo referenciado existe y es de la org del claim.
     function equipoDeMiOrg(equipoId) {
-      return equipoId is string && equipoId != ''
+      return tieneOrg() && equipoId is string && equipoId != ''
         && exists(/databases/$(database)/documents/equipos/$(equipoId))
         && get(/databases/$(database)/documents/equipos/$(equipoId)).data.get('orgId', null) == orgClaim();
     }

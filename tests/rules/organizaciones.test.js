@@ -274,3 +274,49 @@ describe('planes por portal', () => {
     await assertSucceeds(updateDoc(doc(asAnon(env), 'planes/pV'), estadoPortal));
   });
 });
+
+describe('decisiones fijadas', () => {
+  beforeEach(async () => {
+    await seed(env, 'workspaces/orgS', { briefingTexto: 'x' });
+    await seed(env, 'configuraciones/orgS', { questionOverrides: {} });
+    await seed(env, 'workspaces_privado/orgS', { webhookUrl: '' });
+    await seed(env, 'respuestas/rA', { equipoId: 'teamA', ownerId: 'coachA', orgId: 'orgA', rol: 'Dev Team' });
+    await seed(env, 'planes/pA', { equipoId: 'teamA', ownerId: 'coachA', orgId: 'orgA', iniciativa: 'x', estado: 'pendiente' });
+  });
+  it('org suspendida no lee workspaces/configuraciones/workspaces_privado propios', async () => {
+    const c = asCoach(env, 'coachS', 'orgS');
+    for (const p of ['workspaces/orgS', 'configuraciones/orgS', 'workspaces_privado/orgS']) await assertFails(getDoc(doc(c, p)));
+  });
+  it('org suspendida no lista reportes/portales ni revoca reportes', async () => {
+    const c = asCoach(env, 'coachS', 'orgS');
+    await assertFails(getDocs(query(collection(c, 'reportes'), where('orgId', '==', 'orgS'))));
+    await assertFails(getDocs(query(collection(c, 'portales'), where('orgId', '==', 'orgS'))));
+    await assertFails(deleteDoc(doc(c, 'reportes/repS')));
+  });
+  it('org suspendida sí lee su organización (para mostrar el estado)', async () => {
+    await assertSucceeds(getDoc(doc(asCoach(env, 'coachS', 'orgS'), 'organizaciones/orgS')));
+  });
+  it('super_admin actualiza una respuesta pero no cambia su orgId', async () => {
+    await assertSucceeds(updateDoc(doc(asRoot(env), 'respuestas/rA'), { rol: 'Otro' }));
+    await assertFails(updateDoc(doc(asRoot(env), 'respuestas/rA'), { orgId: 'orgB' }));
+  });
+  it('super_admin abre portal/reporte de org suspendida', async () => {
+    await assertSucceeds(getDoc(doc(asRoot(env), 'portales/tokS')));
+    await assertSucceeds(getDoc(doc(asRoot(env), 'reportes/repS')));
+  });
+  it('super_admin edita y borra un plan de otra org', async () => {
+    await assertSucceeds(updateDoc(doc(asRoot(env), 'planes/pA'), { estado: 'completado' }));
+    await assertSucceeds(deleteDoc(doc(asRoot(env), 'planes/pA')));
+  });
+  it('super_admin no escribe workspaces ni configuraciones', async () => {
+    await assertFails(setDoc(doc(asRoot(env), 'workspaces/orgA'), { briefingTexto: 'r' }, { merge: true }));
+    await assertFails(setDoc(doc(asRoot(env), 'configuraciones/orgA'), { questionOverrides: {} }));
+  });
+  it('el dueño borra equipo y crea/edita/borra ciclo de su org', async () => {
+    const c = asCoach(env, 'coachA', 'orgA');
+    await assertSucceeds(deleteDoc(doc(c, 'equipos/teamOff')));
+    await assertSucceeds(setDoc(doc(c, 'ciclos/c9'), { nombre: 'Q9', activo: true, orgId: 'orgA', ownerId: 'coachA' }));
+    await assertSucceeds(updateDoc(doc(c, 'ciclos/c9'), { activo: false }));
+    await assertSucceeds(deleteDoc(doc(c, 'ciclos/c9')));
+  });
+});
