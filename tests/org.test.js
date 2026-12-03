@@ -145,6 +145,14 @@ describe('sincronizarAccesoMiembros', () => {
     expect(a.calls.upd.every((x) => x[1].disabled === true)).toBe(true);
     expect(a.calls.rev.sort()).toEqual(['a', 'b', 'c']);
   });
+  it('suspender: no deshabilita ni revoca a un super_admin', async () => {
+    const a = fakeAuth();
+    const st = { ...miembros, 'usuarios/b': { role: 'super_admin' }, 'usuarios/a': { role: 'admin' } };
+    const r = await sincronizarAccesoMiembros(fakeDb(st), a, 'o1', true);
+    expect(r).toEqual({ fallidos: [] });
+    expect(a.calls.upd.map((x) => x[0]).sort()).toEqual(['a', 'c']);
+    expect(a.calls.rev.sort()).toEqual(['a', 'c']);
+  });
   it('un fallo no detiene a los demás y se lista', async () => {
     const a = fakeAuth(['b']);
     const r = await sincronizarAccesoMiembros(fakeDb(miembros), a, 'o1', true);

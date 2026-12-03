@@ -76,6 +76,11 @@ async function sincronizarAccesoMiembros(db, auth, orgId, suspendida) {
   const miembros = await db.collection('organizaciones').doc(orgId).collection('miembros').get();
   const fallidos = [];
   for (const m of miembros.docs) {
+    // Nunca se deshabilita ni revoca a un super_admin (evita auto-bloqueo de la plataforma).
+    if (suspendida) {
+      const u = await db.collection('usuarios').doc(m.id).get();
+      if (u.exists && u.data().role === 'super_admin') continue;
+    }
     try {
       await auth.updateUser(m.id, { disabled: suspendida });
       if (suspendida) await auth.revokeRefreshTokens(m.id);

@@ -172,7 +172,7 @@ exports.cambiarEstadoSuscripcion = functions.https.onCall(async (data, context) 
   await assertSuperAdmin(context);
   const callerUid = context.auth.uid;
   const { orgId, estado, venceEn = null } = data || {};
-  if (typeof orgId !== 'string' || !orgId || orgId.length > 128) {
+  if (typeof orgId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(orgId)) {
     throw new functions.https.HttpsError('invalid-argument', 'Organización inválida.');
   }
   if (venceEn !== null && !(typeof venceEn === 'number' && Number.isFinite(venceEn))) {
