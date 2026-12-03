@@ -68,3 +68,22 @@ describe('verificado y super_admin', () => {
     await assertSucceeds(deleteDoc(doc(root, 'reportes/tokP')));
   });
 });
+
+describe('super_admin con org propia y email sin verificar (exento de verificación)', () => {
+  const rootP = () => asUser(env, 'root', { superAdmin: true, orgId: 'orgP', rol: 'dueno', email_verified: false });
+  it('crea equipos, ciclos, planes y reportes en su org', async () => {
+    await assertSucceeds(addDoc(collection(rootP(), 'equipos'), { nombre: 'N', orgId: 'orgP', ownerId: 'root' }));
+    await assertSucceeds(addDoc(collection(rootP(), 'ciclos'), { orgId: 'orgP', equipoId: 'teamP' }));
+    await assertSucceeds(addDoc(collection(rootP(), 'planes'), { equipoId: 'teamP', ownerId: 'root', orgId: 'orgP', iniciativa: 'y', estado: 'pendiente' }));
+    await assertSucceeds(setDoc(doc(rootP(), 'reportes/tokR'), { orgId: 'orgP', ownerId: 'root' }));
+  });
+  it('escribe workspaces, workspaces_privado y configuraciones de su org', async () => {
+    await assertSucceeds(setDoc(doc(rootP(), 'workspaces/orgP'), { teamHealthEnabled: true }));
+    await assertSucceeds(setDoc(doc(rootP(), 'workspaces_privado/orgP'), { webhookUrl: 'https://x.test/h' }));
+    await assertSucceeds(setDoc(doc(rootP(), 'configuraciones/orgP'), { preguntas: [] }));
+  });
+  it('sigue sin escribir la configuración de otra org', async () => {
+    await assertFails(setDoc(doc(rootP(), 'configuraciones/orgA'), { preguntas: [] }));
+    await assertFails(setDoc(doc(rootP(), 'workspaces/orgA'), { teamHealthEnabled: true }));
+  });
+});

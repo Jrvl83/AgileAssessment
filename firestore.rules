@@ -21,9 +21,10 @@ service cloud.firestore {
     function mismaOrg(d) {
       return request.auth != null && tieneOrg() && d.get('orgId', null) == orgClaim();
     }
-    // Email verificado (claim del token de Auth). El super_admin se exime donde se usa.
+    // Email verificado (claim del token de Auth). El super_admin está exento.
     function verificado() {
-      return request.auth != null && request.auth.token.get('email_verified', false) == true;
+      return isSuperAdmin()
+        || (request.auth != null && request.auth.token.get('email_verified', false) == true);
     }
     function esMiOrg(id) {
       return tieneOrg() && id == orgClaim();
