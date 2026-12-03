@@ -10,7 +10,7 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     commonjsOptions: {
-      include: [/assessment-config\.js$/, /assessment-scoring\.cjs$/, /node_modules/],
+      include: [/assessment-config\.js$/, /assessment-scoring\.cjs$/, /legal-config\.cjs$/, /node_modules/],
     },
     rollupOptions: {
       input: {
@@ -19,6 +19,8 @@ export default defineConfig({
         assessment: resolve(__dirname, 'assessment-agile.html'),
         facilitar:  resolve(__dirname, 'facilitar.html'),
         admin:      resolve(__dirname, 'admin.html'),
+        terminos:   resolve(__dirname, 'terminos.html'),
+        privacidad: resolve(__dirname, 'privacidad.html'),
       },
     },
   },

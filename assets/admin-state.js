@@ -11,6 +11,9 @@ export const state = reactive({
   suscripcion: null,
   soloLectura: false,
   loginMessage: '',
+  vistaAuth: 'login', // 'login' | 'registro'
+  completarRegistro: false,
+  aceptarLegales: false,
   activeTab: 'analysis',
   teams: [],
   responses: [],

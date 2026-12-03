@@ -51,6 +51,12 @@
           {{ loading ? 'Ingresando…' : 'Ingresar →' }}
         </button>
       </div>
+      <div v-if="mensajeRecuperar" class="login-message" id="recuperarMsg">{{ mensajeRecuperar }}</div>
+      <div style="margin-top:16px;font-size:13px;text-align:center;">
+        <a href="#" id="recuperarLink" @click.prevent="doRecuperar">¿Olvidaste tu contraseña?</a>
+        <br />
+        <a href="#" id="crearCuentaLink" @click.prevent="state.vistaAuth = 'registro'">Crear cuenta</a>
+      </div>
     </div>
   </div>
 </template>
@@ -60,12 +66,13 @@ import { BRAND_NAME, logoSvg } from '../../shared/brand.js';
 const logo = logoSvg({ size: 48, themed: true });
 import { ref } from 'vue';
 import { state } from '../../assets/admin-state.js';
-import { login } from '../../assets/admin-auth.js';
+import { login, recuperarContrasena } from '../../assets/admin-auth.js';
 
 const email = ref('');
 const password = ref('');
 const loginError = ref('');
 const loading = ref(false);
+const mensajeRecuperar = ref('');
 const pwRef = ref(null);
 
 function focusPassword() {
@@ -81,5 +88,9 @@ async function doLogin() {
   loading.value = true;
   await login(email.value, password.value);
   loading.value = false;
+}
+
+async function doRecuperar() {
+  mensajeRecuperar.value = await recuperarContrasena(email.value);
 }
 </script>

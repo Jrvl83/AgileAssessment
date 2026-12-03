@@ -172,3 +172,14 @@ describe('sincronizarAccesoMiembros', () => {
     expect(await sincronizarAccesoMiembros(fakeDb(miembros), a, 'o1', true)).toEqual({ fallidos: [] });
   });
 });
+
+describe('crearOrganizacion con batch externo', () => {
+  it('añade las operaciones al batch recibido y no hace commit', async () => {
+    const db = fakeDb({});
+    const ops = [];
+    const batch = { set: (r, d, o) => { ops.push([r.path, d, o]); } };
+    await crearOrganizacion(db, { orgId: 'o1', nombre: 'N', uid: 'u1', email: 'a@b.c', por: 'sistema', estado: 'prueba', venceEn: 5 }, { batch });
+    expect(ops.map((o) => o[0]).sort()).toEqual(['organizaciones/o1', 'organizaciones/o1/miembros/u1', 'usuarios/u1']);
+    expect(db.store).toEqual({});
+  });
+});

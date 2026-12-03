@@ -2,3 +2,4 @@ node_modules/
 assessment-config.js
 .secret.local
 assessment-scoring.cjs
+legal-config.cjs

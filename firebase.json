@@ -20,6 +20,14 @@
         "destination": "/facilitar.html"
       },
       {
+        "source": "/terminos",
+        "destination": "/terminos.html"
+      },
+      {
+        "source": "/privacidad",
+        "destination": "/privacidad.html"
+      },
+      {
         "source": "**",
         "destination": "/assessment-agile.html"
       }
