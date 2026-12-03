@@ -17,6 +17,7 @@ const usuarios = [
   { id: 'u2', nombre: 'Beto', email: 'beto@x.com', org: { id: 'o2', suscripcion: { estado: 'prueba', origen: 'manual', venceEn: NOW - 86400000 } } },
   { id: 'u3', nombre: 'Caro', email: 'caro@x.com', org: { id: 'o3', suscripcion: { estado: 'suspendida', origen: 'manual', venceEn: null } } },
 ];
+const conEliminacion = { id: 'u4', nombre: 'Dani', email: 'dani@x.com', registro: 'propio', org: { id: 'o4', suscripcion: { estado: 'suspendida', origen: 'registro', venceEn: NOW + 86400000 }, eliminacion: { solicitadaEn: NOW, borrarEn: Date.UTC(2027, 0, 5, 12), estadoPrevio: { estado: 'prueba', venceEn: NOW + 86400000 } } } };
 
 beforeEach(() => { llamada.mockReset(); llamada.mockResolvedValue({ data: {} }); httpsCallable.mockClear(); });
 
@@ -74,4 +75,29 @@ test('un tope fuera de 0-10000 no llama al servidor', async () => {
   await input.setValue('20000');
   await input.trigger('change');
   expect(llamada).not.toHaveBeenCalledWith(expect.objectContaining({ iaMensual: expect.anything() }));
+});
+
+test('una org con eliminación muestra fecha y Restaurar, sin Suspender/Reactivar/Eliminar; Restaurar llama a restaurarCuenta', async () => {
+  const w = await montar();
+  const { state } = await import('../../assets/admin-state.js');
+  state.users = [...usuarios, conEliminacion];
+  await w.vm.$nextTick();
+  const fila = w.findAll('[data-testid="usuario"]')[3];
+  expect(fila.text()).toContain('Eliminación programada para 05/01/2027');
+  const textos = fila.findAll('button').map((b) => b.text());
+  expect(textos).toContain('Restaurar');
+  for (const t of ['Suspender', 'Reactivar', 'Activar', 'Eliminar']) expect(textos).not.toContain(t);
+  await fila.findAll('button').find((b) => b.text() === 'Restaurar').trigger('click');
+  await vi.waitFor(() => expect(httpsCallable).toHaveBeenCalledWith('restaurarCuenta'));
+  expect(llamada).toHaveBeenCalledWith({ orgId: 'o4' });
+});
+
+test('muestra el origen del registro y el fin de prueba', async () => {
+  const w = await montar();
+  const { state } = await import('../../assets/admin-state.js');
+  state.users = [conEliminacion];
+  await w.vm.$nextTick();
+  const t = w.find('[data-testid="usuario"]').text();
+  expect(t).toContain('Registro: propio');
+  expect(t).toContain('Fin de prueba:');
 });

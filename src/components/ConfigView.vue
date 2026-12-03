@@ -175,10 +175,22 @@
         Máximo 3 preguntas personalizadas por sección.
       </p>
     </div>
+
+    <!-- Eliminar cuenta: disponible también en solo lectura y sin verificar; el super_admin no puede borrarse. -->
+    <div v-if="!state.superAdmin" style="margin-top:24px;">
+      <EliminarCuentaView v-if="mostrarEliminar" />
+      <button v-else type="button" data-test="abrir-eliminar" @click="mostrarEliminar = true"
+        style="background:none;border:none;padding:0;cursor:pointer;font-size:12px;color:var(--al-ink-3);text-decoration:underline;">
+        Eliminar mi cuenta
+      </button>
+    </div>
   </div>
 </template>
 
 <script setup>
+import { ref } from 'vue';
+import EliminarCuentaView from './EliminarCuentaView.vue';
+const mostrarEliminar = ref(false);
 import { state } from '../../assets/admin-state.js';
 
 // Al activar se abre el consentimiento: la casilla solo queda marcada si ya está activa.

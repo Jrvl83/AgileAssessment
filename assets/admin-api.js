@@ -2,6 +2,8 @@ import { state, setState, MIN_ROLE_RESPONSES } from './admin-state.js';
 import { db, auth, fns, firebase } from '../src/firebase-compat.js';
 import { toast } from './admin-toast.js';
 import { orderCycles, needsFewConfirm } from '../src/lib/publicacion-ui.js';
+import { fechaPE } from '../src/lib/fecha.js';
+import legal from '../legal-config.cjs';
 import { SECTIONS, DIMS, LEVELS, RECS, RECS_ROLE, CROSS_PATTERNS, DIM_COLORS, HEALTH_QUESTIONS, detectPatterns, getContextNote, getLevel, getRec } from '../assessment-config.js';
 
 // ── Helpers ──────────────────────────────────────────────────────
@@ -735,6 +737,30 @@ export async function cambiarEstadoSuscripcion(orgId, estado, venceEn, nombre, m
     setState({});
   } catch (e) {
     toast('Error al cambiar el estado: ' + (e.message || e.code));
+  }
+}
+
+// Reautentica, pide la eliminación (gracia de 30 días) y cierra la sesión. Los errores los muestra la vista.
+export async function solicitarEliminacionCuenta(password) {
+  const user = auth.currentUser;
+  if (!user || !user.email) throw Object.assign(new Error('sin-sesion'), { code: 'auth/no-current-user' });
+  await user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(user.email, password));
+  await user.getIdToken(true); // auth_time fresco para la comprobación del servidor
+  const res = await fns.httpsCallable('solicitarEliminacion')();
+  const borrarEn = res && res.data && res.data.borrarEn;
+  await auth.signOut();
+  state.loginMessage = `Tu cuenta se eliminará el ${fechaPE(borrarEn)}. Si cambias de opinión, escríbenos a ${legal.EMAIL_SOPORTE} antes de esa fecha.`;
+  return { borrarEn };
+}
+
+export async function restaurarCuenta(orgId, nombre) {
+  try {
+    await fns.httpsCallable('restaurarCuenta')({ orgId });
+    toast(`Cuenta${nombre ? ` de "${nombre}"` : ''} restaurada`);
+    await fetchUsers();
+    setState({});
+  } catch (e) {
+    toast('Error al restaurar: ' + (e.message || e.code));
   }
 }
 
