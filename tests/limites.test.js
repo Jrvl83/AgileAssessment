@@ -95,6 +95,10 @@ describe('procesarEnvio', () => {
     await falla(run(fakeDb(seedOk()), { token: '' }), 'not-found');
     await falla(run(fakeDb(seedOk()), { token: 5 }), 'not-found');
   });
+  it('token con caracteres de ruta -> not-found sin tocar Firestore', async () => {
+    const db = { collection: () => { throw new Error('no debe consultar'); } };
+    for (const t of ['a/b', '.', '..', 'a b', 'x'.repeat(129)]) await falla(run(db, { token: t }), 'not-found');
+  });
   it('org suspendida -> not-found', async () => {
     const db = fakeDb(seedOk({ 'organizaciones/o1': { suscripcion: { estado: 'suspendida' } } }));
     await falla(run(db), 'not-found');

@@ -18,7 +18,7 @@ const noEncontrado = () => new ErrorEnvio('not-found', 'Enlace no válido.');
 const noDisponible = (motivo) =>
   new ErrorEnvio('failed-precondition', 'La encuesta no está disponible en este momento.', { motivo });
 
-const tokenValido = (t) => typeof t === 'string' && t.length > 0 && t.length <= 128;
+const tokenValido = (t) => typeof t === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(t);
 
 async function leer(db, col, id) {
   const s = await db.collection(col).doc(id).get();

@@ -291,6 +291,7 @@ async function unpublish(db, { teamId, cicloId }) {
 
 async function regenerate(db, teamId) {
   const team = await loadTeam(db, teamId);
+  if (!hasOrg(team)) throw Object.assign(new Error('Equipo sin organización'), { code: 'equipo-sin-org' });
   const idxRef = db.collection('portalIndex').doc(teamId);
   const newRef = db.collection('portales').doc(crypto.randomBytes(16).toString('hex'));
   await withTxRetry(() =>

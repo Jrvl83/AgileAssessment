@@ -14,6 +14,11 @@ describe('mapPortalError', () => {
     expect(mapPortalError({ code: 'ciclo-no-existe' }, {}).code).toBe('not-found');
     expect(mapPortalError({ code: 'equipo-no-existe' }, {}).code).toBe('not-found');
   });
+  it('equipo-sin-org -> failed-precondition', () => {
+    const e = mapPortalError({ code: 'equipo-sin-org' }, {});
+    expect(e.code).toBe('failed-precondition');
+    expect(e.message).toBe('El equipo no tiene organización asignada.');
+  });
   it('otro error -> internal', () => {
     expect(mapPortalError(new Error('x'), {}).code).toBe('internal');
   });

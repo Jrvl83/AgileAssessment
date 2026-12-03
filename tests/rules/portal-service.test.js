@@ -130,6 +130,12 @@ describe('portal-service', () => {
     expect(f.createdAt).toBeDefined();
   });
 
+  it('regenerate de un equipo sin orgId rechaza con equipo-sin-org y no toca la ficha', async () => {
+    await db.doc('equipos/teamSin').set({ nombre: 'Sin', activo: true, ownerId: 'coachA' });
+    await expect(svc.regenerate(db, 'teamSin')).rejects.toMatchObject({ code: 'equipo-sin-org' });
+    expect((await db.doc('portales/tok').get()).exists).toBe(true);
+  });
+
   it('ensurePortal dos veces devuelve el mismo token', async () => {
     const a = await svc.ensurePortal(db, 'teamA');
     const b = await svc.ensurePortal(db, 'teamA');
