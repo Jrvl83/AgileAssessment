@@ -19,7 +19,7 @@ jobs:
           node-version: '22'
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       # Los tests de functions/lib cargan functions/domain (generado por vendor-domain) y firebase-functions.
       - name: Prepare functions for tests
@@ -28,8 +28,50 @@ jobs:
       - name: Lint (sintaxis JS)
         run: npm run lint
 
-      - name: Tests (Vitest)
-        run: npm test
+      - name: Typecheck (workspaces)
+        run: npm run typecheck
+
+      # Raíz (Vitest) + cada workspace (dominio: tsup + vitest; app Expo: jest).
+      - name: Tests (raíz y workspaces)
+        run: npm run test:all
+
+  # ── Job 1b: Deploy al proyecto dev (PRs del mismo repo y push a main) ──
+  deploy-dev:
+    name: Deploy to Firebase (dev)
+    needs: test
+    runs-on: ubuntu-latest
+    # Los PRs desde forks no reciben token OIDC: solo PRs del mismo repositorio o push a main.
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+    concurrency:
+      group: deploy-dev
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # El predeploy de functions ejecuta scripts/vendor-domain.mjs, que necesita las devDependencies de la raíz.
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Install functions dependencies
+        run: cd functions && npm ci
+
+      - name: Auth (Workload Identity Federation, dev)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/275952327883/locations/global/workloadIdentityPools/github/providers/github
+          service_account: github-deploy@agilelabs-dev.iam.gserviceaccount.com
+
+      - name: Deploy to Firebase (dev)
+        run: npx firebase deploy --only firestore,functions --non-interactive --project agilelabs-dev
 
   # ── Job 2: Deploy (solo en push a main, después de que test pase) ─
   deploy:
