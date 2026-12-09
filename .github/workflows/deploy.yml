@@ -35,6 +35,10 @@ jobs:
       - name: Tests (raíz y workspaces)
         run: npm run test:all
 
+      # Verifica que el build web de producción compila (antes solo corría en el deploy a main).
+      - name: Build (web)
+        run: npm run build
+
   # ── Job 1b: Deploy al proyecto dev (PRs del mismo repo y push a main) ──
   deploy-dev:
     name: Deploy to Firebase (dev)

@@ -35,6 +35,7 @@ npx expo start --dev-client                      # con el APK instalado en el te
 ## Android — APK de prueba independiente
 
 ```
+cd apps/mobile
 npx eas build -p android --profile preview
 ```
 
@@ -53,6 +54,8 @@ Pendiente: requiere cuenta de Apple Developer (proyecto 4.5, ver `DEUDA_TECNICA.
 `app.config.ts` lanza un error si no coinciden. Las variables del shell o del perfil EAS tienen
 prioridad sobre `.env.local`. Los perfiles de `eas.json` ya las fijan: `development` y `preview`
 usan `development`; `production` usa `production`.
+
+Si falta `APP_ENV`, se asume `development`. Si falta `EXPO_PUBLIC_APP_ENV`, se descartan en silencio los tokens de depuración de App Check y el registro se rechaza con el mensaje de App Check.
 
 Un build nativo de producción falla a propósito en prebuild hasta que existan las apps nativas y
 los `google-services` de producción (4.5).

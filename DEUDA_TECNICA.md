@@ -51,7 +51,7 @@ Registro propio, verificación de email, consentimiento/tope de IA y borrado de 
 **Antes de lanzar (tiendas / primeros clientes):**
 
 - **M-3 Política de contraseñas:** configurar en Firebase Auth (servidor) una política de mínimo 12 caracteres; hoy el formulario de registro pide 8.
-- **`EMAIL_SOPORTE` es un marcador** (`soporte@pendiente.invalid` en `legal-config.cjs`): poner el email con dominio de la empresa.
+- **`EMAIL_SOPORTE` es un marcador** (`soporte@pendiente.invalid` en `packages/domain/src/legal.ts`): poner el email con dominio de la empresa.
 - **Textos legales definitivos** (términos y privacidad son borrador).
 - **Política de privacidad:** mencionar la retención en Cloud Logging de logs que pueden incluir emails.
 
@@ -88,6 +88,20 @@ Registro propio, verificación de email, consentimiento/tope de IA y borrado de 
 - **Builds iOS:** sin cuenta de Apple Developer no se ha compilado ni probado iOS.
 - **Apps nativas de producción:** registrarlas en Firebase (`agile-assessment-5a117`) y añadir sus `google-services.json` / `GoogleService-Info.plist`; hasta entonces el build nativo `production` falla en prebuild.
 - **Propietario de EAS:** hoy la cuenta personal `jovalabs`; valorar moverlo a una organización/equipo.
+- **Deuda menor de la revisión final de 4.1 (todo solo móvil o cosmético, sin prisa):**
+  - `packages/tokens/tsconfig` incluye `scripts/build-tokens.mts` de la raíz (acopla el paquete a un script externo).
+  - `DocumentoRespuesta` tiene firma de índice (tipado laxo; el runtime lo fijan los tests golden).
+  - Ignore `'dist/**'` redundante en ESLint; la guarda de `dist.test.ts` falla si se corre vitest a mano sin `dist` (el script `test` siempre ejecuta `tsup` antes).
+  - `functions/lib/migration.js:6-7`: comentario confuso sobre duplicar la lógica del dominio; `functions/lib/respuesta.js:4-5`: dos `require('../domain')` por unir.
+  - `scripts/build-tokens.mts:33` y `shared/tokens.css:1`: la cabecera generada cita rutas que ya no existen (regenerar con el próximo cambio de tokens).
+  - `PROYECTO.md:34,571` aún describe `assessment-config.js` como fuente de verdad.
+  - El job `deploy` de producción no tiene grupo de `concurrency` (`deploy-prod`, `cancel-in-progress: false`).
+  - `env.ts`/`firebase.ts`: `APP_ENV=production` + `npm run web` apunta a producción desde localhost; valorar rechazarlo hasta que 4.3 publique Expo web.
+  - Móvil, UI: valores fijos 44/16/17 y fallbacks `?? 12` sin uso (llevar a tokens antes de 4.2); agrupación accesible de `Aviso`; la capa de carga de `NavegacionProtegida` no oculta el Stack a lectores de pantalla (`importantForAccessibility`, antes de 4.5); `Casilla` no reacciona al toque en la etiqueta; el campo ELIMINAR sin `autoCapitalize`/`autoCorrect` desactivados.
+  - Móvil, sesión/datos: `ErrorConfiguracion` tragado en `recuperarContrasena` y en el envío de verificación de `registrar` (solo alcanzable con producción nativa); re-inicialización de App Check con Fast Refresh; `apiKey` web usada en nativo (ya es TODO de 4.5); `solicitarEliminacion` devuelve void (la web devuelve `borrarEn`); sin aviso en tiempo de ejecución si falta el token de depuración en dev; `generacion` no se incrementa al desmontar `SesionProvider`; segundo `signOut` redundante tras eliminar y `enviando` sin reset en `finally` (inofensivos).
+  - Móvil, `Verificacion.tsx`: "Reenviar" sin guarda mientras se envía (marcar `enfriando` antes del await).
+  - Móvil, tests: faltan casos de usuario deshabilitado a mitad de sesión y de fallo en `aceptarLegales`/`completarRegistro`; las pruebas de llegada no comprueban que la capa de carga desaparezca; no hay prueba de doble envío; la regex de `eliminar.test` no hace nada.
+  - Móvil, dev: `@react-native/jest-preset` duplicado como devDependency de la raíz (artefacto de hoisting); el color de error de `Campo` usa `onActionSoft` sobre la tarjeta (contraste ya >4.5).
 
 **Esfuerzo:** M en conjunto.
 

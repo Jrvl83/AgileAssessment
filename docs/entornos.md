@@ -11,9 +11,8 @@ sin `--project`. **Usar siempre `--project dev` o `--project prod` explícito.**
 ## agilelabs-dev — qué se creó (2026-12-09, con OK del usuario)
 
 - Proyecto creado con `firebase projects:create`. Facturación: cuenta "Pago de Firebase"
-  (`0113AA-519981-97E4EF`, la misma de producción; factura en PEN). Para liberar el cupo de 5
-  proyectos de esa cuenta se desvinculó la facturación de `gen-lang-client-0781924329`
-  (POE2Build), que el usuario ya no usa.
+  (la misma de producción; factura en PEN). Para liberar el cupo de 5 proyectos de esa cuenta
+  se desvinculó la facturación de otro proyecto personal del usuario, que ya no usa.
 - Presupuesto "agilelabs-dev ~10 USD": 40 PEN/mes, alertas al 50 %, 90 % y 100 %.
 - Firestore `(default)` en `nam5` (igual que prod).
 - Auth: email/contraseña habilitado.
@@ -54,6 +53,16 @@ npx firebase deploy --only firestore,functions --project dev
 ```
 
 El `predeploy` compila `@agilelabs/domain` y lo copia a `functions/domain/`.
+
+## CI → dev
+
+- El job `deploy-dev` de `.github/workflows/deploy.yml` despliega `firestore,functions` (nunca
+  hosting) a `agilelabs-dev` en PRs del mismo repositorio (los forks no reciben token OIDC) y en
+  cada push a `main`, después de que pase el job de tests. El despliegue a producción no cambia.
+- Autenticación sin clave (Workload Identity Federation): pool `github`, proveedor `github`,
+  cuenta de servicio `github-deploy@agilelabs-dev.iam.gserviceaccount.com`.
+- APIs habilitadas en dev para esto: `cloudbilling` (el despliegue de funciones comprueba que el
+  proyecto tenga facturación) y `sts` (intercambio del token OIDC de GitHub por credenciales de Google).
 
 ## Notas
 
