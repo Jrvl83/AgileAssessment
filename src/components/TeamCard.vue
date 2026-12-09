@@ -400,7 +400,7 @@ import {
 } from '../../assets/admin-render.js';
 import { exportPPT, exportAnalisisPDF } from '../../assets/admin-export.js';
 import { toast } from '../../assets/admin-toast.js';
-import { DIMS, SECTIONS, detectPatterns, getContextNote, getRec } from '../../assessment-config.js';
+import { DIMS, SECTIONS, detectPatterns, getContextNote, getRec } from '@agilelabs/domain';
 import LevelMeter from './ui/LevelMeter.vue';
 
 const IMG_MAX_COUNT = 3;

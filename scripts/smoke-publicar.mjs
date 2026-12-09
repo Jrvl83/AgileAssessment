@@ -4,8 +4,8 @@
 // Usa firebase-tools 15: el emulador de la v13 (devDependency) llama a functions.config(), que
 // lanza con firebase-functions v7 y no carga las funciones.
 // (equivale a: firebase emulators:exec --only firestore,functions,auth --project demo-assessment
-//  "node scripts/smoke-publicar.mjs"). Requiere functions/assessment-config.js
-// (node scripts/copy-assessment-config.js) y, para cargar analyzeTeamWithClaude, un
+//  "node scripts/smoke-publicar.mjs"). Requiere functions/domain/index.js
+// (node scripts/vendor-domain.mjs) y, para cargar analyzeTeamWithClaude, un
 // functions/.secret.local con ANTHROPIC_API_KEY=<cualquier valor> (ignorado en functions/.gitignore).
 // Con SMOKE_STOP_AFTER=b deja sembrado el estado tras la migración (para ver la página).
 // Desde el modelo de organizaciones (2026-12) la migración de fichas va dentro de migrarOrganizaciones

@@ -337,7 +337,7 @@ const logo = logoSvg({ size: 22, themed: true });
 import { doc, onSnapshot } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, fns } from '../firebase.js';
-import { SECTIONS, HEALTH_QUESTIONS } from '../../assessment-config.js';
+import { SECTIONS, HEALTH_QUESTIONS } from '@agilelabs/domain';
 import { teamPageView } from '../lib/team-page-state.js';
 import TeamResults from './TeamResults.vue';
 

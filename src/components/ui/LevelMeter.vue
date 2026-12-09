@@ -6,7 +6,7 @@
 
 <script setup>
 import { computed } from 'vue';
-import { LEVELS } from '../../../assessment-config.js';
+import { LEVELS } from '@agilelabs/domain';
 
 const props = defineProps({
   step: { type: Number, required: true },

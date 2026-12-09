@@ -9,9 +9,6 @@ export default defineConfig({
   plugins: [vue()],
   build: {
     outDir: 'dist',
-    commonjsOptions: {
-      include: [/assessment-config\.js$/, /assessment-scoring\.cjs$/, /legal-config\.cjs$/, /node_modules/],
-    },
     rollupOptions: {
       input: {
         equipo:     resolve(__dirname, 'equipo.html'),

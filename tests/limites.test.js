@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { SECTIONS } from '../assessment-config.js';
+import { SECTIONS } from '@agilelabs/domain';
 import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
 const { consumir, LIMITE_IP_HORA, LIMITE_FICHA_CICLO, claveIp, claveFicha } = require('../functions/lib/limites.js');

@@ -2,7 +2,7 @@
 // Consentimiento de IA y cupo mensual de análisis por organización.
 const functions = require('firebase-functions/v1');
 const { FieldValue } = require('firebase-admin/firestore');
-const { VERSION_CONSENTIMIENTO_IA, topeIAPorDefecto } = require('../legal-config.cjs');
+const { VERSION_CONSENTIMIENTO_IA, topeIAPorDefecto } = require('../domain');
 const { claveIA } = require('./limites');
 
 // null = sin tope (solo super_admin: el llamador pasa estado = null).

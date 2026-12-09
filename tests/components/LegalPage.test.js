@@ -1,7 +1,7 @@
 import { test, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
 import LegalPage from '../../src/components/LegalPage.vue';
-import legal from '../../legal-config.cjs';
+import * as legal from '@agilelabs/domain';
 
 test('terminos muestra el aviso de borrador, versión y soporte', () => {
   const w = mount(LegalPage, { props: { tipo: 'terminos' } });

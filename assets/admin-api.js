@@ -3,8 +3,8 @@ import { db, auth, fns, firebase } from '../src/firebase-compat.js';
 import { toast } from './admin-toast.js';
 import { orderCycles, needsFewConfirm } from '../src/lib/publicacion-ui.js';
 import { fechaPE } from '../src/lib/fecha.js';
-import legal from '../legal-config.cjs';
-import { SECTIONS, DIMS, LEVELS, RECS, RECS_ROLE, CROSS_PATTERNS, DIM_COLORS, HEALTH_QUESTIONS, detectPatterns, getContextNote, getLevel, getRec } from '../assessment-config.js';
+import * as legal from '@agilelabs/domain';
+import { SECTIONS, DIMS, LEVELS, RECS, RECS_ROLE, CROSS_PATTERNS, DIM_COLORS, HEALTH_QUESTIONS, detectPatterns, getContextNote, getLevel, getRec } from '@agilelabs/domain';
 
 // ── Helpers ──────────────────────────────────────────────────────
 

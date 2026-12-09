@@ -2,7 +2,7 @@ import { e } from './escape.js';
 import { state } from './admin-state.js';
 import { db } from '../src/firebase-compat.js';
 import { toast } from './admin-toast.js';
-import { DIMS } from '../assessment-config.js';
+import { DIMS } from '@agilelabs/domain';
 
 // ── Búsqueda y filtrado global de equipos ────────────────────────
 

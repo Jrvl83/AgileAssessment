@@ -5,9 +5,10 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "lint": "eslint --no-error-on-unmatched-pattern assets/ assessment-config.js tests/ apps/ packages/",
+    "lint": "eslint --no-error-on-unmatched-pattern assets/ tests/ apps/ packages/",
     "format": "prettier --write",
     "format:check": "prettier --check",
+    "pretest": "node scripts/vendor-domain.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "prepare": "simple-git-hooks",
@@ -26,7 +27,6 @@
   "lint-staged": {
     "assets/**/*.js": "eslint",
     "tests/**/*.js": "eslint",
-    "assessment-config.js": "eslint",
     "{apps,packages}/**/*.{ts,tsx}": "eslint",
     "*.{json,yml,yaml}": "prettier --check"
   },

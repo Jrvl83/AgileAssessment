@@ -9,7 +9,7 @@ vi.mock('../../src/firebase-compat.js', () => ({
   firebase: {},
 }));
 
-import legal from '../../legal-config.cjs';
+import * as legal from '@agilelabs/domain';
 import ConsentimientoIAModal from '../../src/components/ConsentimientoIAModal.vue';
 import { state } from '../../assets/admin-state.js';
 import { saveAiEnabled, aceptarConsentimientoIA } from '../../assets/admin-api.js';

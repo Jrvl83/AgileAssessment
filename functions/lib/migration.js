@@ -3,7 +3,7 @@
 
 /**
  * Recalcula puntajes por dimensión normalizados a DIMS.max.
- * Duplica la lógica de src/lib/assessment-scoring.js#calcResults porque las Cloud Functions
+ * Duplica la lógica de packages/domain (calcResults)#calcResults porque las Cloud Functions
  * (CommonJS, desplegadas aparte) no pueden importar ese módulo ESM.
  */
 function recalcDims(answers, { sections, dims, overrides = {}, nonSoftware = false }) {

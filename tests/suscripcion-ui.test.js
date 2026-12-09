@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createRequire } from 'node:module';
-import * as ui from '../src/lib/suscripcion-ui.js';
+import * as ui from '@agilelabs/domain';
 
 const require = createRequire(import.meta.url);
 const srv = require('../functions/lib/suscripcion.js');

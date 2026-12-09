@@ -196,7 +196,7 @@ import {
 } from '../../assets/admin-api.js';
 import { showCloseCycleModal } from '../../assets/admin-render.js';
 import { exportPDF, exportSummary, exportRaw } from '../../assets/admin-export.js';
-import { DIMS, getLevel } from '../../assessment-config.js';
+import { DIMS, getLevel } from '@agilelabs/domain';
 import TeamCard from './TeamCard.vue';
 import LevelMeter from './ui/LevelMeter.vue';
 import { chartColors, lineScales, radarScale, seriesStyle, shortDimLabel, useThemedChart, MAX_SERIES, chartAnimation } from '../composables/chartTheme.js';

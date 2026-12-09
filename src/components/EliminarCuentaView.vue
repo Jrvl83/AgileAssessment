@@ -40,7 +40,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { solicitarEliminacionCuenta } from '../../assets/admin-api.js';
-import legal from '../../legal-config.cjs';
+import * as legal from '@agilelabs/domain';
 
 const EMAIL_SOPORTE = legal.EMAIL_SOPORTE;
 const password = ref('');

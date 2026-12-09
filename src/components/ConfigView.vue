@@ -204,7 +204,7 @@ import {
   toggleQuestionDisabled, saveQuestionText, restoreQuestionText,
   addCustomQuestion, removeCustomQuestion, saveCustomQuestionField,
 } from '../../assets/admin-api.js';
-import { SECTIONS } from '../../assessment-config.js';
+import { SECTIONS } from '@agilelabs/domain';
 
 const ANON_MODES = [
   { key: 'full',    label: 'Anónimo total',  desc: 'Solo se guarda el rol. El campo nombre no aparece en el formulario.' },

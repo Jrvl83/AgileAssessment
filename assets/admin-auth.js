@@ -3,8 +3,8 @@ import { state, setState } from './admin-state.js';
 import { fetchAllData, fetchUsers } from './admin-api.js';
 import { asegurarClaims } from '../src/lib/sesion.js';
 import { asegurarVerificacion } from '../src/lib/verificacion.js';
-import { estadoEfectivo, esEscribible } from '../src/lib/suscripcion-ui.js';
-import legal from '../legal-config.cjs';
+import { estadoEfectivo, esEscribible } from '@agilelabs/domain';
+import * as legal from '@agilelabs/domain';
 
 // Datos del registro en curso: viven solo en memoria hasta que initAuth llama a completarRegistro.
 let pendiente = null;

@@ -21,9 +21,9 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      # Los tests de functions/lib cargan assessment-config (copia generada) y firebase-functions.
+      # Los tests de functions/lib cargan functions/domain (generado por vendor-domain) y firebase-functions.
       - name: Prepare functions for tests
-        run: node scripts/copy-assessment-config.js && cd functions && npm ci
+        run: node scripts/vendor-domain.mjs && cd functions && npm ci
 
       - name: Lint (sintaxis JS)
         run: npm run lint

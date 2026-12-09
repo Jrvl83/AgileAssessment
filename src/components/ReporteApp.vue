@@ -102,7 +102,7 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { applyAccent, BRAND_NAME, MADE_WITH, logoSvg } from '../../shared/brand.js';
-import { getLevel } from '../../assessment-config.js';
+import { getLevel } from '@agilelabs/domain';
 import LevelMeter from './ui/LevelMeter.vue';
 import LevelChip from './ui/LevelChip.vue';
 

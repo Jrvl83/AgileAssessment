@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { BRAND_NAME, logoSvg } from '../../shared/brand.js';
-import legal from '../../legal-config.cjs';
+import * as legal from '@agilelabs/domain';
 
 const props = defineProps({
   tipo: { type: String, required: true, validator: (v) => ['terminos', 'privacidad'].includes(v) },

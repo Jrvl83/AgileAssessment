@@ -132,7 +132,7 @@ import { computed } from 'vue';
 import { state } from '../../assets/admin-state.js';
 import { addPlan, updatePlanStatus, deletePlan } from '../../assets/admin-api.js';
 import { exportPlanPDF } from '../../assets/admin-export.js';
-import { DIMS } from '../../assessment-config.js';
+import { DIMS } from '@agilelabs/domain';
 
 const PLAN_STATE = {
   pendiente:  { label: 'Pendiente',  color: 'var(--al-on-action-soft)', bg: 'var(--al-action-soft)' },

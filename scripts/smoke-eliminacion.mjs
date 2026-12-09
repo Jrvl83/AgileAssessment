@@ -1,7 +1,7 @@
 // Smoke test de eliminación de cuenta + purga contra los emuladores (Firestore + Functions + Auth).
 //   npm run smoke:eliminacion
-// Igual que smoke-organizaciones.mjs: firebase-tools 15, functions/assessment-config.js
-// (node scripts/copy-assessment-config.js) y functions/.secret.local con ANTHROPIC_API_KEY=<cualquier valor>.
+// Igual que smoke-organizaciones.mjs: firebase-tools 15, functions/domain/index.js
+// (node scripts/vendor-domain.mjs) y functions/.secret.local con ANTHROPIC_API_KEY=<cualquier valor>.
 //
 // purgarCuentasEliminadas es una función programada (pubsub) y el emulador no la dispara: el smoke
 // llama a la misma lógica (functions/lib/purga.js) con el Admin SDK apuntando a los emuladores.
