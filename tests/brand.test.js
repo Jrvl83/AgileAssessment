@@ -1,5 +1,5 @@
 import { BRAND_NAME, MADE_WITH, logoSvg, resolveAccent, accentFor } from '../shared/brand.js';
-import { contrast } from '../shared/color.js';
+import { contrast } from '@agilelabs/tokens';
 
 describe('marca', () => {
   test('nombre y pie', () => {

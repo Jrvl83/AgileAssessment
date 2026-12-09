@@ -58,7 +58,7 @@ function aggregateResponses(responses, dims) {
 // `snapshot` (el agregado de aggregateResponses). Solo las entradas sin snapshot se calculan
 // con las respuestas actuales.
 function buildPublication({ cycles, responses, publicaciones, dims }) {
-  const useDims = dims || require('../assessment-config').DIMS;
+  const useDims = dims || require('../domain').DIMS;
   const pubs = publicaciones || {};
   const rows = [];
   orderCycles(cycles).forEach((c) => {
@@ -88,7 +88,7 @@ function buildPublication({ cycles, responses, publicaciones, dims }) {
 
 // Agregado de un ciclo para congelarlo en publicaciones[cicloId].snapshot (null si no hay respuestas).
 function snapshotForCycle(cycles, responses, cicloId, dims) {
-  const useDims = dims || require('../assessment-config').DIMS;
+  const useDims = dims || require('../domain').DIMS;
   const cycle = cycles.find((c) => c.id === cicloId);
   if (!cycle) return null;
   return aggregateResponses(responsesForCycle(responses, cycle), useDims);
@@ -157,7 +157,7 @@ function buildEncuesta({ cycles, workspace, config, teamActive, org, nowMs }) {
 // Ciclos cerrados con respuestas que la migración marca como publicados. `exclude` deja fuera
 // ciclos que no deben auto-publicarse (p. ej. el que se acaba de cerrar).
 function migrationPublicaciones(cycles, responses, { dims, exclude = [] } = {}) {
-  const useDims = dims || require('../assessment-config').DIMS;
+  const useDims = dims || require('../domain').DIMS;
   const skip = new Set(exclude);
   const out = {};
   cycles.forEach((c) => {

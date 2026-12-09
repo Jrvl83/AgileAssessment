@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const { responsePatch, analysisPatch, webhookPatch, planPatch, orgPatch, orgParaUsuario, workspaceCleanPatch } = require('../functions/lib/migration.js');
-const { SECTIONS, DIMS } = require('../assessment-config.js');
+const { SECTIONS, DIMS } = require('../functions/domain');
 
 const cfg = { sections: SECTIONS, dims: DIMS, overrides: {} };
 

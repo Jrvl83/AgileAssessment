@@ -1,5 +1,5 @@
 import { vi, test, expect, beforeEach, beforeAll, describe } from 'vitest';
-import legal from '../legal-config.cjs';
+import * as legal from '@agilelabs/domain';
 
 let authCb;
 const auth = {

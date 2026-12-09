@@ -1,5 +1,5 @@
-import { getLevel, getRec, detectPatterns, getContextNote, LEVELS, DIMS, DIM_COLORS } from '../assessment-config.js';
-import { levels, series } from '../shared/tokens.js';
+import { getLevel, getRec, detectPatterns, getContextNote, LEVELS, DIMS, DIM_COLORS } from '@agilelabs/domain';
+import { levels, series } from '@agilelabs/tokens';
 
 // ── getLevel ──────────────────────────────────────────────────────
 

@@ -1,5 +1,3 @@
 node_modules/
-assessment-config.js
+domain/
 .secret.local
-assessment-scoring.cjs
-legal-config.cjs

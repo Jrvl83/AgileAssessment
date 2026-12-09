@@ -4,7 +4,7 @@
   },
   "functions": {
     "source": "functions",
-    "predeploy": ["node scripts/copy-assessment-config.js"]
+    "predeploy": ["node scripts/vendor-domain.mjs"]
   },
   "hosting": {
     "site": "agile-assessment-5a117",

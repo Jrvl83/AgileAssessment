@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const P = require('../functions/lib/publicacion.js');
-const { DIMS } = require('../assessment-config.js');
+const { DIMS } = require('../functions/domain');
 
 const resp = (extra) => ({ scoreTotalPct: 60, scoreEventos: 6, ...extra });
 

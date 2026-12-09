@@ -1,7 +1,7 @@
 // Smoke test de organizaciones + estado de suscripción contra los emuladores (Firestore + Functions + Auth).
 //   npm run smoke:organizaciones
-// Igual que smoke-publicar.mjs: firebase-tools 15, functions/assessment-config.js
-// (node scripts/copy-assessment-config.js) y functions/.secret.local con ANTHROPIC_API_KEY=<cualquier valor>.
+// Igual que smoke-publicar.mjs: firebase-tools 15, functions/domain/index.js
+// (node scripts/vendor-domain.mjs) y functions/.secret.local con ANTHROPIC_API_KEY=<cualquier valor>.
 //
 // Las lecturas/escrituras "como coach" o anónimas van por la API REST del emulador de Firestore con el
 // ID token del usuario (o sin él), así que las REGLAS se aplican. La siembra y las comprobaciones

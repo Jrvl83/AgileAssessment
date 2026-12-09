@@ -5,9 +5,10 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "lint": "eslint assets/ assessment-config.js tests/",
+    "lint": "eslint assets/ tests/ apps/ packages/",
     "format": "prettier --write",
     "format:check": "prettier --check",
+    "pretest": "node scripts/vendor-domain.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "prepare": "simple-git-hooks",
@@ -16,7 +17,9 @@
     "smoke:organizaciones": "npx -y firebase-tools@15 emulators:exec --only firestore,functions,auth --project demo-assessment \"node scripts/smoke-organizaciones.mjs\"",
     "smoke:registro": "npx -y firebase-tools@15 emulators:exec --only firestore,functions,auth --project demo-assessment \"node scripts/smoke-registro.mjs\"",
     "smoke:eliminacion": "npx -y firebase-tools@15 emulators:exec --only firestore,functions,auth --project demo-assessment \"node scripts/smoke-eliminacion.mjs\"",
-    "tokens": "node scripts/build-tokens.mjs"
+    "tokens": "tsx scripts/build-tokens.mts",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test:all": "npm test && npm run test --workspaces --if-present"
   },
   "simple-git-hooks": {
     "pre-commit": "npx lint-staged"
@@ -24,19 +27,25 @@
   "lint-staged": {
     "assets/**/*.js": "eslint",
     "tests/**/*.js": "eslint",
-    "assessment-config.js": "eslint",
+    "{apps,packages}/**/*.{ts,tsx}": "eslint",
     "*.{json,yml,yaml}": "prettier --check"
   },
   "devDependencies": {
+    "@eslint/js": "^9.0.0",
     "@firebase/rules-unit-testing": "^6.0.0",
+    "@react-native/jest-preset": "^0.88.2",
     "@vitejs/plugin-vue": "^6.0.6",
     "@vue/test-utils": "^2.4.10",
-    "eslint": "^8.57.1",
+    "eslint": "^9.0.0",
     "firebase-tools": "^13.0.0",
+    "globals": "^15.0.0",
     "happy-dom": "^20.9.0",
     "lint-staged": "16.4.0",
     "prettier": "3.8.3",
     "simple-git-hooks": "2.13.1",
+    "tsx": "^4.0.0",
+    "typescript": "^5.6.0",
+    "typescript-eslint": "^8.0.0",
     "vite": "^5.4.21",
     "vite-plugin-static-copy": "^4.1.0",
     "vitest": "^2.0.0"
@@ -51,5 +60,9 @@
     "pptxgenjs": "^3.12.0",
     "qrcode": "^1.5.4",
     "vue": "^3.5.33"
-  }
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ]
 }

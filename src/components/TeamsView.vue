@@ -183,7 +183,7 @@
 <script setup>
 import { computed } from 'vue';
 import { resolveAccent } from '../../shared/brand.js';
-import { color as tokenColor } from '../../shared/tokens.js';
+import { color as tokenColor } from '@agilelabs/tokens';
 import { state } from '../../assets/admin-state.js';
 import {
   addTeam, deleteTeam, toggleActive, saveTeamCategory,

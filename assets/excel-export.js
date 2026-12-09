@@ -1,6 +1,6 @@
 // Export a Excel (.xlsx) con formato. Se carga bajo demanda desde admin-export.js.
 import ExcelJS from 'exceljs';
-import { color } from '../shared/tokens.js';
+import { color } from '@agilelabs/tokens';
 
 const argb = (hex) => 'FF' + hex.replace('#', '').toUpperCase();
 

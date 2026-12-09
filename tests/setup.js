@@ -1,4 +1,4 @@
-import { DIMS, getLevel, COACHING_QUESTIONS } from '../assessment-config.js';
+import { DIMS, getLevel, COACHING_QUESTIONS } from '@agilelabs/domain';
 import { state } from '../assets/admin-state.js';
 
 // Exponer variables de config como globales de Node

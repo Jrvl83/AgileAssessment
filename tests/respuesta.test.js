@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { SECTIONS, HEALTH_QUESTIONS } from '../assessment-config.js';
+import { SECTIONS, HEALTH_QUESTIONS } from '@agilelabs/domain';
 import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
 const { validarYConstruir, RespuestaInvalida } = require('../functions/lib/respuesta.js');

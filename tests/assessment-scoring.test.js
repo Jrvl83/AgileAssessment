@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { SECTIONS, DIMS } from '../assessment-config.js';
-import { calcResults, buildResponseDoc } from '../src/lib/assessment-scoring.js';
+import { SECTIONS, DIMS } from '@agilelabs/domain';
+import { calcResults, buildResponseDoc } from '@agilelabs/domain';
 
 function allAnswers(value) {
   const a = {};

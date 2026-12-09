@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils';
 import LevelMeter from '../../src/components/ui/LevelMeter.vue';
 import LevelChip from '../../src/components/ui/LevelChip.vue';
-import { getLevel } from '../../assessment-config.js';
+import { getLevel } from '@agilelabs/domain';
 
 describe('LevelMeter', () => {
   test('step 3 → 3 segmentos de nivel y 1 vacío', () => {

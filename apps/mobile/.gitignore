@@ -1,0 +1,6 @@
+.expo/
+expo-env.d.ts
+
+# Proyectos nativos generados por prebuild
+/android/
+/ios/

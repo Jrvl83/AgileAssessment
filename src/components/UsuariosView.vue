@@ -97,7 +97,7 @@ import { state } from '../../assets/admin-state.js';
 import { createUser, cambiarEstadoSuscripcion, restaurarCuenta, deleteUser, resendInvite } from '../../assets/admin-api.js';
 import { fns } from '../firebase-compat.js';
 import { toast } from '../../assets/admin-toast.js';
-import { estadoEfectivo } from '../lib/suscripcion-ui.js';
+import { estadoEfectivo } from '@agilelabs/domain';
 import { fechaPE } from '../lib/fecha.js';
 
 const ETIQUETAS = { activa: 'Activa', prueba: 'Prueba', vencida: 'Vencida', suspendida: 'Suspendida' };

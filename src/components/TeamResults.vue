@@ -93,7 +93,7 @@ import { ref, reactive, computed } from 'vue';
 import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../firebase.js';
 import { useRadarChart } from '../composables/useRadarChart.js';
-import { getLevel } from '../../assessment-config.js';
+import { getLevel } from '@agilelabs/domain';
 import LevelMeter from './ui/LevelMeter.vue';
 import LevelChip from './ui/LevelChip.vue';
 

@@ -32,7 +32,7 @@ const files = [
   ...walk(join(ROOT, 'src'), ['.vue', '.js']),
   ...walk(join(ROOT, 'assets'), ['.js', '.css']),
   ...readdirSync(ROOT).filter((n) => n.endsWith('.html')).map((n) => join(ROOT, n)),
-  join(ROOT, 'assessment-config.js'),
+  ...walk(join(ROOT, 'packages/domain/src'), ['.ts']),
 ];
 
 test.each(files.map((f) => [relative(ROOT, f).split('\\').join('/'), f]))('%s sin paleta ni marca anteriores', (rel, f) => {

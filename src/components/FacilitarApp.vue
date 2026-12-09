@@ -253,7 +253,7 @@ import { signInWithEmailAndPassword, onAuthStateChanged, signOut } from 'firebas
 import { httpsCallable } from 'firebase/functions';
 import { db, auth, fns } from '../firebase.js';
 import { asegurarClaims } from '../lib/sesion.js';
-import { SECTIONS, DIMS, COACHING_QUESTIONS, getLevel } from '../../assessment-config.js';
+import { SECTIONS, DIMS, COACHING_QUESTIONS, getLevel } from '@agilelabs/domain';
 
 // ── State ──────────────────────────────────────────────────────────────
 const screen = ref('loading');

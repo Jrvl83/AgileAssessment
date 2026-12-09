@@ -1,0 +1,17 @@
+{
+  "name": "@agilelabs/domain",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "tsup && vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "tsup"
+  },
+  "devDependencies": {
+    "tsup": "^8.5.0"
+  }
+}

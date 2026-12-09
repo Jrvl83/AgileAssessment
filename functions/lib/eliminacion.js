@@ -2,7 +2,7 @@
 // Eliminación de cuenta con gracia de 30 días: reutiliza el estado 'suspendida'.
 const { FieldValue } = require('firebase-admin/firestore');
 const { estadoEfectivo } = require('./suscripcion');
-const { DIAS_GRACIA, REAUTH_MAX_SEG, diasEnMs } = require('../legal-config.cjs');
+const { DIAS_GRACIA, REAUTH_MAX_SEG, diasEnMs } = require('../domain');
 
 const validId = (v) => typeof v === 'string' && v.length > 0 && v.length <= 128;
 

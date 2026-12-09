@@ -1,7 +1,7 @@
 // Smoke test del registro propio (completarRegistro) contra los emuladores (Auth + Firestore + Functions).
 //   npm run smoke:registro
-// Requisitos como smoke-organizaciones.mjs: firebase-tools 15 y functions/legal-config.cjs
-// (node scripts/copy-assessment-config.js).
+// Requisitos como smoke-organizaciones.mjs: firebase-tools 15 y functions/domain/index.js
+// (node scripts/vendor-domain.mjs).
 //
 // App Check: completarRegistro tiene enforceAppCheck. El emulador de Functions decodifica el token sin
 // verificar la firma, así que se manda un JWT sin firmar (ver smoke-organizaciones.mjs).
@@ -9,7 +9,7 @@ import { createRequire } from 'module';
 
 const require = createRequire(new URL('../functions/package.json', import.meta.url));
 const admin = require('firebase-admin');
-const legal = require('../legal-config.cjs');
+const legal = require('../functions/domain');
 
 const PROJECT = process.env.GCLOUD_PROJECT || 'demo-assessment';
 const FS_HOST = process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080';

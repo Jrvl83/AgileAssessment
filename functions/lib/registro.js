@@ -4,7 +4,7 @@ const { FieldValue } = require('firebase-admin/firestore');
 const { crearOrganizacion } = require('./org');
 const {
   VERSION_TERMINOS, VERSION_PRIVACIDAD, DIAS_PRUEBA, diasEnMs, legalesVigentes,
-} = require('../legal-config.cjs');
+} = require('../domain');
 
 const validId = (v) => typeof v === 'string' && v.length > 0 && v.length <= 128;
 

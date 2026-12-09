@@ -28,7 +28,7 @@ async function writeAudit({ accion, realizadoPor, detalles, severity }) {
   }
 }
 
-const { DIMS: DIMS_CFG, SECTIONS: SECTIONS_CFG } = require('./assessment-config');
+const { DIMS: DIMS_CFG, SECTIONS: SECTIONS_CFG } = require('./domain');
 
 const { getLevel } = require('./lib/publicacion');
 const { claimsPara, crearOrganizacion, contextoOrg, assertTeamInOrg, sincronizarAccesoMiembros } = require('./lib/org'); // eslint-disable-line no-unused-vars
@@ -37,7 +37,7 @@ const ia = require('./lib/ia');
 const eliminacionLib = require('./lib/eliminacion');
 const purga = require('./lib/purga');
 const { orgEnEliminacion } = purga;
-const { VERSION_CONSENTIMIENTO_IA } = require('./legal-config.cjs');
+const { VERSION_CONSENTIMIENTO_IA } = require('./domain');
 
 // ── Guard: verifica que el llamador sea super_admin ───────────────
 async function assertSuperAdmin(context) {

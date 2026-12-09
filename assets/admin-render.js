@@ -6,7 +6,7 @@ import { fns } from '../src/firebase-compat.js';
 import {
   SECTIONS, DIMS, LEVELS, RECS, RECS_ROLE, CROSS_PATTERNS, DIM_COLORS,
   COACHING_QUESTIONS, HEALTH_QUESTIONS, detectPatterns, getContextNote, getLevel, getRec,
-} from '../assessment-config.js';
+} from '@agilelabs/domain';
 import {
   calcDispersion, isPolarized, detectRoleGaps, groupCommentsBySection, detectCommentRisk,
   calcMomentum, computeGlobalDimAverages, getMajorityRole, getTeamFilteredStats,

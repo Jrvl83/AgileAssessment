@@ -1,8 +1,8 @@
 'use strict';
 // Validación y construcción server-side del documento de `respuestas` (usado por enviarRespuesta).
 // El puntaje, el nivel, teamHealthScore y flaggedFast se calculan siempre aquí.
-const { SECTIONS, HEALTH_QUESTIONS, getLevel } = require('../assessment-config');
-const { calcResults, buildResponseDoc } = require('../assessment-scoring.cjs');
+const { SECTIONS, HEALTH_QUESTIONS, getLevel } = require('../domain');
+const { calcResults, buildResponseDoc } = require('../domain');
 
 const ROLES = ['Product Owner', 'Dev Team', 'Scrum Master', 'Otro'];
 const MAX_STR = 200;

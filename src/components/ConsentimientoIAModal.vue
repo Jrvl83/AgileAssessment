@@ -23,7 +23,7 @@
 
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue';
-import legal from '../../legal-config.cjs';
+import * as legal from '@agilelabs/domain';
 
 const emit = defineEmits(['aceptar', 'cancelar']);
 const version = legal.VERSION_CONSENTIMIENTO_IA;

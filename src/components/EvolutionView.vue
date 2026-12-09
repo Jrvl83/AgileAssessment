@@ -196,7 +196,7 @@ import { chartColors, chartFont, lineScales, seriesStyle, useThemedChart, chartA
 import { state } from '../../assets/admin-state.js';
 import { getEvolutionData, getMajorityRole } from '../../assets/admin-api.js';
 import { prefillPlan } from '../../assets/admin-render.js';
-import { DIMS, SECTIONS, getRec } from '../../assessment-config.js';
+import { DIMS, SECTIONS, getRec } from '@agilelabs/domain';
 import LevelMeter from './ui/LevelMeter.vue';
 
 const ROLES = ['Todos', 'Product Owner', 'Dev Team', 'Scrum Master'];
