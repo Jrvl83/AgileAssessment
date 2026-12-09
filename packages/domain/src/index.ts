@@ -3,3 +3,4 @@ export * from './cuestionario';
 export * from './puntaje';
 export * from './legal';
 export * from './suscripcion';
+export * from './sesion';
