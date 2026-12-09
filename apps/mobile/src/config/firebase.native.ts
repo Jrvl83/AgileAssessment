@@ -16,7 +16,7 @@ import { getFirestore } from 'firebase/firestore';
 import { getFunctions } from 'firebase/functions';
 import { configEntorno } from './env';
 import { expiracionJwtMs } from './jwt';
-import { REGION_FUNCIONES, type ObtenerFirebase, type ServiciosFirebase } from './tipos';
+import { ErrorConfiguracion, REGION_FUNCIONES, type ObtenerFirebase, type ServiciosFirebase } from './tipos';
 
 let servicios: ServiciosFirebase | undefined;
 
@@ -24,7 +24,7 @@ export const obtenerFirebase: ObtenerFirebase = () => {
   if (servicios) return servicios;
   const cfg = configEntorno();
   if (!cfg.nativoDisponible) {
-    throw new Error(
+    throw new ErrorConfiguracion(
       'APP_ENV=production en nativo aún no está soportado: faltan las apps Android/iOS de producción en Firebase (TODO 4.5).'
     );
   }

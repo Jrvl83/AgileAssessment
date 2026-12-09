@@ -35,6 +35,11 @@ describe('aErrorApp', () => {
     }
   );
 
+  it('callable sin red (fetch fallido: forma real del SDK, internal/"internal") → sin-red', () => {
+    // Observado con firebase 12.12.1: status 0 → FunctionsError('internal', 'internal').
+    expect(aErrorApp(fb('functions/internal', 'internal')).codigo).toBe('sin-red');
+  });
+
   it('functions/failed-precondition con mensaje → precondicion con el mensaje del servidor', () => {
     const e = aErrorApp(
       fb('functions/failed-precondition', 'Tu cuenta se está actualizando, vuelve a intentarlo en unos minutos.')

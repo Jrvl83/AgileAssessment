@@ -55,6 +55,8 @@ async function traducir<T>(f: () => Promise<T>): Promise<T> {
   try {
     return await f();
   } catch (e) {
+    // Un error de configuración (p. ej. entorno no soportado) debe verse tal cual, no como "Algo salió mal".
+    if (e instanceof Error && e.name === 'ErrorConfiguracion') throw e;
     throw aErrorApp(e);
   }
 }

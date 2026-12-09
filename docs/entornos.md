@@ -79,8 +79,12 @@ En web, App Check del SDK JS con `ReCaptchaEnterpriseProvider`.
   `apps/mobile/.env.example`.
 - `production`: el código ya elige Play Integrity / App Attest (con DeviceCheck de respaldo), pero
   las apps nativas de producción no están registradas: un build nativo con `APP_ENV=production`
-  falla en prebuild (sin `googleServicesFile`) y, si llegara a correr, `obtenerFirebase()` lanza un
-  error explícito (TODO 4.5).
+  debería fallar en prebuild (el plugin de `@react-native-firebase/app` lanza si falta
+  `googleServicesFile`; visto en su código, no ejecutado) y, si llegara a correr, `obtenerFirebase()`
+  lanza `ErrorConfiguracion`, que la capa de datos propaga sin traducir (TODO 4.5).
+- EAS: `.env.local` no viaja a EAS. Los builds que incrustan el JS (p. ej. `preview`) necesitan
+  `EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN_ANDROID` como variable de entorno de EAS; si falta, el proveedor
+  de depuración genera un token no registrado y `completarRegistro` se rechaza.
 - Archivos nativos de dev (públicos, no secretos): `apps/mobile/firebase/google-services.dev.json`
   y `GoogleService-Info.dev.plist`, obtenidos con `firebase apps:sdkconfig`.
 
@@ -95,6 +99,8 @@ lo que ya era necesario.
 - Android (emulador, build local `npx expo run:android`): login → `completarRegistro` y
   `sincronizarSesion` OK; tras `am force-stop` y reabrir, el usuario sigue autenticado y
   `completarRegistro` vuelve a pasar.
+- Sin red, el SDK JS de Functions lanza `functions/internal` con mensaje `internal` (status 0):
+  `aErrorApp` lo trata como `sin-red` (los errores internos del servidor traen "Error interno.").
 - Sin token de App Check, el servidor responde `functions/unauthenticated` con mensaje
   `Unauthenticated` (los handlers usan `No autenticado.`): así distingue `aErrorApp` el caso
   `app-check`.

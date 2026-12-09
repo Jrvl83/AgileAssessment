@@ -13,3 +13,11 @@ export type ObtenerFirebase = () => ServiciosFirebase;
 
 // Región de las Cloud Functions (Gen1).
 export const REGION_FUNCIONES = 'us-central1';
+
+// Error de configuración del entorno: la capa de datos lo propaga sin traducirlo.
+export class ErrorConfiguracion extends Error {
+  constructor(mensaje: string) {
+    super(mensaje);
+    this.name = 'ErrorConfiguracion';
+  }
+}

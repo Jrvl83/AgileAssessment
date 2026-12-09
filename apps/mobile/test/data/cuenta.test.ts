@@ -190,3 +190,14 @@ describe('cuenta.leerSesion', () => {
     });
   });
 });
+
+describe('errores de configuración', () => {
+  it('no se traducen a ErrorApp: se propagan tal cual para fallar de forma visible', async () => {
+    const p = puertoDoble();
+    const errorConfig = Object.assign(new Error('APP_ENV=production en nativo aún no está soportado'), {
+      name: 'ErrorConfiguracion',
+    });
+    p.iniciarSesion.mockRejectedValue(errorConfig);
+    await expect(crearCuenta(p).login('a@x.com', 'p')).rejects.toBe(errorConfig);
+  });
+});

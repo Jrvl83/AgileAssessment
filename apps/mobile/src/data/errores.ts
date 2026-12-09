@@ -80,6 +80,9 @@ export function aErrorApp(e: unknown): ErrorApp {
   if (!code.startsWith('auth/')) {
     const c = codigoCallable(code);
     if (c === 'unavailable' || c === 'deadline-exceeded') return new ErrorApp('sin-red', MENSAJES.sinRed);
+    // Sin red el SDK JS de Functions no recibe respuesta (status 0) y lanza internal/'internal';
+    // los errores internos del servidor traen su propio mensaje ('Error interno.').
+    if (c === 'internal' && message === 'internal') return new ErrorApp('sin-red', MENSAJES.sinRed);
     if (c === 'failed-precondition' && message) return new ErrorApp('precondicion', message);
     if (c === 'unauthenticated') {
       return message === MENSAJE_APP_CHECK_SERVIDOR
