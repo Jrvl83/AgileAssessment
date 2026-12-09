@@ -24,6 +24,7 @@ const googleServicesIos = esProduccion ? undefined : './firebase/GoogleService-I
 const config: ExpoConfig = {
   name: esProduccion ? 'AgileLabs' : 'AgileLabs (dev)',
   slug: 'agilelabs',
+  owner: 'jovalabs',
   version: '0.1.0',
   scheme: 'agilelabs',
   orientation: 'portrait',
@@ -40,7 +41,7 @@ const config: ExpoConfig = {
     ['expo-build-properties', { ios: { useFrameworks: 'static' } }],
   ],
   experiments: { typedRoutes: true },
-  extra: { APP_ENV },
+  extra: { APP_ENV, eas: { projectId: 'a0f650f5-6d38-43ac-9192-608aec46043f' } },
 };
 
 export default config;

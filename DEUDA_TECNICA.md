@@ -3,7 +3,7 @@
 Backlog vivo de hallazgos de auditorías tácticas. Complementa a `PLAN_ARQUITECTURA.md` (plan estratégico: Vue 3, paginación, auditoría). Acá van los ítems chicos que surgen de revisiones de código, pair-reviews, bugs de producción y auditorías de buenas prácticas.
 
 **Última auditoría:** 2026-04-23 (buenas prácticas previas a refactor Vue 3).  
-**Última actualización:** 2026-12-03 — Proyecto 2b: registro propio y borrado de cuenta (D14).
+**Última actualización:** 2026-12-09 — Proyecto 4.1: pendientes de las apps Expo para 4.5 (D15).
 
 ---
 
@@ -78,6 +78,18 @@ Registro propio, verificación de email, consentimiento/tope de IA y borrado de 
 - `LegalPage` de privacidad escribe "30 días" a mano (no usa `DIAS_GRACIA`).
 
 **Esfuerzo:** S cada uno, salvo M-4/M-5 (M).
+
+---
+
+### D15 — Apps Expo (4.1) — pendientes para 4.5 (2026-12-09)
+
+- **App Check real en móvil:** sustituir los tokens de depuración por Play Integrity (Android) y App Attest (iOS); requiere cuentas de Google Play y Apple Developer.
+- **Identificador definitivo de la app:** hoy provisional (`com.agilelabs.app` / `com.agilelabs.app.dev`).
+- **Builds iOS:** sin cuenta de Apple Developer no se ha compilado ni probado iOS.
+- **Apps nativas de producción:** registrarlas en Firebase (`agile-assessment-5a117`) y añadir sus `google-services.json` / `GoogleService-Info.plist`; hasta entonces el build nativo `production` falla en prebuild.
+- **Propietario de EAS:** hoy la cuenta personal `jovalabs`; valorar moverlo a una organización/equipo.
+
+**Esfuerzo:** M en conjunto.
 
 ---
 

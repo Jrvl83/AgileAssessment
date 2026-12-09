@@ -130,3 +130,17 @@ Solución: instalar CMake 3.31.6 (`sdkmanager "cmake;3.31.6"`, ninja 1.12) y añ
 `apps/mobile/android/local.properties` (generado, se pierde con `prebuild --clean`):
 `cmake.dir=C\:/Users/<usuario>/AppData/Local/Android/Sdk/cmake/3.31.6`. Windows necesita
 `LongPathsEnabled=1`. En EAS (Linux) no aplica.
+
+## EAS (builds de la app Expo)
+
+- Cuenta Expo `jovalabs`; proyecto `@jovalabs/agilelabs`, projectId
+  `a0f650f5-6d38-43ac-9192-608aec46043f` (en `apps/mobile/app.config.ts`: `owner` y `extra.eas`).
+- Perfiles en `apps/mobile/eas.json` (cada uno fija `APP_ENV` y `EXPO_PUBLIC_APP_ENV` iguales):
+  - `development`: dev client, APK interno, entorno EAS `development`, apunta a `agilelabs-dev`.
+  - `preview`: APK interno independiente, entorno EAS `preview`, apunta a `agilelabs-dev`
+    (el que se instala en el teléfono para verificar).
+  - `production`: entorno EAS `production`, tienda (sin distribución interna). Hoy el build nativo
+    falla en prebuild a propósito (faltan archivos `google-services` de producción; 4.5).
+- Variable de EAS `EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN_ANDROID`: visibilidad *sensitive*, existe solo
+  en los entornos EAS `development` y `preview`, nunca en `production`. El valor no se guarda en
+  ningún archivo del repositorio.
