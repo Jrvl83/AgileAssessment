@@ -27,6 +27,9 @@ function envolver(u: User): UsuarioAuth {
     get email() {
       return u.email;
     },
+    get displayName() {
+      return u.displayName;
+    },
     get emailVerified() {
       return u.emailVerified;
     },

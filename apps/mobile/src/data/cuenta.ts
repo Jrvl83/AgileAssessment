@@ -17,6 +17,8 @@ export const MENSAJE_RECUPERACION = 'Si existe una cuenta con ese email, te envi
 export interface UsuarioAuth {
   uid: string;
   email: string | null;
+  // Nombre del perfil de Auth (si lo tiene): se sugiere en "Completar registro".
+  displayName?: string | null;
   emailVerified: boolean;
   getIdTokenResult(forzar?: boolean): Promise<{ claims: ClaimsSesion }>;
   getIdToken(forzar?: boolean): Promise<string>;

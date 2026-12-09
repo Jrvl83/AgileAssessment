@@ -9,3 +9,5 @@ export { Campo } from './Campo';
 export { Tarjeta } from './Tarjeta';
 export { Aviso } from './Aviso';
 export type { TipoAviso } from './Aviso';
+export { Casilla } from './Casilla';
+export { Enlace } from './Enlace';

@@ -1,24 +1,15 @@
 import { Inter_400Regular, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import { SpaceGrotesk_700Bold } from '@expo-google-fonts/space-grotesk';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { TemaProvider, useTema } from '../src/ui';
+import { cuenta } from '../src/data';
+import { NavegacionProtegida } from '../src/features/cuenta/NavegacionProtegida';
+import { SesionProvider } from '../src/features/cuenta/SesionProvider';
+import { TemaProvider } from '../src/ui';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
-
-function Navegacion() {
-  const { esquema, c } = useTema();
-  return (
-    <>
-      <StatusBar style={esquema === 'dark' ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.paper } }} />
-    </>
-  );
-}
 
 export default function RootLayout() {
   const [fuentesListas, errorFuentes] = useFonts({ Inter_400Regular, Inter_600SemiBold, SpaceGrotesk_700Bold });
@@ -32,7 +23,10 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <TemaProvider>
-        <Navegacion />
+        {/* Redirección según la sesión: anonimo → login, registro a medias, legales, verificación o inicio. */}
+        <SesionProvider cuenta={cuenta}>
+          <NavegacionProtegida />
+        </SesionProvider>
       </TemaProvider>
     </SafeAreaProvider>
   );
