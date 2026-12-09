@@ -46,7 +46,7 @@ describe('Login', () => {
     p.iniciarSesion.mockImplementation(async () => p.emitir(usuarioDoble()));
     await ingresar('ana@example.com', 'una-clave-larga');
     await waitFor(() => expect(r.getPathname()).toBe('/'));
-    expect(screen.getByText('Inicio de prueba')).toBeTruthy();
+    expect(screen.getByText('Tus equipos')).toBeTruthy();
   });
 
   it('sin sesión, una ruta protegida redirige a login', async () => {

@@ -28,7 +28,7 @@ describe('Verificación de email', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Ya verifiqué' }));
     await waitFor(() => expect(r.getPathname()).toBe('/'));
     expect(u.getIdToken).toHaveBeenCalledWith(true);
-    expect(screen.getByText('Inicio de prueba')).toBeTruthy();
+    expect(screen.getByText('Tus equipos')).toBeTruthy();
   });
 
   it('"Ya verifiqué" sin verificar → aviso y se queda', async () => {

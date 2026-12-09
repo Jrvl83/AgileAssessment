@@ -13,7 +13,9 @@ import Login from '../../src/features/cuenta/pantallas/Login';
 import Recuperar from '../../src/features/cuenta/pantallas/Recuperar';
 import Registro from '../../src/features/cuenta/pantallas/Registro';
 import Verificacion from '../../src/features/cuenta/pantallas/Verificacion';
-import { Texto, TemaProvider } from '../../src/ui';
+import Ajustes from '../../src/features/cuenta/pantallas/Ajustes';
+import InicioVacio from '../../src/features/inicio/InicioVacio';
+import { Texto, TemaProvider, useTema } from '../../src/ui';
 
 export const fb = (code: string, message = 'x') => Object.assign(new Error(message), { code });
 
@@ -93,8 +95,19 @@ export async function vaciarPromesas(): Promise<void> {
   });
 }
 
+// Muestra el modo de tema vigente para poder comprobarlo desde las pruebas.
+function ModoActual() {
+  const { modo } = useTema();
+  return <Texto>{`modo:${modo}`}</Texto>;
+}
+
 function Inicio() {
-  return <Texto>Inicio de prueba</Texto>;
+  return (
+    <>
+      <InicioVacio />
+      <ModoActual />
+    </>
+  );
 }
 
 export async function montarApp(p: PuertoPrueba, initialUrl = '/') {
@@ -122,6 +135,12 @@ export async function montarApp(p: PuertoPrueba, initialUrl = '/') {
       '(cuenta)/completar-registro': CompletarRegistro,
       '(cuenta)/legales': AceptarLegales,
       '(app)/index': Inicio,
+      '(app)/ajustes': () => (
+        <>
+          <Ajustes />
+          <ModoActual />
+        </>
+      ),
     },
     { initialUrl },
   );
