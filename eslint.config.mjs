@@ -24,7 +24,7 @@ const globalsVitest = {
 };
 
 export default tseslint.config(
-  { ignores: ['**/node_modules/**', 'dist/**', 'functions/**', '.firebase/**'] },
+  { ignores: ['**/node_modules/**', 'dist/**', '**/dist/**', 'functions/**', '.firebase/**'] },
   {
     files: ['**/*.js', '**/*.cjs'],
     extends: [js.configs.recommended],

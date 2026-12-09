@@ -5,3 +5,4 @@ functions/lib/
 *.min.js
 package-lock.json
 functions/package-lock.json
+packages/domain/test/fixtures/
