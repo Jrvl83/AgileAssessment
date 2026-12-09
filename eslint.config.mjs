@@ -52,4 +52,21 @@ export default tseslint.config(
     extends: [...tseslint.configs.recommended],
     languageOptions: { sourceType: 'module' },
   },
+  {
+    files: ['apps/mobile/**/*.{ts,tsx}'],
+    ignores: ['apps/mobile/src/data/**', 'apps/mobile/src/config/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['firebase', 'firebase/*', '@react-native-firebase/*'],
+              message: 'Firebase solo se importa desde src/data/** o src/config/**.',
+            },
+          ],
+        },
+      ],
+    },
+  },
 );

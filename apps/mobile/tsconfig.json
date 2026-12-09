@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-native",
+    "lib": ["ES2022", "DOM"],
+    "noEmit": true,
+    "allowJs": false,
+    "types": ["jest", "node"]
+  },
+  "include": ["app", "src", "test", "app.config.ts", "expo-env.d.ts", ".expo/types/**/*.ts"]
+}
