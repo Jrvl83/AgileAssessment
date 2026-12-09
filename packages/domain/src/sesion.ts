@@ -49,6 +49,8 @@ export interface DatosSesion {
   claims: { orgId?: string; superAdmin?: boolean };
   org: { suscripcion?: { estado?: string; venceEn?: unknown } | null } | null;
   emailVerificado: boolean;
+  // Email del usuario de Auth: respaldo del nombre antes que el del documento (como la web).
+  email?: string;
 }
 
 export type EstadoSesion =
@@ -72,7 +74,8 @@ export function derivarSesion(d: DatosSesion, ahoraMs: number): EstadoSesion {
     if (!legalesVigentes(doc)) return { tipo: 'legalesPendientes' };
     if (!d.emailVerificado) return { tipo: 'sinVerificar' };
   }
-  const nombre = (typeof doc.nombre === 'string' && doc.nombre) || (typeof doc.email === 'string' ? doc.email : '');
+  const nombre =
+    (typeof doc.nombre === 'string' && doc.nombre) || d.email || (typeof doc.email === 'string' ? doc.email : '');
   return {
     tipo: 'lista',
     nombre,

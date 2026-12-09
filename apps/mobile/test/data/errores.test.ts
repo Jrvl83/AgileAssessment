@@ -1,0 +1,70 @@
+import { EMAIL_SOPORTE } from '@agilelabs/domain';
+import { aErrorApp, ErrorApp } from '../../src/data/errores';
+
+const fb = (code: string, message = 'x', details?: unknown) => Object.assign(new Error(message), { code, details });
+
+describe('aErrorApp', () => {
+  it('auth/user-disabled → cuenta-desactivada con el mensaje global', () => {
+    const e = aErrorApp(fb('auth/user-disabled'));
+    expect(e).toBeInstanceOf(ErrorApp);
+    expect(e.codigo).toBe('cuenta-desactivada');
+    expect(e.mensaje).toBe(
+      `Esta cuenta está desactivada. Escríbenos a ${EMAIL_SOPORTE} si crees que es un error o quieres recuperarla.`
+    );
+  });
+
+  it.each(['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-login-credentials'])(
+    '%s → credenciales',
+    (code) => {
+      expect(aErrorApp(fb(code))).toMatchObject({ codigo: 'credenciales', mensaje: 'Email o contraseña incorrectos' });
+    }
+  );
+
+  it('auth/email-already-in-use → email-en-uso', () => {
+    expect(aErrorApp(fb('auth/email-already-in-use')).codigo).toBe('email-en-uso');
+  });
+
+  it('auth/weak-password → password-debil', () => {
+    expect(aErrorApp(fb('auth/weak-password')).codigo).toBe('password-debil');
+  });
+
+  it.each(['auth/network-request-failed', 'functions/unavailable', 'functions/deadline-exceeded', 'unavailable'])(
+    '%s → sin-red',
+    (code) => {
+      expect(aErrorApp(fb(code)).codigo).toBe('sin-red');
+    }
+  );
+
+  it('functions/failed-precondition con mensaje → precondicion con el mensaje del servidor', () => {
+    const e = aErrorApp(
+      fb('functions/failed-precondition', 'Tu cuenta se está actualizando, vuelve a intentarlo en unos minutos.')
+    );
+    expect(e).toMatchObject({
+      codigo: 'precondicion',
+      mensaje: 'Tu cuenta se está actualizando, vuelve a intentarlo en unos minutos.',
+    });
+  });
+
+  it('functions/unauthenticated por App Check (forma real del servidor) → app-check', () => {
+    // Forma observada en agilelabs-dev al llamar completarRegistro sin token de App Check.
+    expect(aErrorApp(fb('functions/unauthenticated', 'Unauthenticated')).codigo).toBe('app-check');
+  });
+
+  it('functions/unauthenticated del propio handler (sin sesión) no es app-check', () => {
+    expect(aErrorApp(fb('functions/unauthenticated', 'No autenticado.')).codigo).toBe('desconocido');
+  });
+
+  it.each([fb('functions/internal', 'Error interno.'), new Error('boom'), 'texto', null, undefined, 42])(
+    'cualquier otro → desconocido (%p)',
+    (e) => {
+      const r = aErrorApp(e);
+      expect(r.codigo).toBe('desconocido');
+      expect(r.mensaje).toBeTruthy();
+    }
+  );
+
+  it('un ErrorApp pasa sin cambios', () => {
+    const original = new ErrorApp('sin-red', 'm');
+    expect(aErrorApp(original)).toBe(original);
+  });
+});

@@ -61,3 +61,49 @@ El `predeploy` compila `@agilelabs/domain` y lo copia a `functions/domain/`.
   creado) y pasó al reintentar solo esa función.
 - Firebase avisa de imágenes de compilación sin limpiar en Artifact Registry (costo mínimo).
   Con firebase-tools 15 se puede fijar una política: `firebase functions:artifacts:setpolicy --project dev`.
+
+## App Expo: acceso a Firebase (decisión del spike, 2026-12-09)
+
+**Decisión:** SDK JS de Firebase (`firebase` 12) en todas las plataformas para Auth, Firestore y
+Functions, y **App Check nativo** en Android/iOS con `@react-native-firebase/app` +
+`@react-native-firebase/app-check`, cuyo token se entrega al SDK JS mediante un `CustomProvider`.
+En web, App Check del SDK JS con `ReCaptchaEnterpriseProvider`.
+
+- `apps/mobile/src/config/firebase.ts` (web) y `firebase.native.ts` (Android/iOS) cumplen el mismo
+  contrato (`src/config/tipos.ts`); Metro elige el archivo por plataforma, así RNFB nunca entra al
+  bundle web. Auth en nativo persiste con `getReactNativePersistence(AsyncStorage)`.
+- `src/data/` es lo único que usa Firebase: `cuenta.ts` (lógica, sin SDK, probada con dobles),
+  `puerto.ts` (adaptador al SDK JS) e `index.ts` (`cuenta` lista para usar).
+- `development`: proveedor de depuración. Web en `localhost` usa `EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN_WEB`;
+  Android usa `EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN_ANDROID` (iOS: `..._IOS`, opcional). Ver
+  `apps/mobile/.env.example`.
+- `production`: el código ya elige Play Integrity / App Attest (con DeviceCheck de respaldo), pero
+  las apps nativas de producción no están registradas: un build nativo con `APP_ENV=production`
+  falla en prebuild (sin `googleServicesFile`) y, si llegara a correr, `obtenerFirebase()` lanza un
+  error explícito (TODO 4.5).
+- Archivos nativos de dev (públicos, no secretos): `apps/mobile/firebase/google-services.dev.json`
+  y `GoogleService-Info.dev.plist`, obtenidos con `firebase apps:sdkconfig`.
+
+**Por qué:** una sola implementación de datos para web y móvil (mismo SDK que la web Vue), App
+Check nativo real en móvil (requisito del spec) y la alternativa "RNFB completo en nativo + SDK JS
+en web" habría duplicado la capa de datos. RNFB obliga a usar builds de desarrollo (no Expo Go),
+lo que ya era necesario.
+
+**Evidencia del spike (proyecto dev, cuenta de prueba creada y luego borrada):**
+- Web local: registro → `completarRegistro` (App Check obligatorio) OK; tras recargar, la sesión
+  sigue; `sincronizarSesion` OK. Log del servidor: `verifications: {app: VALID, auth: VALID}`.
+- Android (emulador, build local `npx expo run:android`): login → `completarRegistro` y
+  `sincronizarSesion` OK; tras `am force-stop` y reabrir, el usuario sigue autenticado y
+  `completarRegistro` vuelve a pasar.
+- Sin token de App Check, el servidor responde `functions/unauthenticated` con mensaje
+  `Unauthenticated` (los handlers usan `No autenticado.`): así distingue `aErrorApp` el caso
+  `app-check`.
+- iOS no se probó (sin cuenta Apple Developer); la configuración (`useFrameworks: static`,
+  plist, proveedor `apple`) está en su lugar.
+
+**Build Android local en Windows:** el CMake 3.22.1 del SDK trae ninja 1.10, que falla con rutas
+largas (`react-native-worklets`, error `ninja: error: mkdir(...): No such file or directory`).
+Solución: instalar CMake 3.31.6 (`sdkmanager "cmake;3.31.6"`, ninja 1.12) y añadir a
+`apps/mobile/android/local.properties` (generado, se pierde con `prebuild --clean`):
+`cmake.dir=C\:/Users/<usuario>/AppData/Local/Android/Sdk/cmake/3.31.6`. Windows necesita
+`LongPathsEnabled=1`. En EAS (Linux) no aplica.

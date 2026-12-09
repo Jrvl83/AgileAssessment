@@ -64,6 +64,14 @@ describe('derivarSesion', () => {
       soloLectura: false,
     });
   });
+  it('nombre cae al email de Auth antes que al del documento (como la web)', () => {
+    const r = derivarSesion({ ...base, email: 'auth@x.com', usuarioDoc: usuario({ nombre: undefined }) }, AHORA);
+    expect(r).toMatchObject({ tipo: 'lista', nombre: 'auth@x.com' });
+  });
+  it('nombre del documento gana sobre el email de Auth', () => {
+    const r = derivarSesion({ ...base, email: 'auth@x.com' }, AHORA);
+    expect(r).toMatchObject({ tipo: 'lista', nombre: 'Ana' });
+  });
   it('nombre cae al email si falta nombre', () => {
     const r = derivarSesion({ ...base, usuarioDoc: usuario({ nombre: undefined }) }, AHORA);
     expect(r).toMatchObject({ tipo: 'lista', nombre: 'a@x.com' });

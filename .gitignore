@@ -4,5 +4,7 @@ dist/
 *.docx
 .env
 .env.*
+!.env.example
 .superpowers/
 firestore-debug.log
+.playwright-mcp/

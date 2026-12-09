@@ -1,0 +1,91 @@
+// Traduce errores de Firebase (Auth y callables) a errores de la app con mensajes en español.
+// Puro: solo mira `code` y `message`, sin importar el SDK.
+import { EMAIL_SOPORTE } from '@agilelabs/domain';
+
+export type CodigoError =
+  | 'credenciales'
+  | 'cuenta-desactivada'
+  | 'email-en-uso'
+  | 'password-debil'
+  | 'sin-red'
+  | 'app-check'
+  | 'precondicion'
+  | 'desconocido';
+
+export class ErrorApp extends Error {
+  readonly codigo: CodigoError;
+  readonly mensaje: string;
+
+  constructor(codigo: CodigoError, mensaje: string) {
+    super(mensaje);
+    this.name = 'ErrorApp';
+    this.codigo = codigo;
+    this.mensaje = mensaje;
+  }
+}
+
+export const MENSAJES = {
+  credenciales: 'Email o contraseña incorrectos',
+  cuentaDesactivada: `Esta cuenta está desactivada. Escríbenos a ${EMAIL_SOPORTE} si crees que es un error o quieres recuperarla.`,
+  emailEnUso: 'Ya existe una cuenta con ese email. Inicia sesión o recupera tu contraseña.',
+  passwordDebil: 'La contraseña es demasiado débil. Usa al menos 12 caracteres.',
+  sinRed: 'No hay conexión. Revisa tu internet e inténtalo de nuevo.',
+  appCheck: 'No pudimos verificar la app. Actualízala o inténtalo de nuevo en unos minutos.',
+  demasiadosIntentos: 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.',
+  emailInvalido: 'El email no es válido.',
+  sesionVencida: 'Tu sesión venció. Vuelve a iniciar sesión.',
+  desconocido: 'Algo salió mal. Inténtalo de nuevo.',
+} as const;
+
+// Mensaje con que firebase-functions (Gen1) rechaza un callable con enforceAppCheck y token
+// ausente o inválido (observado en agilelabs-dev, 2026-12-09). Los handlers propios usan
+// 'No autenticado.' para la falta de sesión.
+const MENSAJE_APP_CHECK_SERVIDOR = 'Unauthenticated';
+
+const CREDENCIALES = new Set([
+  'auth/invalid-credential',
+  'auth/wrong-password',
+  'auth/user-not-found',
+  'auth/invalid-login-credentials',
+]);
+
+function leer(e: unknown): { code: string; message: string } {
+  if (e && typeof e === 'object') {
+    const o = e as { code?: unknown; message?: unknown };
+    return {
+      code: typeof o.code === 'string' ? o.code : '',
+      message: typeof o.message === 'string' ? o.message : '',
+    };
+  }
+  return { code: '', message: '' };
+}
+
+// Códigos de callables: el SDK JS los prefija con 'functions/'; se aceptan también sin prefijo.
+function codigoCallable(code: string): string {
+  return code.startsWith('functions/') ? code.slice('functions/'.length) : code;
+}
+
+export function aErrorApp(e: unknown): ErrorApp {
+  if (e instanceof ErrorApp) return e;
+  const { code, message } = leer(e);
+
+  if (code === 'auth/user-disabled') return new ErrorApp('cuenta-desactivada', MENSAJES.cuentaDesactivada);
+  if (CREDENCIALES.has(code)) return new ErrorApp('credenciales', MENSAJES.credenciales);
+  if (code === 'auth/email-already-in-use') return new ErrorApp('email-en-uso', MENSAJES.emailEnUso);
+  if (code === 'auth/weak-password') return new ErrorApp('password-debil', MENSAJES.passwordDebil);
+  if (code === 'auth/network-request-failed') return new ErrorApp('sin-red', MENSAJES.sinRed);
+  if (code === 'auth/too-many-requests') return new ErrorApp('desconocido', MENSAJES.demasiadosIntentos);
+  if (code === 'auth/invalid-email') return new ErrorApp('desconocido', MENSAJES.emailInvalido);
+
+  if (!code.startsWith('auth/')) {
+    const c = codigoCallable(code);
+    if (c === 'unavailable' || c === 'deadline-exceeded') return new ErrorApp('sin-red', MENSAJES.sinRed);
+    if (c === 'failed-precondition' && message) return new ErrorApp('precondicion', message);
+    if (c === 'unauthenticated') {
+      return message === MENSAJE_APP_CHECK_SERVIDOR
+        ? new ErrorApp('app-check', MENSAJES.appCheck)
+        : new ErrorApp('desconocido', MENSAJES.sesionVencida);
+    }
+  }
+  return new ErrorApp('desconocido', MENSAJES.desconocido);
+}
