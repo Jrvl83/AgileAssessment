@@ -18,7 +18,8 @@ export interface ConfigEntorno {
   firebase: ConfigFirebase;
   // Clave de sitio de reCAPTCHA Enterprise para App Check en web.
   recaptchaSiteKey: string;
-  // Tokens de depuración de App Check (solo development; valores en .env.local, nunca en git).
+  // Tokens de depuración de App Check (solo builds con EXPO_PUBLIC_APP_ENV=development; valores en
+  // .env.local, nunca en git).
   appCheckDebugToken: { web?: string; android?: string; ios?: string };
   // Las apps nativas de producción aún no están registradas en Firebase (TODO 4.5).
   nativoDisponible: boolean;
@@ -59,15 +60,21 @@ export function leerAppEnv(extra: unknown): AppEnv {
   return v === 'production' ? 'production' : 'development';
 }
 
+// Tokens de depuración de App Check. EXPO_PUBLIC_APP_ENV se inyecta al empaquetar (igual que los
+// tokens): solo un build con EXPO_PUBLIC_APP_ENV=development los incluye. En cualquier otro build la
+// condición es una constante falsa y el minificador elimina la rama, así los tokens nunca entran al
+// bundle. Referencias estáticas: Expo solo inyecta EXPO_PUBLIC_* escritas literalmente.
+const TOKENS_DEPURACION: ConfigEntorno['appCheckDebugToken'] =
+  process.env.EXPO_PUBLIC_APP_ENV === 'development'
+    ? {
+        web: process.env.EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN_WEB || undefined,
+        android: process.env.EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN_ANDROID || undefined,
+        ios: process.env.EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN_IOS || undefined,
+      }
+    : {};
+
 export function configEntorno(appEnv: AppEnv = leerAppEnv(Constants.expoConfig?.extra)): ConfigEntorno {
+  // Doble candado: aunque el build llevara tokens, en producción nunca se usan.
   if (appEnv === 'production') return { ...PROD, appCheckDebugToken: {} };
-  // Referencias estáticas: Expo solo inyecta EXPO_PUBLIC_* escritas literalmente.
-  return {
-    ...DEV,
-    appCheckDebugToken: {
-      web: process.env.EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN_WEB || undefined,
-      android: process.env.EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN_ANDROID || undefined,
-      ios: process.env.EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN_IOS || undefined,
-    },
-  };
+  return { ...DEV, appCheckDebugToken: { ...TOKENS_DEPURACION } };
 }

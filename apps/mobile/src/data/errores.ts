@@ -30,16 +30,17 @@ export const MENSAJES = {
   emailEnUso: 'Ya existe una cuenta con ese email. Inicia sesión o recupera tu contraseña.',
   passwordDebil: 'La contraseña es demasiado débil. Usa al menos 12 caracteres.',
   sinRed: 'No hay conexión. Revisa tu internet e inténtalo de nuevo.',
-  appCheck: 'No pudimos verificar la app. Actualízala o inténtalo de nuevo en unos minutos.',
+  appCheck: 'No pudimos verificar tu sesión o la app. Cierra sesión y vuelve a intentarlo; si sigue, actualiza la app.',
   demasiadosIntentos: 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.',
   emailInvalido: 'El email no es válido.',
   sesionVencida: 'Tu sesión venció. Vuelve a iniciar sesión.',
   desconocido: 'Algo salió mal. Inténtalo de nuevo.',
 } as const;
 
-// Mensaje con que firebase-functions (Gen1) rechaza un callable con enforceAppCheck y token
-// ausente o inválido (observado en agilelabs-dev, 2026-12-09). Los handlers propios usan
-// 'No autenticado.' para la falta de sesión.
+// Mensaje con que el framework firebase-functions rechaza un callable ANTES del handler: ID token
+// de Auth inválido, token de App Check inválido o ausente (con enforceAppCheck). Las tres causas dan
+// el mismo HttpsError (lib/common/providers/https.js), así que no se distinguen en el cliente: se
+// reporta como 'app-check' con un mensaje que cubre ambas. Los handlers propios usan 'No autenticado.'.
 const MENSAJE_APP_CHECK_SERVIDOR = 'Unauthenticated';
 
 const CREDENCIALES = new Set([

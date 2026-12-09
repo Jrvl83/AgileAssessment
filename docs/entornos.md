@@ -82,11 +82,26 @@ En web, App Check del SDK JS con `ReCaptchaEnterpriseProvider`.
   debería fallar en prebuild (el plugin de `@react-native-firebase/app` lanza si falta
   `googleServicesFile`; visto en su código, no ejecutado) y, si llegara a correr, `obtenerFirebase()`
   lanza `ErrorConfiguracion`, que la capa de datos propaga sin traducir (TODO 4.5).
+- Tokens de depuración y builds: `EXPO_PUBLIC_APP_ENV` (se inyecta en el bundle) debe acompañar a
+  `APP_ENV` con el mismo valor; `app.config.ts` falla si no coinciden (en producción es obligatoria).
+  Solo un bundle con `EXPO_PUBLIC_APP_ENV=development` contiene los tokens; con `production` la rama
+  se elimina al minificar (comprobado: `expo export --platform all` con `APP_ENV=production
+  EXPO_PUBLIC_APP_ENV=production` y `.env.local` presente → 0 archivos con los tokens). Las variables
+  del shell/EAS tienen prioridad sobre `.env.local`; aun así, lo más seguro es exportar producción
+  sin `.env.local` en la máquina, y en EAS la variable del token debe tener alcance solo
+  `development`/`preview`, nunca `production`.
 - EAS: `.env.local` no viaja a EAS. Los builds que incrustan el JS (p. ej. `preview`) necesitan
   `EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN_ANDROID` como variable de entorno de EAS; si falta, el proveedor
   de depuración genera un token no registrado y `completarRegistro` se rechaza.
 - Archivos nativos de dev (públicos, no secretos): `apps/mobile/firebase/google-services.dev.json`
   y `GoogleService-Info.dev.plist`, obtenidos con `firebase apps:sdkconfig`.
+
+- Una sola copia del SDK JS en los bundles: `@react-native-firebase/app` trae su propio `firebase@13.3.0`
+  (anidado, para su modo web), pero en Android/iOS `app-check` resuelve `web/RNFBAppCheckModule.android.js`
+  / `.ios.js`, que son módulos vacíos. Comprobado con el sourcemap de `expo export --platform android`
+  (solo `firebase`/`@firebase/*` 12.12.1 del nivel raíz, nada de la copia anidada) y el bundle web
+  (solo 12.12.1, sin RNFB). La copia 13.3.0 solo ocupa disco. No se alinea la app a 13: la web Vue
+  de la raíz usa 12 y npm no puede deduplicar sin cambiarla.
 
 **Por qué:** una sola implementación de datos para web y móvil (mismo SDK que la web Vue), App
 Check nativo real en móvil (requisito del spec) y la alternativa "RNFB completo en nativo + SDK JS
@@ -102,8 +117,10 @@ lo que ya era necesario.
 - Sin red, el SDK JS de Functions lanza `functions/internal` con mensaje `internal` (status 0):
   `aErrorApp` lo trata como `sin-red` (los errores internos del servidor traen "Error interno.").
 - Sin token de App Check, el servidor responde `functions/unauthenticated` con mensaje
-  `Unauthenticated` (los handlers usan `No autenticado.`): así distingue `aErrorApp` el caso
-  `app-check`.
+  `Unauthenticated`. Ojo: `Unauthenticated` = ID token de Auth o App Check rechazado por el
+  framework (firebase-functions lanza el mismo error en los tres casos: ID token inválido, App Check
+  inválido o ausente); los handlers propios usan `No autenticado.`. `aErrorApp` lo reporta como
+  `app-check` con un mensaje que cubre ambas causas (sesión o app).
 - iOS no se probó (sin cuenta Apple Developer); la configuración (`useFrameworks: static`,
   plist, proveedor `apple`) está en su lugar.
 

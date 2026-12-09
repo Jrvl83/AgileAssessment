@@ -2,6 +2,17 @@ import type { ExpoConfig } from 'expo/config';
 
 const APP_ENV = process.env.APP_ENV === 'production' ? 'production' : 'development';
 const esProduccion = APP_ENV === 'production';
+
+// EXPO_PUBLIC_APP_ENV es la copia del entorno que Expo inyecta en el bundle al empaquetar: decide si
+// los tokens de depuración de App Check entran (solo con 'development'). Debe coincidir con APP_ENV;
+// en producción es obligatoria (la variable del shell/EAS tiene prioridad sobre .env.local).
+const appEnvBundle = process.env.EXPO_PUBLIC_APP_ENV;
+if (esProduccion ? appEnvBundle !== 'production' : appEnvBundle === 'production') {
+  throw new Error(
+    `APP_ENV=${APP_ENV} no coincide con EXPO_PUBLIC_APP_ENV=${appEnvBundle ?? '(vacía)'}. Define ambas con el mismo valor.`
+  );
+}
+
 const identificador = esProduccion ? 'com.agilelabs.app' : 'com.agilelabs.app.dev';
 
 // Archivos de configuración nativa de Firebase (públicos, no secretos).

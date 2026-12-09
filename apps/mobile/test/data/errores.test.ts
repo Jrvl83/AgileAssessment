@@ -55,6 +55,17 @@ describe('aErrorApp', () => {
     expect(aErrorApp(fb('functions/unauthenticated', 'Unauthenticated')).codigo).toBe('app-check');
   });
 
+  it('Unauthenticated del framework es ambiguo (ID token o App Check rechazado): el mensaje cubre ambas causas', () => {
+    // firebase-functions lanza el mismo HttpsError('unauthenticated', 'Unauthenticated') con ID token inválido,
+    // App Check inválido o App Check ausente: no se puede distinguir en el cliente.
+    const e = aErrorApp(fb('functions/unauthenticated', 'Unauthenticated'));
+    expect(e).toMatchObject({
+      codigo: 'app-check',
+      mensaje:
+        'No pudimos verificar tu sesión o la app. Cierra sesión y vuelve a intentarlo; si sigue, actualiza la app.',
+    });
+  });
+
   it('functions/unauthenticated del propio handler (sin sesión) no es app-check', () => {
     expect(aErrorApp(fb('functions/unauthenticated', 'No autenticado.')).codigo).toBe('desconocido');
   });
