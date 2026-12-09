@@ -1,19 +1,23 @@
-// Genera shared/tokens.css a partir de shared/tokens.js.
+// Genera shared/tokens.css a partir de packages/tokens (@agilelabs/tokens).
 // Uso: npm run tokens
 import { writeFileSync } from 'fs';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { resolve, dirname } from 'path';
+import * as tokens from '@agilelabs/tokens';
 
-const kebab = (s) => s.replace(/([a-z])([A-Z0-9])/g, '$1-$2').toLowerCase();
+type Tokens = typeof tokens;
+type Modo = 'light' | 'dark';
 
-function colorVars(t, mode) {
+const kebab = (s: string) => s.replace(/([a-z])([A-Z0-9])/g, '$1-$2').toLowerCase();
+
+function colorVars(t: Tokens, mode: Modo): string[] {
   const lines = Object.entries(t.color[mode]).map(([k, v]) => `  --al-${kebab(k)}: ${v};`);
   t.levels[mode].forEach((v, i) => lines.push(`  --al-level-${i + 1}: ${v};`));
   t.series[mode].forEach((v, i) => lines.push(`  --al-series-${i + 1}: ${v};`));
   return lines;
 }
 
-export function renderCss(t) {
+export function renderCss(t: Tokens): string {
   const root = [
     ...colorVars(t, 'light'),
     `  --al-font-display: ${t.font.display};`,
@@ -48,7 +52,6 @@ export function renderCss(t) {
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMain) {
   const here = dirname(fileURLToPath(import.meta.url));
-  const tokens = await import(pathToFileURL(resolve(here, '../shared/tokens.js')).href);
   writeFileSync(resolve(here, '../shared/tokens.css'), renderCss(tokens));
   console.log('shared/tokens.css actualizado');
 }

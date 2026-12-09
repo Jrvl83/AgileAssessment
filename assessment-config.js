@@ -282,7 +282,7 @@ const SECTIONS = [
   },
 ];
 
-// Colores de nivel: copia de shared/tokens.js (levels.light) para exports en claro; la UI usa
+// Colores de nivel: copia de packages/tokens (levels.light) para exports en claro; la UI usa
 // var(--al-level-N). Este archivo es CommonJS y no puede importar ESM: tests/scoring.test.js
 // verifica que coincidan.
 const LEVELS = [
@@ -347,7 +347,7 @@ const DIMS = [
   },
 ];
 
-// Paleta categórica clara (shared/tokens.js → series.light) en el orden de DIMS; solo para exports.
+// Paleta categórica clara (packages/tokens → series.light) en el orden de DIMS; solo para exports.
 const SERIES_LIGHT = ['#00B894', '#6A4CE2', '#F2A600', '#257DE0', '#EE7FAC', '#008A17'];
 const DIM_COLORS = Object.fromEntries(DIMS.map((d, i) => [d.key, SERIES_LIGHT[i]]));
 

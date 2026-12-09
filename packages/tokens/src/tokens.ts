@@ -69,3 +69,6 @@ export const type = {
 export const space = [4, 8, 12, 16, 24, 32, 48];
 
 export const radius = { control: 10, card: 16, pill: 999 };
+
+export type Tema = 'light' | 'dark';
+export type PaletaColor = typeof color.light;

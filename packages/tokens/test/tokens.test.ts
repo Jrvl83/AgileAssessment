@@ -1,8 +1,14 @@
-import { readFileSync } from 'fs';
-import { resolve } from 'path';
-import { contrast, isHex, mix } from '../shared/color.js';
-import * as tokens from '../shared/tokens.js';
-import { renderCss } from '../scripts/build-tokens.mjs';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, test } from 'vitest';
+import * as tokens from '../src/index';
+import type { PaletaColor } from '../src/index';
+import { contrast, isHex, mix } from '../src/index';
+import { renderCss } from '../../../scripts/build-tokens.mts';
+
+const __dirname = fileURLToPath(new URL('.', import.meta.url));
+const RAIZ = resolve(__dirname, '../../..');
 
 const { color, levels, series } = tokens;
 
@@ -22,9 +28,9 @@ describe('color helpers', () => {
   });
 });
 
-describe.each(['light', 'dark'])('contrastes en modo %s', (mode) => {
+describe.each(['light', 'dark'] as const)('contrastes en modo %s', (mode) => {
   const c = color[mode];
-  test.each([
+  test.each<[keyof PaletaColor, keyof PaletaColor]>([
     ['ink', 'paper'], ['ink', 'card'], ['ink2', 'card'], ['ink3', 'card'], ['ink3', 'paper'],
     ['onAction', 'action'], ['onActionSoft', 'actionSoft'], ['dataStrong', 'dataSoft'],
   ])('%s sobre %s ≥ 4.5', (fg, bg) => {
@@ -43,7 +49,7 @@ describe('escalas', () => {
   test('paleta categórica de 6 sin coral', () => {
     expect(series.light).toEqual(['#00B894', '#6A4CE2', '#F2A600', '#257DE0', '#EE7FAC', '#008A17']);
     expect(series.dark).toEqual(['#00A888', '#9887EF', '#D28E05', '#338CED', '#E24D8B', '#0AAC23']);
-    for (const m of ['light', 'dark']) {
+    for (const m of ['light', 'dark'] as const) {
       expect(series[m]).not.toContain(color.light.action);
       expect(series[m]).not.toContain(color.dark.action);
     }
@@ -51,12 +57,13 @@ describe('escalas', () => {
 });
 
 test('shared/tokens.css está sincronizado (si falla: npm run tokens)', () => {
-  const css = readFileSync(resolve(__dirname, '../shared/tokens.css'), 'utf8');
+  const css = readFileSync(resolve(RAIZ, 'shared/tokens.css'), 'utf8');
   expect(css).toBe(renderCss(tokens));
 });
 
 test('printRootCss expone las variables claras', async () => {
-  const { printRootCss } = await import('../shared/printCss.js');
+  // @ts-expect-error -- módulo JS de la web sin declaraciones
+  const { printRootCss } = await import('../../../shared/printCss.js');
   const css = printRootCss();
   expect(css.startsWith(':root{')).toBe(true);
   expect(css).toContain('--al-ink:#15171F');
@@ -65,6 +72,6 @@ test('printRootCss expone las variables claras', async () => {
 });
 
 test('al imprimir se conservan fondos (barras, medidores, chips)', () => {
-  const css = readFileSync(resolve(__dirname, '../shared/base.css'), 'utf8');
+  const css = readFileSync(resolve(RAIZ, 'shared/base.css'), 'utf8');
   expect(css).toMatch(/@media print\s*\{[^}]*\*\s*\{[^}]*print-color-adjust:\s*exact/);
 });

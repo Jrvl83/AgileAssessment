@@ -16,7 +16,7 @@
     "smoke:organizaciones": "npx -y firebase-tools@15 emulators:exec --only firestore,functions,auth --project demo-assessment \"node scripts/smoke-organizaciones.mjs\"",
     "smoke:registro": "npx -y firebase-tools@15 emulators:exec --only firestore,functions,auth --project demo-assessment \"node scripts/smoke-registro.mjs\"",
     "smoke:eliminacion": "npx -y firebase-tools@15 emulators:exec --only firestore,functions,auth --project demo-assessment \"node scripts/smoke-eliminacion.mjs\"",
-    "tokens": "node scripts/build-tokens.mjs",
+    "tokens": "tsx scripts/build-tokens.mts",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test:all": "npm test && npm run test --workspaces --if-present"
   },

@@ -1,10 +1,8 @@
 // Marca AgileLabs y color de acción del coach (branding por workspace).
-import { color } from './tokens.js';
-import { contrast, isHex, mix } from './color.js';
+import { color, contrast, isHex, mix, BRAND_NAME, MADE_WITH } from '@agilelabs/tokens';
 import { currentTheme, onThemeChange } from './theme.js';
 
-export const BRAND_NAME = 'AgileLabs';
-export const MADE_WITH = `Hecho con ${BRAND_NAME}`;
+export { BRAND_NAME, MADE_WITH };
 
 // Azules por defecto del sistema anterior: guardados así cuentan como "sin configurar".
 const LEGACY_DEFAULTS = ['#1a4fd6', '#1a56db'];

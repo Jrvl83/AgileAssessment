@@ -26,7 +26,7 @@ const globalsVitest = {
 export default tseslint.config(
   { ignores: ['**/node_modules/**', 'dist/**', 'functions/**', '.firebase/**'] },
   {
-    files: ['**/*.js', '**/*.mjs', '**/*.cjs'],
+    files: ['**/*.js', '**/*.cjs'],
     extends: [js.configs.recommended],
     languageOptions: {
       ecmaVersion: 2021,

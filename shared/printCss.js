@@ -1,5 +1,5 @@
 // Variables de color claras para documentos que se abren fuera de la app (impresión, exports HTML).
-import { color, levels, series, font } from './tokens.js';
+import { color, levels, series, font } from '@agilelabs/tokens';
 
 const kebab = (s) => s.replace(/([a-z])([A-Z0-9])/g, '$1-$2').toLowerCase();
 

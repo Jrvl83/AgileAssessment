@@ -2,7 +2,7 @@ import { state } from './admin-state.js';
 import { toast } from './admin-toast.js';
 import { DIMS, LEVELS, getLevel, DIM_COLORS } from '../assessment-config.js';
 import { BRAND_NAME, MADE_WITH, accentFor } from '../shared/brand.js';
-import { color } from '../shared/tokens.js';
+import { color } from '@agilelabs/tokens';
 import { printRootCss } from '../shared/printCss.js';
 import { e } from './escape.js';
 

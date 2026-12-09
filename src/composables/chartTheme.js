@@ -1,6 +1,6 @@
-// Colores y estilos de Chart.js según el tema activo (tokens de shared/tokens.js).
+// Colores y estilos de Chart.js según el tema activo (tokens de @agilelabs/tokens).
 import { onUnmounted } from 'vue';
-import { color, series, font } from '../../shared/tokens.js';
+import { color, series, font } from '@agilelabs/tokens';
 import { currentTheme, onThemeChange } from '../../shared/theme.js';
 
 export const MAX_SERIES = 6;
