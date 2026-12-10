@@ -193,6 +193,10 @@ describe('Tarjeta de análisis con IA', () => {
     expect(screen.queryByText('El análisis ya está al día.')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Actualizar análisis' }));
     expect(await screen.findByText('El análisis ya está al día.')).toBeTruthy();
+    // Una respuesta que llega después deja de estar al día.
+    await act(async () => p.emitir('respuestas', [...TRES, respuesta('r4', '2026-12-06T10:00:00Z')]));
+    expect(await screen.findByText('Hay 1 respuesta nueva desde este análisis')).toBeTruthy();
+    expect(screen.queryByText('El análisis ya está al día.')).toBeNull();
   });
 
   it('un análisis nuevo (no caché) no muestra "ya está al día"', async () => {

@@ -106,7 +106,8 @@ function Cuerpo({
         cargando={ia.generando}
       />
 
-      {ia.alDia ? (
+      {/* La caché solo se usa sin respuestas nuevas: si llega una después, deja de estar al día. */}
+      {ia.alDia && ia.nuevas === 0 ? (
         <Texto variante="secondary" tono="secundario">
           {TEXTO_AL_DIA}
         </Texto>
