@@ -2,7 +2,7 @@
 import { cicloObjetivo, type CicloDoc } from '@agilelabs/domain';
 import { radius, space } from '@agilelabs/tokens';
 import { useRouter, type Href } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useDatos } from '../../data/DatosProvider';
 import { aErrorApp } from '../../data/errores';
@@ -27,11 +27,12 @@ export function BotonPublicar({ equipoId, ciclos }: Props) {
   const orgId = useContextoOrgSiLista()?.orgId ?? null;
   const ciclo = useMemo(() => cicloObjetivo(ciclos), [ciclos]);
   // Mismo hook que Resultados: Firestore comparte la consulta, así que no se duplica la lectura en el servidor.
-  const { respuestas } = useResultadosEquipo(equipoId, ciclo);
+  const { respuestas, cargando } = useResultadosEquipo(equipoId, ciclo);
   const portal = useEnVivo<Portal | null>(
     orgId ? (cb, err) => datos.publicacion.escucharPortal(orgId, equipoId, cb, (e) => err(aErrorApp(e))) : null,
     [orgId, equipoId, datos],
   );
+  const enCurso = useRef(false);
   const [menu, setMenu] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string>();
@@ -41,56 +42,66 @@ export function BotonPublicar({ equipoId, ciclos }: Props) {
   const cicloId = ciclo.id;
   const publicado = Boolean(portal.datos?.publicaciones[cicloId]);
 
-  async function ejecutar(accion: () => Promise<void>, exito?: string) {
+  // Guarda tomada antes de cualquier confirmación: un segundo toque rápido no repite la acción.
+  async function conGuarda(accion: () => Promise<void>) {
+    if (enCurso.current) return;
+    enCurso.current = true;
     setOcupado(true);
     setError(undefined);
     setAviso(undefined);
     try {
       await accion();
-      if (exito) setAviso(exito);
-      return true;
     } catch (e) {
       setError(aErrorApp(e, 'cuenta').mensaje);
-      return false;
     } finally {
+      enCurso.current = false;
       setOcupado(false);
     }
   }
 
-  async function publicar() {
-    const n = respuestas.length;
-    if (n < MINIMO_ANONIMATO) {
+  const publicar = () =>
+    conGuarda(async () => {
+      const n = respuestas.length;
+      if (n < MINIMO_ANONIMATO) {
+        const solo = n === 1 ? 'Solo hay 1 respuesta.' : `Solo hay ${n} respuestas.`;
+        const ok = await confirmar(
+          'Pocas respuestas',
+          `${solo} Con pocas respuestas el resultado puede identificar a alguien. ¿Publicar igual?`,
+          { aceptar: 'Publicar' },
+        );
+        if (!ok) return;
+      }
+      await datos.publicacion.publicar(equipoId, cicloId);
+      router.push(`/equipo/${equipoId}/publicado` as Href);
+    });
+
+  const despublicar = () => {
+    setMenu(false);
+    return conGuarda(async () => {
       const ok = await confirmar(
-        'Pocas respuestas',
-        `Solo hay ${n} respuestas. Con pocas respuestas el resultado puede identificar a alguien. ¿Publicar igual?`,
-        { aceptar: 'Publicar' },
+        'Despublicar',
+        'El equipo dejará de ver los resultados de este ciclo en su link.',
+        { destructivo: true, aceptar: 'Despublicar' },
       );
       if (!ok) return;
-    }
-    if (await ejecutar(() => datos.publicacion.publicar(equipoId, cicloId))) {
-      router.push(`/equipo/${equipoId}/publicado` as Href);
-    }
-  }
+      await datos.publicacion.despublicar(equipoId, cicloId);
+      setAviso('Resultados despublicados.');
+    });
+  };
 
-  async function despublicar() {
+  const regenerar = () => {
     setMenu(false);
-    const ok = await confirmar(
-      'Despublicar',
-      'El equipo dejará de ver los resultados de este ciclo en su link.',
-      { destructivo: true, aceptar: 'Despublicar' },
-    );
-    if (ok) await ejecutar(() => datos.publicacion.despublicar(equipoId, cicloId), 'Resultados despublicados.');
-  }
-
-  async function regenerar() {
-    setMenu(false);
-    const ok = await confirmar(
-      'Regenerar link',
-      'El QR y el link actuales dejarán de funcionar. Tendrás que compartir el nuevo.',
-      { destructivo: true, aceptar: 'Regenerar' },
-    );
-    if (ok) await ejecutar(() => datos.publicacion.regenerarEnlace(equipoId), 'Link regenerado. Comparte el nuevo desde el QR.');
-  }
+    return conGuarda(async () => {
+      const ok = await confirmar(
+        'Regenerar link',
+        'El QR y el link actuales dejarán de funcionar. Tendrás que compartir el nuevo.',
+        { destructivo: true, aceptar: 'Regenerar' },
+      );
+      if (!ok) return;
+      await datos.publicacion.regenerarEnlace(equipoId);
+      setAviso('Link regenerado. Comparte el nuevo desde el QR.');
+    });
+  };
 
   return (
     <View style={estilos.columna}>
@@ -99,7 +110,7 @@ export function BotonPublicar({ equipoId, ciclos }: Props) {
           <Boton
             titulo={publicado ? 'Republicar' : 'Publicar al equipo'}
             onPress={() => void publicar()}
-            deshabilitado={ocupado || portal.cargando}
+            deshabilitado={ocupado || portal.cargando || cargando}
           />
         </View>
         <Pressable

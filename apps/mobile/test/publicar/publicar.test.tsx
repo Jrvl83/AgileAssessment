@@ -117,6 +117,61 @@ describe('Publicar al equipo', () => {
   });
 });
 
+describe('Publicar · guardas', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    confirmarMock.mockResolvedValue(true);
+  });
+
+  it('con 1 respuesta usa el singular', async () => {
+    confirmarMock.mockResolvedValue(false);
+    await montar(1);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Publicar al equipo' }));
+    await waitFor(() => expect(confirmarMock).toHaveBeenCalled());
+    expect(confirmarMock.mock.calls[0]?.[1]).toBe(
+      'Solo hay 1 respuesta. Con pocas respuestas el resultado puede identificar a alguien. ¿Publicar igual?',
+    );
+  });
+
+  it('dos toques rápidos con confirmación llaman una sola vez al callable', async () => {
+    let aceptar: (v: boolean) => void = () => undefined;
+    confirmarMock.mockReturnValue(new Promise<boolean>((r) => (aceptar = r)));
+    const p = await montar(2);
+    const boton = await screen.findByRole('button', { name: 'Publicar al equipo' });
+    await fireEvent.press(boton);
+    await fireEvent.press(boton);
+    expect(confirmarMock).toHaveBeenCalledTimes(1);
+    aceptar(true);
+    await waitFor(() => expect(mockPush).toHaveBeenCalled());
+    expect(llamadas(p)).toHaveLength(1);
+  });
+
+  it('deshabilita el botón mientras cargan las respuestas', async () => {
+    const p = dobleDatos({
+      equipos: [{ id: 't1', datos: { nombre: 'Orión', activo: true, ownerId: 'u1', orgId: 'o1' } }],
+      ciclos: [{ id: 'c1', datos: { nombre: 'Ciclo 2', activo: true, ownerId: 'u1', orgId: 'o1', creadoEn: 200 } }],
+      portales: [{ id: 'tok', datos: { teamId: 't1', orgId: 'o1' } }],
+    });
+    const original = p.escuchar.bind(p);
+    p.escuchar = (col, f, cb, err) => (col === 'respuestas' ? () => undefined : original(col, f, cb, err));
+    await render(
+      <SafeAreaProvider
+        initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }}
+      >
+        <TemaProvider>
+          <DatosProvider datos={crearDatos(p, 'https://x.web.app')}>
+            <DetalleEquipo />
+          </DatosProvider>
+        </TemaProvider>
+      </SafeAreaProvider>,
+    );
+    const boton = await screen.findByRole('button', { name: 'Publicar al equipo' });
+    expect(boton.props.accessibilityState?.disabled ?? boton.props['aria-disabled']).toBeTruthy();
+    await fireEvent.press(boton);
+    expect(confirmarMock).not.toHaveBeenCalled();
+  });
+});
+
 describe('Pantalla Publicado', () => {
   it('muestra el link del equipo y lo comparte', async () => {
     const Publicado = jest.requireActual('../../src/features/publicar/Publicado').default;
