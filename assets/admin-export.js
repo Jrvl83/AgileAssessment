@@ -15,7 +15,7 @@ export function exportBrand(st) {
     footer: MADE_WITH,
   };
 }
-import { getTeamFilteredStats, getMajorityRole } from './admin-api.js';
+import { getTeamFilteredStats, getMajorityRole, enCiclo } from './admin-api.js';
 
 // ── Export ───────────────────────────────────────────────────────
 export async function exportSummary() {
@@ -375,7 +375,7 @@ export async function exportPPT(teamId) {
 
   // ── Slide N: Comentarios por sección ────────────────────────────
   const pptResps = state.responses.filter(
-    (r) => (r.fields.Equipo || []).includes(teamId) && (cf === 'Todos' || r.fields.Ciclo === cf)
+    (r) => (r.fields.Equipo || []).includes(teamId) && enCiclo(r, cf)
   );
   const secGroups = groupCommentsBySection(pptResps);
   if (secGroups.length > 0) {

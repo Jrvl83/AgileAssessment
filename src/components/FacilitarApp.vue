@@ -254,6 +254,8 @@ import { httpsCallable } from 'firebase/functions';
 import { db, auth, fns } from '../firebase.js';
 import { asegurarClaims } from '../lib/sesion.js';
 import { SECTIONS, DIMS, COACHING_QUESTIONS, getLevel } from '@agilelabs/domain';
+import { claveAnalisisFacilitar } from '../lib/facilitar.js';
+import { enCicloPorNombre } from '../lib/ciclo-web.js';
 
 // ── State ──────────────────────────────────────────────────────────────
 const screen = ref('loading');
@@ -516,24 +518,25 @@ async function loadData(claims, cicloParam) {
     } catch { teamName.value = teamId.value; }
   }
 
+  let ciclos = [];
+  try {
+    const cSnap = await getDocs(query(collection(db, 'ciclos'), ...orgFilter));
+    ciclos = cSnap.docs.map(d => ({ id: d.id, name: d.data().nombre || '', activo: !!d.data().activo }));
+  } catch { ciclos = []; }
   if (cicloParam) {
     cicloNombre.value = cicloParam;
   } else {
-    try {
-      const cSnap = await getDocs(query(collection(db, 'ciclos'), ...orgFilter));
-      const active = cSnap.docs.find(d => !!d.data().activo);
-      cicloNombre.value = active ? active.data().nombre || '' : '';
-    } catch { cicloNombre.value = ''; }
+    const active = ciclos.find(c => c.activo);
+    cicloNombre.value = active ? active.name : '';
   }
 
   try {
     // Las reglas exigen filtrar por orgId.
     const constraints = [...orgFilter];
     if (teamId.value) constraints.push(where('equipoId', '==', teamId.value));
-    if (cicloNombre.value) constraints.push(where('ciclo', '==', cicloNombre.value));
     const q = query(collection(db, 'respuestas'), ...constraints);
     const rSnap = await getDocs(q);
-    const resps = rSnap.docs.map(d => d.data());
+    const resps = rSnap.docs.map(d => d.data()).filter(r => enCicloPorNombre(r, cicloNombre.value, ciclos));
     responseCount.value = resps.length;
     if (resps.length) {
       DIMS.forEach(d => {
@@ -547,7 +550,7 @@ async function loadData(claims, cicloParam) {
 
   if (teamId.value && cicloNombre.value) {
     try {
-      const aiSnap = await getDoc(doc(db, 'analisis_ia', `${teamId.value}_${cicloNombre.value}`));
+      const aiSnap = await getDoc(doc(db, 'analisis_ia', claveAnalisisFacilitar(teamId.value, cicloNombre.value)));
       aiData.value = aiSnap.exists() ? aiSnap.data() : null;
     } catch { aiData.value = null; }
   }
