@@ -1,15 +1,54 @@
 // Presentación para pantalla ancha (videollamada compartida, tablet, web, teléfono horizontal):
 // tipografía grande y solo ‹ › (y ←/→ en web). Las notas del coach y las acciones quedan en la guía.
 import { space } from '@agilelabs/tokens';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { createContext, useContext, useMemo } from 'react';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Boton, Medidor, Texto, useTema } from '../../ui';
 import { etiquetaDimension, type NivelPaso } from './contenidoPaso';
 import { Flecha, type PropsPaso } from './PasoGuia';
 
+/** Lado corto a partir del cual se usan los tamaños completos (tablets, escritorio). */
+export const LADO_CORTO_COMPLETO = 720;
+const ESCALA_MINIMA = 0.5;
+
+/**
+ * Factor de la tipografía y el espaciado según el lado corto de la ventana: 1 en tablet o escritorio,
+ * menos en un teléfono horizontal (~411 dp de alto) para que la portada quepa.
+ */
+export function escalaPresentacion(ancho: number, alto: number): number {
+  return Math.max(ESCALA_MINIMA, Math.min(1, Math.min(ancho, alto) / LADO_CORTO_COMPLETO));
+}
+
+function crearEstilos(f: number) {
+  const t = (n: number) => Math.round(n * f);
+  return StyleSheet.create({
+    centro: {
+      flexGrow: 1,
+      justifyContent: 'center',
+      gap: t(space[4] ?? 24),
+      maxWidth: 1100,
+      width: '100%',
+      alignSelf: 'center',
+    },
+    antetitulo: { fontSize: Math.max(14, t(18)), lineHeight: Math.max(20, t(24)), letterSpacing: 1, textTransform: 'uppercase' },
+    titulo: { fontSize: t(56), lineHeight: t(62) },
+    texto: { fontSize: Math.max(16, t(28)), lineHeight: Math.max(24, t(40)) },
+    puntaje: { flexDirection: 'row', alignItems: 'center', gap: t(space[4] ?? 24) },
+    pct: { fontSize: t(120), lineHeight: t(128) },
+    medidor: { transform: [{ scale: Math.max(1, 2 * f) }], transformOrigin: 'left center', paddingVertical: 4 },
+  });
+}
+
+type Estilos = ReturnType<typeof crearEstilos>;
+const EstilosContexto = createContext<Estilos>(crearEstilos(1));
+
 export function PasoPresentacion({ contenido, indice, total, onAnterior, onSiguiente, onSalir, creadas }: PropsPaso) {
   const { c } = useTema();
   const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const f = escalaPresentacion(width, height);
+  const e = useMemo(() => crearEstilos(f), [f]);
   return (
     <View
       style={[
@@ -26,8 +65,11 @@ export function PasoPresentacion({ contenido, indice, total, onAnterior, onSigui
       <View style={estilos.cabecera}>
         <Boton titulo="Salir" variante="secundario" onPress={onSalir} />
       </View>
-      <ScrollView contentContainerStyle={estilos.centro}>
-        <Contenido contenido={contenido} creadas={creadas} />
+      {/* Solo el cuerpo se desplaza: Salir y la barra ‹ Paso k de n › quedan fijas. */}
+      <ScrollView testID="cuerpo-presentacion" style={estilos.cuerpo} contentContainerStyle={e.centro}>
+        <EstilosContexto.Provider value={e}>
+          <Contenido contenido={contenido} creadas={creadas} />
+        </EstilosContexto.Provider>
       </ScrollView>
       <View style={estilos.pie}>
         <Flecha simbolo="‹" etiqueta="Paso anterior" onPress={onAnterior} deshabilitada={indice === 0} />
@@ -41,6 +83,7 @@ export function PasoPresentacion({ contenido, indice, total, onAnterior, onSigui
 }
 
 function Contenido({ contenido: k, creadas }: Pick<PropsPaso, 'contenido' | 'creadas'>) {
+  const estilos = useContext(EstilosContexto);
   switch (k.tipo) {
     case 'portada':
       return (
@@ -126,6 +169,7 @@ function Contenido({ contenido: k, creadas }: Pick<PropsPaso, 'contenido' | 'cre
 }
 
 function Puntaje({ pct, nivel }: { pct: number | null; nivel: NivelPaso | null }) {
+  const estilos = { ...useContext(EstilosContexto), nivel: estilosFijos.nivel };
   if (pct === null || !nivel) return null;
   return (
     <View style={estilos.puntaje}>
@@ -143,20 +187,10 @@ function Puntaje({ pct, nivel }: { pct: number | null; nivel: NivelPaso | null }
 const estilos = StyleSheet.create({
   raiz: { flex: 1, gap: space[3] ?? 16 },
   cabecera: { flexDirection: 'row', justifyContent: 'flex-end' },
-  centro: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    gap: space[4] ?? 24,
-    maxWidth: 1100,
-    width: '100%',
-    alignSelf: 'center',
-  },
-  antetitulo: { fontSize: 18, lineHeight: 24, letterSpacing: 1, textTransform: 'uppercase' },
-  titulo: { fontSize: 56, lineHeight: 62 },
-  texto: { fontSize: 28, lineHeight: 40 },
-  puntaje: { flexDirection: 'row', alignItems: 'center', gap: space[4] ?? 24 },
-  pct: { fontSize: 120, lineHeight: 128 },
-  nivel: { gap: space[2] ?? 12 },
-  medidor: { transform: [{ scale: 2 }], transformOrigin: 'left center', paddingVertical: 4 },
+  cuerpo: { flex: 1 },
   pie: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+});
+
+const estilosFijos = StyleSheet.create({
+  nivel: { gap: space[2] ?? 12 },
 });

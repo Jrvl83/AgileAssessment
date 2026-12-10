@@ -1,6 +1,7 @@
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { COACHING_QUESTIONS } from '@agilelabs/domain';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { DocLeido } from '../../src/data/datos';
 import { crearDatos, DatosProvider } from '../../src/data/DatosProvider';
@@ -186,6 +187,32 @@ describe('Facilitar sesión', () => {
     expect(ScreenOrientation.lockAsync).not.toHaveBeenCalled();
     await act(async () => screen.unmount());
     expect(ScreenOrientation.lockAsync).toHaveBeenCalledWith(ScreenOrientation.OrientationLock.PORTRAIT_UP);
+  });
+
+  it('teléfono horizontal (915×411): el cuerpo se desplaza y la tipografía se reduce; la barra queda fija', async () => {
+    mockDimensiones.height = 411;
+    try {
+      await montar(915);
+      const cuerpo = screen.getByTestId('cuerpo-presentacion');
+      const pct = within(cuerpo).getByText('70 %');
+      expect(StyleSheet.flatten(pct.props.style).fontSize).toBeLessThanOrEqual(72);
+      // La barra ‹ Paso k de n › está fuera del área que se desplaza.
+      expect(within(cuerpo).queryByText('Paso 1 de 8')).toBeNull();
+      expect(screen.getByText('Paso 1 de 8')).toBeTruthy();
+    } finally {
+      mockDimensiones.height = 844;
+    }
+  });
+
+  it('en tablet (1024×768) la presentación conserva los tamaños completos', async () => {
+    mockDimensiones.height = 768;
+    try {
+      await montar(1024);
+      const pct = within(screen.getByTestId('cuerpo-presentacion')).getByText('70 %');
+      expect(StyleSheet.flatten(pct.props.style).fontSize).toBe(120);
+    } finally {
+      mockDimensiones.height = 844;
+    }
   });
 
   it('al montar no llama a analyzeTeamWithClaude', async () => {
