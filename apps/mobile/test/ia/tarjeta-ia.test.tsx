@@ -222,6 +222,15 @@ describe('Tarjeta de análisis con IA', () => {
     expect((await screen.findByLabelText('Contexto para la IA (opcional)')).props.value).toBe('');
   });
 
+  it('sin ciclo abierto, la acción nueva del Plan va sin ciclo (como la web)', async () => {
+    await montar(TRES, null, (p) =>
+      p.emitir('ciclos', [{ id: 'c1', datos: { nombre: 'Ciclo 2', activo: false, ownerId: 'u1', orgId: 'o1', creadoEn: 200 } }]),
+    );
+    await fireEvent.press(screen.getByRole('tab', { name: 'Plan' }));
+    await fireEvent.press(await screen.findByRole('button', { name: '+ Acción' }));
+    expect(await screen.findByText('Ciclo: sin ciclo')).toBeTruthy();
+  });
+
   it('sin tope no muestra el uso', async () => {
     const p = await montar(TRES, null);
     jest.spyOn(p, 'llamar').mockResolvedValue({ data: GUARDADO, fromCache: false, uso: { usados: 3, tope: null } });

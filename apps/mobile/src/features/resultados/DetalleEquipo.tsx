@@ -1,5 +1,5 @@
 // Detalle de un equipo: cabecera (volver, nombre, QR) y pestañas Resultados · Plan.
-import { cicloObjetivo, type CicloDoc } from '@agilelabs/domain';
+import type { CicloDoc } from '@agilelabs/domain';
 import { radius, space } from '@agilelabs/tokens';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
@@ -98,7 +98,7 @@ export default function DetalleEquipo() {
               <Resultados equipoId={equipo.id} ciclos={cics.datos} onVerQr={verQr} />
             ) : null
           ) : (
-            <Plan equipo={equipo} cicloPorDefecto={cicloObjetivo(cics.datos ?? [])?.nombre ?? ''} portalToken={null} />
+            <Plan equipo={equipo} cicloPorDefecto={(cics.datos ?? []).find((c) => c.activo)?.nombre ?? ''} portalToken={null} />
           )}
         </>
       ) : eqs.datos ? (

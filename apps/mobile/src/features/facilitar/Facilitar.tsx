@@ -130,7 +130,8 @@ export default function Facilitar() {
       {hoja ? (
         <HojaAccion
           equipo={equipo}
-          cicloPorDefecto={ciclo.nombre}
+          // Como la web: la acción va al ciclo abierto; con el ciclo ya cerrado, sin ciclo.
+          cicloPorDefecto={ciclo.activo ? ciclo.nombre : ''}
           dimensionPorDefecto={hoja.dimension}
           onCreada={(a) => {
             setCreadas((xs) => [...xs, a]);

@@ -53,11 +53,15 @@ const GUARDADO = {
   generadoEn: '2026-12-05T12:00:00Z',
 };
 
-async function montar(ancho: number, guardado: Record<string, unknown> | null = null): Promise<DobleDatos> {
+async function montar(
+  ancho: number,
+  guardado: Record<string, unknown> | null = null,
+  ciclos: DocLeido[] = CICLOS,
+): Promise<DobleDatos> {
   mockDimensiones.width = ancho;
   const p = dobleDatos({
     equipos: [{ id: 'e1', datos: { nombre: 'Orión', activo: true, ownerId: 'u1', orgId: 'o1' } }],
-    ciclos: CICLOS,
+    ciclos,
     respuestas: TRES,
   });
   await render(
@@ -155,6 +159,22 @@ describe('Facilitar sesión', () => {
     expect(screen.getByText('Brecha en eventos entre roles')).toBeTruthy();
     for (let i = 0; i < 6; i++) await siguiente();
     expect(screen.getByText('Paso 8 de 8')).toBeTruthy();
+  });
+
+  it('con el ciclo ya cerrado, la acción creada en la sesión va sin ciclo (como la web)', async () => {
+    const p = await montar(390, null, [
+      { id: 'c1', datos: { nombre: 'Ciclo 2', activo: false, ownerId: 'u1', orgId: 'o1', creadoEn: 200 } },
+    ]);
+    await siguiente();
+    await fireEvent.press(screen.getByRole('button', { name: '+ Acción al plan' }));
+    expect(screen.getByText('Ciclo: sin ciclo')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Iniciativa'), 'Retro con datos');
+    await fireEvent.press(screen.getByRole('button', { name: 'Agregar' }));
+    await waitFor(() =>
+      expect(p.escrituras).toContainEqual(
+        expect.objectContaining({ op: 'crear', col: 'planes', datos: expect.objectContaining({ ciclo: '' }) })
+      )
+    );
   });
 
   it('al montar no llama a analyzeTeamWithClaude', async () => {
