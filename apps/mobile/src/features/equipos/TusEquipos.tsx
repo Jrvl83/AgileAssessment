@@ -80,11 +80,12 @@ export default function TusEquipos() {
   }
 
   function eliminar(e: Equipo) {
-    setMenu(null);
+    // La confirmación se pide con el menú aún abierto: en iOS un Alert lanzado mientras un
+    // Modal se está cerrando puede no llegar a mostrarse.
     void accion(async () => {
-      if (await confirmar(`¿Eliminar «${e.nombre}»?`, MENSAJE_ELIMINAR, { destructivo: true })) {
-        await datos.equipos.borrar(e.id);
-      }
+      const ok = await confirmar(`¿Eliminar «${e.nombre}»?`, MENSAJE_ELIMINAR, { destructivo: true });
+      setMenu(null);
+      if (ok) await datos.equipos.borrar(e.id);
     });
   }
 
