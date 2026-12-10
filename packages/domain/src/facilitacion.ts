@@ -18,9 +18,10 @@ export function pasosFacilitacion(
   ia: { narrativa?: unknown; focusSesion?: unknown } | null,
 ): PasoFacilitacion[] {
   const pasos: PasoFacilitacion[] = [{ tipo: 'portada' }];
-  if (ia?.narrativa) pasos.push({ tipo: 'ia-narrativa' });
+  // Solo con contenido real: una narrativa vacía o un foco vacío no merecen un paso.
+  if (typeof ia?.narrativa === 'string' && ia.narrativa.trim()) pasos.push({ tipo: 'ia-narrativa' });
   for (const d of DIMS) pasos.push({ tipo: 'dimension', dimKey: d.key });
-  if (ia?.focusSesion) pasos.push({ tipo: 'ia-foco' });
+  if (Array.isArray(ia?.focusSesion) && ia.focusSesion.length > 0) pasos.push({ tipo: 'ia-foco' });
   pasos.push({ tipo: 'cierre' });
   return pasos;
 }

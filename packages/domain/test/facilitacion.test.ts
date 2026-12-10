@@ -11,7 +11,7 @@ describe('pasosFacilitacion', () => {
     expect(p.slice(1, 7)).toEqual(DIMS.map((d) => ({ tipo: 'dimension', dimKey: d.key })));
   });
   it('con narrativa y foco: 10 pasos en orden', () => {
-    const p = pasosFacilitacion({ narrativa: 'x', focusSesion: { a: 1 } });
+    const p = pasosFacilitacion({ narrativa: 'x', focusSesion: [{ dimension: 'eventos', razon: 'r', prioridad: 1 }] });
     expect(p).toHaveLength(10);
     expect(p[1]).toEqual({ tipo: 'ia-narrativa' });
     expect(p[8]).toEqual({ tipo: 'ia-foco' });
@@ -19,6 +19,13 @@ describe('pasosFacilitacion', () => {
   });
   it('IA sin campos no agrega pasos', () => {
     expect(pasosFacilitacion({})).toHaveLength(8);
+  });
+  it('foco vacío o que no es lista y narrativa vacía no agregan pasos', () => {
+    expect(pasosFacilitacion({ focusSesion: [] })).toHaveLength(8);
+    expect(pasosFacilitacion({ focusSesion: { a: 1 } })).toHaveLength(8);
+    expect(pasosFacilitacion({ narrativa: '' })).toHaveLength(8);
+    expect(pasosFacilitacion({ narrativa: '   ' })).toHaveLength(8);
+    expect(pasosFacilitacion({ narrativa: { texto: 'x' } })).toHaveLength(8);
   });
 });
 
