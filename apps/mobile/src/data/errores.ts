@@ -15,6 +15,7 @@ export type CodigoError =
   | 'validacion'
   | 'consentimiento-ia'
   | 'cupo-ia'
+  | 'sin-respuestas'
   | 'desconocido';
 
 export class ErrorApp extends Error {

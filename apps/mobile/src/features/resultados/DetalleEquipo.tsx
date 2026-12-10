@@ -11,6 +11,7 @@ import { useEnVivo } from '../../data/vivo';
 import { Aviso, Boton, IconoQr, Pantalla, Texto, useTema } from '../../ui';
 import { useContextoOrgSiLista } from '../cuenta/useContextoOrg';
 import { Plan } from '../plan/Plan';
+import { BotonPublicar } from '../publicar/BotonPublicar';
 import { Resultados } from './Resultados';
 
 type Pestana = 'resultados' | 'plan';
@@ -67,6 +68,7 @@ export default function DetalleEquipo() {
       ) : equipo ? (
         <>
           <Texto variante="title">{equipo.nombre}</Texto>
+          {cics.datos ? <BotonPublicar equipoId={equipo.id} ciclos={cics.datos} /> : null}
           <View accessibilityRole="tablist" style={[estilos.pestanas, { borderColor: c.line }]}>
             {PESTANAS.map((p) => {
               const activa = p.id === pestana;

@@ -8,6 +8,7 @@ import { crearEnlaces } from './enlaces';
 import { crearEquipos } from './equipos';
 import { crearIA } from './ia';
 import { crearPlanes } from './planes';
+import { crearPublicacion } from './publicacion';
 import { crearRespuestas } from './respuestas';
 
 export const cuenta = crearCuenta(puertoFirebase);
@@ -18,7 +19,8 @@ export const respuestas = crearRespuestas(puertoDatos);
 export const enlaces = crearEnlaces(puertoDatos, configEntorno().urlEncuesta);
 export const ia = crearIA(puertoDatos);
 export const planes = crearPlanes(puertoDatos);
-export const datos = { equipos, ciclos, respuestas, enlaces, ia, planes };
+export const publicacion = crearPublicacion(puertoDatos);
+export const datos = { equipos, ciclos, respuestas, enlaces, ia, planes, publicacion };
 export { crearDatos, DatosProvider, useDatos, type Datos } from './DatosProvider';
 export { sugerirNombreCiclo } from './ciclos';
 export type { Categoria, Equipo } from './equipos';
