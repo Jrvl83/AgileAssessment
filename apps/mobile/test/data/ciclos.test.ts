@@ -52,3 +52,31 @@ describe('ciclos', () => {
     expect(sugerirNombreCiclo([c('2', 'Ciclo 2')])).toBe('Ciclo 3');
   });
 });
+
+describe('ciclos: errores de escritura en español', () => {
+  const denegado = () => Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' });
+
+  it('crearYAbrir traduce el rechazo del puerto', async () => {
+    const p = dobleDatos();
+    p.crear = jest.fn().mockRejectedValue(Object.assign(new Error('offline'), { code: 'unavailable' }));
+    await expect(crearCiclos(p).crearYAbrir(ctx, 'Ciclo 1', [])).rejects.toMatchObject({
+      name: 'ErrorApp',
+      codigo: 'sin-red',
+      mensaje: 'Sin conexión. Revisa tu internet e inténtalo de nuevo.',
+    });
+  });
+
+  it('crearYAbrir deja pasar la validación sin cambios', async () => {
+    const p = dobleDatos();
+    await expect(crearCiclos(p).crearYAbrir(ctx, '', [])).rejects.toMatchObject({
+      codigo: 'validacion',
+      mensaje: 'Escribe un nombre para el ciclo.',
+    });
+  });
+
+  it('cerrar traduce el rechazo', async () => {
+    const p = dobleDatos();
+    p.actualizar = jest.fn().mockRejectedValue(denegado());
+    await expect(crearCiclos(p).cerrar('c1')).rejects.toMatchObject({ name: 'ErrorApp', codigo: 'permiso' });
+  });
+});

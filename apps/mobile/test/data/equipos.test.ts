@@ -51,3 +51,32 @@ describe('equipos', () => {
     expect(p.activas()).toBe(0);
   });
 });
+
+describe('equipos: errores de escritura en español', () => {
+  const PERMISO = 'No tienes permiso para hacer esto. Revisa que tu email esté verificado y tu suscripción activa.';
+  const denegado = () => Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' });
+
+  function fallando() {
+    const p = dobleDatos();
+    p.crear = jest.fn().mockRejectedValue(denegado());
+    p.actualizar = jest.fn().mockRejectedValue(denegado());
+    p.borrar = jest.fn().mockRejectedValue(denegado());
+    return crearEquipos(p);
+  }
+
+  it('crear traduce el rechazo', async () => {
+    await expect(fallando().crear(ctx, { nombre: 'A' })).rejects.toMatchObject({ name: 'ErrorApp', codigo: 'permiso', mensaje: PERMISO });
+  });
+
+  it('cambiarActivo traduce el rechazo', async () => {
+    await expect(fallando().cambiarActivo('e1', false)).rejects.toMatchObject({ codigo: 'permiso', mensaje: PERMISO });
+  });
+
+  it('cambiarCategoria traduce el rechazo', async () => {
+    await expect(fallando().cambiarCategoria('e1', 'Otro')).rejects.toMatchObject({ codigo: 'permiso', mensaje: PERMISO });
+  });
+
+  it('borrar traduce el rechazo', async () => {
+    await expect(fallando().borrar('e1')).rejects.toMatchObject({ codigo: 'permiso', mensaje: PERMISO });
+  });
+});

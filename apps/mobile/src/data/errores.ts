@@ -109,3 +109,12 @@ export function aErrorApp(e: unknown, origen: 'datos' | 'cuenta' = 'datos'): Err
   }
   return new ErrorApp('desconocido', MENSAJES.desconocido);
 }
+
+/** Ejecuta una escritura de datos y rechaza con un ErrorApp en español (un ErrorApp pasa tal cual). */
+export async function traducirDatos<T>(f: () => Promise<T>): Promise<T> {
+  try {
+    return await f();
+  } catch (e) {
+    throw aErrorApp(e, 'datos');
+  }
+}

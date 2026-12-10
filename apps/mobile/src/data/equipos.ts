@@ -1,5 +1,6 @@
 // Datos de equipos: mismas escrituras que la web (admin-api.js), sobre el puerto de datos.
 import { BORRAR_CAMPO, type DocLeido, type PuertoDatos } from './datos';
+import { traducirDatos } from './errores';
 
 export type Categoria = 'Software' | 'Conocimiento' | 'Operaciones' | 'Otro';
 
@@ -38,11 +39,12 @@ export function crearEquipos(p: PuertoDatos) {
     crear(ctx: { orgId: string; uid: string }, d: { nombre: string; category?: Categoria }): Promise<string> {
       const datos: Record<string, unknown> = { nombre: d.nombre, activo: true, ownerId: ctx.uid, orgId: ctx.orgId };
       if (d.category) datos.category = d.category;
-      return p.crear('equipos', datos);
+      return traducirDatos(() => p.crear('equipos', datos));
     },
-    cambiarActivo: (id: string, activo: boolean): Promise<void> => p.actualizar('equipos', id, { activo }),
+    cambiarActivo: (id: string, activo: boolean): Promise<void> =>
+      traducirDatos(() => p.actualizar('equipos', id, { activo })),
     cambiarCategoria: (id: string, c: Categoria | null): Promise<void> =>
-      p.actualizar('equipos', id, { category: c ?? BORRAR_CAMPO }),
-    borrar: (id: string): Promise<void> => p.borrar('equipos', id),
+      traducirDatos(() => p.actualizar('equipos', id, { category: c ?? BORRAR_CAMPO })),
+    borrar: (id: string): Promise<void> => traducirDatos(() => p.borrar('equipos', id)),
   };
 }
