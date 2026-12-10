@@ -101,10 +101,11 @@ describe('aErrorApp', () => {
     expect(aErrorApp(fb(code, ''))).toMatchObject({ codigo, mensaje });
   });
 
-  it('failed-precondition sin prefijo y con mensaje conserva el mensaje del servidor', () => {
-    expect(aErrorApp(fb('failed-precondition', 'Mensaje del servidor.'))).toMatchObject({
+  it('failed-precondition de Firestore con mensaje real en inglés → texto en español', () => {
+    const e = aErrorApp(fb('failed-precondition', 'The query requires an index. You can create it here: https://x'));
+    expect(e).toMatchObject({
       codigo: 'precondicion',
-      mensaje: 'Mensaje del servidor.',
+      mensaje: 'No se pudo completar la operación. Actualiza e inténtalo de nuevo.',
     });
   });
 

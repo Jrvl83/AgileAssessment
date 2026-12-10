@@ -94,7 +94,7 @@ export function aErrorApp(e: unknown, origen: 'datos' | 'cuenta' = 'datos'): Err
     if (code === 'permission-denied') return new ErrorApp('permiso', MENSAJES.permiso);
     if (code === 'not-found') return new ErrorApp('no-encontrado', MENSAJES.noEncontrado);
     if (code === 'resource-exhausted') return new ErrorApp('desconocido', MENSAJES.demasiadasPeticiones);
-    if (code === 'failed-precondition' && !message) return new ErrorApp('precondicion', MENSAJES.precondicionFirestore);
+    if (code === 'failed-precondition' && (origen === 'datos' || !message)) return new ErrorApp('precondicion', MENSAJES.precondicionFirestore);
     if (c === 'unavailable' || c === 'deadline-exceeded') return new ErrorApp('sin-red', MENSAJES.sinRed);
     // Sin red el SDK JS de Functions no recibe respuesta (status 0) y lanza internal/'internal';
     // los errores internos del servidor traen su propio mensaje ('Error interno.').
