@@ -6,6 +6,7 @@ import { useDatos } from '../../data/DatosProvider';
 import { aErrorApp, type ErrorApp } from '../../data/errores';
 import type { AnalisisIA } from '../../data/ia';
 import { useEnVivo } from '../../data/vivo';
+import { useContextoOrgSiLista } from '../cuenta/useContextoOrg';
 
 /** Mínimo de respuestas del ciclo para poder generar (igual que la Cloud Function). */
 export const MINIMO_RESPUESTAS_IA = 3;
@@ -38,12 +39,15 @@ export function useAnalisisIA(
   cargandoRespuestas = false,
 ): EstadoAnalisisIA {
   const { ia } = useDatos();
+  const orgId = useContextoOrgSiLista()?.orgId ?? null;
   const nombre = ciclo?.nombre ?? null;
   const cicloId = ciclo?.id ?? null;
 
   const vivo = useEnVivo<AnalisisIA | null>(
-    teamId && nombre ? (cb, err) => ia.escucharGuardado(teamId, nombre, cb, (e) => err(aErrorApp(e))) : null,
-    [ia, teamId, nombre],
+    orgId && teamId && nombre
+      ? (cb, err) => ia.escucharGuardado(orgId, teamId, nombre, cb, (e) => err(aErrorApp(e)))
+      : null,
+    [ia, orgId, teamId, nombre],
   );
 
   // Lo que devolvió el último generar, hasta que la suscripción vuelva a emitir.

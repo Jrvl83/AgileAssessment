@@ -40,20 +40,40 @@ function traducirGenerar(e: unknown): ErrorApp {
     const msg = typeof o.message === 'string' && o.message ? o.message : 'Debes aceptar el uso de IA para generar análisis.';
     return new ErrorApp('consentimiento-ia', msg);
   }
+  // El servidor revisa workspaces.aiEnabled antes del consentimiento; activarIA activa ambos.
+  if (code === 'failed-precondition' && typeof o.message === 'string' && /no está activada/i.test(o.message)) {
+    return new ErrorApp('consentimiento-ia', o.message);
+  }
   if (code === 'resource-exhausted') return new ErrorApp('cupo-ia', 'Usaste todos los análisis de IA de este mes.');
   return aErrorApp(e, 'cuenta');
 }
 
 export function crearIA(p: PuertoDatos) {
   return {
-    /** Análisis guardado del equipo y ciclo (null si no existe). No llama al callable. */
+    /**
+     * Análisis guardado del equipo y ciclo (null si no existe). No llama al callable. Es una consulta
+     * de lista (orgId + teamId): las reglas niegan leer o escuchar un documento que no existe.
+     */
     escucharGuardado(
+      orgId: string,
       teamId: string,
       ciclo: string,
       cb: (a: AnalisisIA | null) => void,
       err: (e: unknown) => void,
     ): () => void {
-      return p.escucharDoc('analisis_ia', claveAnalisisIA(teamId, ciclo), (d) => cb(d ? (d.datos as AnalisisIA) : null), err);
+      const clave = claveAnalisisIA(teamId, ciclo);
+      return p.escuchar(
+        'analisis_ia',
+        [
+          ['orgId', '==', orgId],
+          ['teamId', '==', teamId],
+        ],
+        (docs) => {
+          const d = docs.find((x) => x.id === clave);
+          cb(d ? (d.datos as AnalisisIA) : null);
+        },
+        err,
+      );
     },
     async generar(d: { teamId: string; ciclo: string; cicloId: string; contextoCoach?: string }): Promise<ResultadoIA> {
       try {
