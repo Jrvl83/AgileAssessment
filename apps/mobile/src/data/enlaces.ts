@@ -26,7 +26,7 @@ function tokenExistente(p: PuertoDatos, orgId: string, equipoId: string): Promis
       (e) => {
         if (terminado) return;
         fin();
-        rechazar(aErrorApp(e));
+        rechazar(aErrorApp(e, 'datos'));
       },
     );
     if (terminado) cancelar();

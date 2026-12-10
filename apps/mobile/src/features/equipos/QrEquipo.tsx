@@ -13,6 +13,8 @@ import { Aviso, Boton, Pantalla, Tarjeta, Texto, useTema } from '../../ui';
 import { useContextoOrgSiLista } from '../cuenta/useContextoOrg';
 
 const TAM_QR = 220;
+// Excepción deliberada a la regla de tokens: el QR debe seguir siendo escaneable en tema oscuro.
+const COLORES_QR = { color: 'black', backgroundColor: 'white' } as const;
 
 export default function QrEquipo() {
   const router = useRouter();
@@ -24,11 +26,11 @@ export default function QrEquipo() {
 
   const eqs = useEnVivo<Equipo[]>(
     orgId ? (cb, err) => datos.equipos.escuchar(orgId, cb, (e) => err(aErrorApp(e))) : null,
-    [orgId, datos],
+    [orgId, datos]
   );
   const cics = useEnVivo<CicloDoc[]>(
     orgId ? (cb, err) => datos.ciclos.escuchar(orgId, cb, (e) => err(aErrorApp(e))) : null,
-    [orgId, datos],
+    [orgId, datos]
   );
   const equipo = eqs.datos?.find((e) => e.id === id);
   const abierto = cics.datos?.find((x) => x.activo);
@@ -36,6 +38,7 @@ export default function QrEquipo() {
   const [url, setUrl] = useState<string>();
   const [errorEnlace, setErrorEnlace] = useState<string>();
   const [aviso, setAviso] = useState<string>();
+  const [errorAccion, setErrorAccion] = useState<string>();
 
   useEffect(() => {
     if (!orgId || !id) return;
@@ -44,7 +47,7 @@ export default function QrEquipo() {
     setErrorEnlace(undefined);
     datos.enlaces.enlaceEquipo(orgId, id).then(
       (u) => activo && setUrl(u),
-      (e) => activo && setErrorEnlace(aErrorApp(e).mensaje),
+      (e) => activo && setErrorEnlace(aErrorApp(e).mensaje)
     );
     return () => {
       activo = false;
@@ -55,10 +58,11 @@ export default function QrEquipo() {
     if (!url) return;
     try {
       await Clipboard.setStringAsync(url);
+      setErrorAccion(undefined);
       setAviso('Link copiado');
     } catch {
       setAviso(undefined);
-      setErrorEnlace('No se pudo copiar el link. Inténtalo de nuevo.');
+      setErrorAccion('No se pudo copiar el link. Inténtalo de nuevo.');
     }
   }
 
@@ -66,12 +70,13 @@ export default function QrEquipo() {
     if (!url || !equipo) return;
     try {
       await Share.share({ message: `Responde la encuesta de ${equipo.nombre}: ${url}` });
+      setErrorAccion(undefined);
     } catch {
-      setErrorEnlace('No se pudo abrir el menú de compartir. Inténtalo de nuevo.');
+      setErrorAccion('No se pudo abrir el menú de compartir. Inténtalo de nuevo.');
     }
   }
 
-  const error = errorEnlace ?? eqs.error?.mensaje ?? cics.error?.mensaje;
+  const error = errorEnlace ?? errorAccion ?? eqs.error?.mensaje ?? cics.error?.mensaje;
   const cargando = eqs.cargando || cics.cargando;
 
   return (
@@ -100,12 +105,16 @@ export default function QrEquipo() {
           <Tarjeta>
             <View style={estilos.qr} accessible accessibilityLabel={`Código QR de la encuesta de ${equipo.nombre}`}>
               {url ? (
-                <QRCode value={url} size={TAM_QR} color="black" backgroundColor="white" />
+                <QRCode value={url} size={TAM_QR} quietZone={12} {...COLORES_QR} />
               ) : errorEnlace ? null : (
                 <ActivityIndicator accessibilityLabel="Preparando el link" color={c.action} />
               )}
             </View>
-            {url ? <Texto variante="secondary" selectable>{url}</Texto> : null}
+            {url ? (
+              <Texto variante="secondary" selectable>
+                {url}
+              </Texto>
+            ) : null}
           </Tarjeta>
           {aviso ? (
             <Aviso tipo="exito">
@@ -126,6 +135,5 @@ export default function QrEquipo() {
 
 const estilos = StyleSheet.create({
   espacio: { marginTop: space[4] ?? 24 },
-  // Fondo blanco fijo: el QR necesita contraste propio para escanearse, también en tema oscuro.
   qr: { alignSelf: 'center', alignItems: 'center', justifyContent: 'center', minHeight: TAM_QR, minWidth: TAM_QR },
 });
