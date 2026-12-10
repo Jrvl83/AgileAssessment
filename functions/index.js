@@ -634,7 +634,7 @@ exports.analyzeTeamWithClaude = functions
       const ownerId = context.auth && context.auth.uid;
       const teamId = (data.teamId || '').trim();
       const ciclo = (data.ciclo || '').trim() || null;
-      const cicloId = (data.cicloId || '').trim() || null;
+      const cicloId = (typeof data.cicloId === 'string' ? data.cicloId : '').trim() || null;
       const contextoCoach = (data.contextoCoach || '').trim() || null;
       const documentoContexto = (data.documentoContexto || '').trim() || null;
       const images = Array.isArray(data.images) ? data.images : null;

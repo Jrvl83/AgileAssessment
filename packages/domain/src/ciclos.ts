@@ -64,7 +64,7 @@ export function cicloObjetivo<T extends { nombre: string; activo: boolean; cread
   const abierto = cs.find((c) => c.activo);
   if (abierto) return abierto;
   const ordenados = ordenarCiclos(cs);
-  return ordenados.at(-1) ?? null;
+  return ordenados[ordenados.length - 1] ?? null;
 }
 
 /** Clave del documento de análisis IA (misma regla que las Cloud Functions). */
