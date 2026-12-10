@@ -200,6 +200,41 @@ describe('Tarjeta de análisis con IA', () => {
     expect(llamadasA(llamar, 'analyzeTeamWithClaude')).toBe(2);
   });
 
+  it('consentimiento: "Ahora no" cierra sin activarIA ni reintento', async () => {
+    const p = await montar(TRES, null);
+    const llamar = jest.spyOn(p, 'llamar');
+    llamar.mockRejectedValueOnce({
+      code: 'functions/failed-precondition',
+      message: 'Falta consentimiento',
+      details: { motivo: 'consentimiento-ia' },
+    });
+    await fireEvent.press(screen.getByRole('button', { name: 'Generar análisis' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Ahora no' }));
+    expect(screen.queryByRole('button', { name: 'Aceptar y continuar' })).toBeNull();
+    expect(llamadasA(llamar, 'activarIA')).toBe(0);
+    expect(llamadasA(llamar, 'analyzeTeamWithClaude')).toBe(1);
+  });
+
+  it('consentimiento: doble toque en "Aceptar y continuar" llama activarIA una vez', async () => {
+    const p = await montar(TRES, null);
+    const llamar = jest.spyOn(p, 'llamar');
+    let activar: (v: unknown) => void = () => {};
+    llamar
+      .mockRejectedValueOnce({ code: 'functions/failed-precondition', message: 'x', details: { motivo: 'consentimiento-ia' } })
+      .mockReturnValueOnce(new Promise((r) => (activar = r)))
+      .mockResolvedValueOnce({ data: GUARDADO, fromCache: false, uso: { usados: 1, tope: 10 } });
+    await fireEvent.press(screen.getByRole('button', { name: 'Generar análisis' }));
+    const aceptar = await screen.findByRole('button', { name: 'Aceptar y continuar' });
+    await act(async () => {
+      fireEvent.press(aceptar);
+      fireEvent.press(aceptar);
+    });
+    await act(async () => activar({}));
+    expect(await screen.findByText('Usaste 1 de 10 análisis este mes')).toBeTruthy();
+    expect(llamadasA(llamar, 'activarIA')).toBe(1);
+    expect(llamadasA(llamar, 'analyzeTeamWithClaude')).toBe(2);
+  });
+
   it('cupo-ia muestra el mensaje', async () => {
     const p = await montar(TRES, null);
     jest.spyOn(p, 'llamar').mockRejectedValue({ code: 'functions/resource-exhausted', message: 'x' });

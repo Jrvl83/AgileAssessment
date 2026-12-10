@@ -119,16 +119,25 @@ export function useAnalisisIA(
     [puedeGenerar, ciclo, clave, ia, teamId],
   );
 
+  const aceptando = useRef(false);
   const aceptarYReintentar = useCallback(async () => {
+    // Doble toque: un solo activarIA en vuelo.
+    if (aceptando.current) return;
+    aceptando.current = true;
+    const paraClave = clave;
     setPedirConsentimiento(false);
     try {
       await ia.aceptarConsentimiento();
     } catch (e) {
-      if (montado.current) setErrorGen(aErrorApp(e));
+      if (montado.current && claveActual.current === paraClave) setErrorGen(aErrorApp(e));
       return;
+    } finally {
+      aceptando.current = false;
     }
+    // Si el coach cambió de equipo o ciclo mientras tanto, no gastar cupo en el anterior.
+    if (!montado.current || claveActual.current !== paraClave) return;
     await generar(pendiente.current);
-  }, [ia, generar]);
+  }, [ia, generar, clave]);
 
   const cancelarConsentimiento = useCallback(() => setPedirConsentimiento(false), []);
 
