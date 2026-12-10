@@ -3,6 +3,7 @@
 // El estado (paso, acciones creadas, análisis) vive aquí para que girar el teléfono no lo pierda.
 import { cicloObjetivo, pasosFacilitacion, type CicloDoc } from '@agilelabs/domain';
 import { useKeepAwake } from 'expo-keep-awake';
+import * as ScreenOrientation from 'expo-screen-orientation';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, useWindowDimensions } from 'react-native';
@@ -32,6 +33,16 @@ export default function Facilitar() {
   const ctx = useContextoOrgSiLista();
   const orgId = ctx?.orgId ?? null;
   const datos = useDatos();
+
+  // Girar el teléfono a horizontal pasa a la presentación: se desbloquea el giro solo aquí y al salir
+  // se vuelve a bloquear en vertical (como el resto de la app). En web no aplica.
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    ScreenOrientation.unlockAsync().catch(() => {});
+    return () => {
+      ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
+    };
+  }, []);
 
   const eqs = useEnVivo<Equipo[]>(
     orgId ? (cb, err) => datos.equipos.escuchar(orgId, cb, (e) => err(aErrorApp(e))) : null,

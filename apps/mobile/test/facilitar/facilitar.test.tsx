@@ -1,3 +1,4 @@
+import * as ScreenOrientation from 'expo-screen-orientation';
 import { COACHING_QUESTIONS } from '@agilelabs/domain';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -175,6 +176,16 @@ describe('Facilitar sesión', () => {
         expect.objectContaining({ op: 'crear', col: 'planes', datos: expect.objectContaining({ ciclo: '' }) })
       )
     );
+  });
+
+  it('desbloquea el giro al montar y vuelve a bloquear en vertical al salir', async () => {
+    jest.mocked(ScreenOrientation.unlockAsync).mockClear();
+    jest.mocked(ScreenOrientation.lockAsync).mockClear();
+    await montar(390);
+    expect(ScreenOrientation.unlockAsync).toHaveBeenCalledTimes(1);
+    expect(ScreenOrientation.lockAsync).not.toHaveBeenCalled();
+    await act(async () => screen.unmount());
+    expect(ScreenOrientation.lockAsync).toHaveBeenCalledWith(ScreenOrientation.OrientationLock.PORTRAIT_UP);
   });
 
   it('al montar no llama a analyzeTeamWithClaude', async () => {
