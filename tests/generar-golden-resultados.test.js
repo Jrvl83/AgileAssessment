@@ -1,5 +1,8 @@
 // Genera packages/domain/test/fixtures/resultados-golden.json desde el código ANTERIOR
-// (assets/admin-api.js y functions/lib/publicacion.js). Solo corre con GENERAR_GOLDEN=1.
+// (assets/admin-api.js y la implementación propia de functions/lib/publicacion.js).
+// El golden se generó en el commit 9e3a8a4 con la implementación vieja y NO debe regenerarse:
+// publicacion.js ya delega en el dominio y regenerar compararía el dominio consigo mismo.
+// Solo corre con GENERAR_GOLDEN=1.
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { describe, test } from 'vitest';

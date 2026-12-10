@@ -52,7 +52,7 @@ export function ordenarCiclos<T extends { nombre: string; creadoEn?: Marca }>(cs
   return [...cs].sort((a, b) => {
     const ma = msDe(a.creadoEn);
     const mb = msDe(b.creadoEn);
-    if (ma === null && mb === null) return a.nombre.localeCompare(b.nombre, 'es');
+    if (ma === null && mb === null) return String(a.nombre).localeCompare(String(b.nombre), 'es');
     if (ma === null) return -1;
     if (mb === null) return 1;
     return ma - mb;

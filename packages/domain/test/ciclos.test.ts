@@ -56,6 +56,13 @@ describe('ordenarCiclos', () => {
   });
 });
 
+describe('ordenarCiclos sin nombre', () => {
+  it('no lanza con un ciclo sin nombre', () => {
+    const cs = [{ nombre: 'B' }, {}, { nombre: 'A' }] as { nombre: string }[];
+    expect(() => ordenarCiclos(cs)).not.toThrow();
+  });
+});
+
 describe('cicloObjetivo', () => {
   it('devuelve el abierto', () => {
     const cs = [

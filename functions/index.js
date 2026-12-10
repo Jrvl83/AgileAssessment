@@ -468,7 +468,7 @@ exports.onPlanUpdatedByTeam = functions.firestore.document('planes/{planId}').on
 // Agrega los datos del equipo y construye el prompt para Claude.
 // allResps: todos los documentos de la colección respuestas de este equipo.
 // cicloResps (opcional): las respuestas ya filtradas por el llamador, para que prompt y conteo coincidan.
-function buildTeamPrompt(teamId, ciclo, allResps, contextoCoach, documentoContexto, cicloResps) {
+function buildTeamPrompt(teamId, ciclo, allResps, contextoCoach, documentoContexto, cicloResps, cicloId) {
   const isAllCycles = !ciclo || ciclo === 'Todos';
   const cycleResps = cicloResps || (isAllCycles ? allResps : allResps.filter((r) => r.ciclo === ciclo));
   if (!cycleResps.length) return null;
@@ -530,7 +530,9 @@ function buildTeamPrompt(teamId, ciclo, allResps, contextoCoach, documentoContex
   // Momentum vs. ciclo anterior
   let momentumText = 'Sin datos de ciclos anteriores';
   if (!isAllCycles) {
-    const prevResps = allResps.filter((r) => r.ciclo && r.ciclo !== ciclo);
+    const prevResps = allResps.filter((r) =>
+      cicloId ? r.ciclo && !perteneceAlCiclo(r, { id: cicloId, nombre: ciclo }) : r.ciclo && r.ciclo !== ciclo
+    );
     if (prevResps.length) {
       const byCycle = {};
       prevResps.forEach((r) => {
@@ -637,6 +639,9 @@ exports.analyzeTeamWithClaude = functions
       const documentoContexto = (data.documentoContexto || '').trim() || null;
       const images = Array.isArray(data.images) ? data.images : null;
 
+      if (cicloId && !ciclo) {
+        throw new functions.https.HttpsError('invalid-argument', 'ciclo es requerido cuando se envía cicloId.');
+      }
       if (!teamId) {
         throw new functions.https.HttpsError('invalid-argument', 'teamId es requerido.');
       }
@@ -704,7 +709,7 @@ exports.analyzeTeamWithClaude = functions
 
       // Llamar a Claude (solo la llamada: si lanza, no hubo respuesta y el cupo se devuelve)
       const llamar = async () => {
-        const built = buildTeamPrompt(teamId, ciclo, allResps, contextoCoach, documentoContexto, cycleResps);
+        const built = buildTeamPrompt(teamId, ciclo, allResps, contextoCoach, documentoContexto, cycleResps, cicloId);
         if (!built) {
           throw new functions.https.HttpsError('not-found', 'Sin datos para analizar.');
         }
