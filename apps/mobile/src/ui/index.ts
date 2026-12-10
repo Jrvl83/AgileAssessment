@@ -1,4 +1,4 @@
-export { TemaProvider, useTema, CLAVE_TEMA } from './tema';
+export { TemaProvider, TemaFijo, useTema, CLAVE_TEMA } from './tema';
 export type { ModoTema, ValorTema } from './tema';
 export { Texto } from './Texto';
 export type { VarianteTexto } from './Texto';

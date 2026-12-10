@@ -13,9 +13,10 @@ interface Props {
   tipo?: TipoCampo;
   error?: string;
   autoComplete?: TextInputProps['autoComplete'];
+  placeholder?: string;
 }
 
-export function Campo({ etiqueta, valor, onCambio, tipo = 'texto', error, autoComplete }: Props) {
+export function Campo({ etiqueta, valor, onCambio, tipo = 'texto', error, autoComplete, placeholder }: Props) {
   const { c } = useTema();
   const extra: Partial<TextInputProps> =
     tipo === 'email'
@@ -33,6 +34,7 @@ export function Campo({ etiqueta, valor, onCambio, tipo = 'texto', error, autoCo
         value={valor}
         onChangeText={onCambio}
         autoComplete={autoComplete}
+        placeholder={placeholder}
         placeholderTextColor={c.ink3}
         style={[
           estilos.input,

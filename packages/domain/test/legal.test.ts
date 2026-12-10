@@ -29,3 +29,18 @@ test('legalesVigentes exige términos y privacidad en la versión vigente', () =
   expect(legal.legalesVigentes({ aceptaciones: { terminos: { version: 'old' }, privacidad: { version: legal.VERSION_PRIVACIDAD } } })).toBe(false);
   expect(legal.legalesVigentes({ aceptaciones: { terminos: { version: legal.VERSION_TERMINOS } } })).toBe(false);
 });
+
+test('consentimiento IA: versión y los 4 puntos que se aceptan', () => {
+  expect(legal.CONSENTIMIENTO_IA.titulo).toBe('Antes de activar la IA');
+  expect(legal.CONSENTIMIENTO_IA.puntos.map((p) => p.etiqueta)).toEqual([
+    'Qué se envía',
+    'A quién',
+    'Para qué',
+    'Entrenamiento',
+  ]);
+  for (const p of legal.CONSENTIMIENTO_IA.puntos) expect(p.texto.length).toBeGreaterThan(0);
+  expect(legal.CONSENTIMIENTO_IA.puntos[1]!.texto).toContain('Anthropic');
+  expect(legal.cierreConsentimientoIA()).toBe(
+    `Al continuar aceptas este uso, versión ${legal.VERSION_CONSENTIMIENTO_IA}. Puedes desactivar la IA cuando quieras.`,
+  );
+});

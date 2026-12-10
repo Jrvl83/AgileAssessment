@@ -37,6 +37,14 @@ function paraEscribir(datos: Record<string, unknown>): Record<string, unknown> {
   return r;
 }
 
+/**
+ * Opciones por callable. El análisis con IA puede tardar más que los 70 s por defecto del SDK
+ * (la Cloud Function tiene 300 s); sin esto el cliente cortaría y el coach vería un error.
+ */
+export const OPCIONES_CALLABLE: Record<string, { timeout: number }> = {
+  analyzeTeamWithClaude: { timeout: 300000 },
+};
+
 export const puertoDatos: PuertoDatos = {
   escuchar: (col, filtros, cb, error) => {
     const q = query(collection(obtenerFirebase().db, col), ...filtros.map(([c, op, v]) => where(c, op, v)));
@@ -57,6 +65,7 @@ export const puertoDatos: PuertoDatos = {
     for (const o of ops) b.update(doc(db, o.col, o.id), paraEscribir(o.datos));
     await b.commit();
   },
-  llamar: async (nombre, datos) => (await httpsCallable(obtenerFirebase().fns, nombre)(datos)).data,
+  llamar: async (nombre, datos) =>
+    (await httpsCallable(obtenerFirebase().fns, nombre, OPCIONES_CALLABLE[nombre])(datos)).data,
   leerDoc: async (col, id) => aDoc(await getDoc(doc(obtenerFirebase().db, col, id))),
 };

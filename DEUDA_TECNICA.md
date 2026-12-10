@@ -107,6 +107,33 @@ Registro propio, verificación de email, consentimiento/tope de IA y borrado de 
 
 ---
 
+### D16 — Ciclo del coach en la app (4.2) — diferido (2026-12-10)
+
+**Fuera de la v1 (funcionalidad):**
+
+- Comparación con el promedio de la organización/categoría.
+- Evolución entre ciclos (pestaña y línea del ciclo anterior en el radar).
+- Adjuntos `.docx`/imágenes al análisis de IA.
+- Notas del coach.
+- Renombrar equipos (los planes guardan una copia de `equipoNombre`).
+- Borrar ciclos desde la app.
+- Los webhooks de ciclo no se disparan desde la app.
+- `super_admin` no usa la app de coach.
+
+**Técnicos:**
+
+- Persistencia offline solo en web (React Native no tiene caché persistente en el SDK JS de Firestore).
+- La detección de `sin-respuestas` y de "IA no activada" se hace por el texto del mensaje del servidor; endurecer con `details.motivo`.
+- "Paso k de n" no se anuncia en iOS.
+- El swipe de Facilitar usa `PanResponder` y no se ha probado en dispositivo.
+- `getEvolutionData` de la web agrupa por nombre de ciclo.
+- Facilitar en web lee todas las respuestas del equipo.
+- Pequeños literales de espaciado sin tokens.
+
+**Esfuerzo:** M en conjunto.
+
+---
+
 ## Resuelto
 
 | Fecha      | Ítem                                                                                                                                                                                                                                                                                                           | Commit    |

@@ -65,3 +65,37 @@ los `google-services` de producción (4.5).
 La pantalla de QR de un equipo arma el link con `urlEncuesta` (`src/config/env.ts`). En desarrollo el
 link aún no abre una encuesta: el hosting de dev no existe hasta 4.3. Para tener respuestas en dev usa
 `scripts/sembrar-respuestas-dev.mjs`.
+
+## Ciclo del coach (4.2)
+
+Pantallas de la app para el coach:
+
+- **Tus equipos:** lista de equipos del coach, punto de entrada al ciclo.
+- **Nuevo ciclo / Cerrar ciclo:** abre y cierra un ciclo de evaluación. Los ciclos son de la organización,
+  no de un equipo.
+- **QR del equipo:** muestra el QR y el link de la encuesta, con copiar y compartir.
+- **Resultados:** radar en vivo con las respuestas que van llegando.
+- **Análisis IA:** muestra el último análisis guardado sin gastar cupo; "Actualizar" genera uno nuevo.
+  Si la IA no está activada, un consentimiento permite activarla.
+- **Plan de acción:** acciones derivadas de los resultados.
+- **Publicar al equipo:** publica en el link del equipo la foto de los resultados del ciclo junto con el plan
+  de acción; el menú ⋯ permite despublicar o regenerar el link.
+- **Facilitar:** guía de la sesión paso a paso. En teléfono es una guía; con ancho ≥768 px pasa a modo presentación.
+
+### Probar en desarrollo
+
+- El link de la encuesta en dev no abre una encuesta hasta 4.3. Para tener respuestas, siembra datos:
+
+  ```
+  node scripts/sembrar-respuestas-dev.mjs --equipo <id> --n 5 [--ciclo <nombre>]
+  ```
+
+  El script apunta fijo a `agilelabs-dev`, necesita credenciales de gcloud (ADC) y haber compilado el
+  dominio antes: `npm run build -w @agilelabs/domain`.
+- La IA en dev necesita el secreto de Anthropic y redesplegar las funciones:
+
+  ```
+  npx firebase functions:secrets:set ANTHROPIC_API_KEY --project dev
+  ```
+
+  Usa una clave con límite de gasto bajo.

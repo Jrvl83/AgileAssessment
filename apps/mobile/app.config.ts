@@ -27,7 +27,9 @@ const config: ExpoConfig = {
   owner: 'jovalabs',
   version: '0.1.0',
   scheme: 'agilelabs',
-  orientation: 'portrait',
+  // 'default' permite girar: Facilitar pasa a presentación en horizontal. La app se bloquea en vertical
+  // al arrancar (app/_layout.tsx) y solo Facilitar la desbloquea.
+  orientation: 'default',
   userInterfaceStyle: 'automatic',
   ios: { bundleIdentifier: identificador, supportsTablet: true, googleServicesFile: googleServicesIos },
   android: { package: identificador, googleServicesFile: googleServicesAndroid },

@@ -7,3 +7,4 @@ export * from './sesion';
 export * from './ciclos';
 export * from './resultados';
 export * from './cierre';
+export * from './facilitacion';

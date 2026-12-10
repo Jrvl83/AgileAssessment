@@ -6,6 +6,9 @@ import { crearCiclos } from './ciclos';
 import type { PuertoDatos } from './datos';
 import { crearEnlaces } from './enlaces';
 import { crearEquipos } from './equipos';
+import { crearIA } from './ia';
+import { crearPlanes } from './planes';
+import { crearPublicacion } from './publicacion';
 import { crearRespuestas } from './respuestas';
 
 export interface Datos {
@@ -13,6 +16,9 @@ export interface Datos {
   ciclos: ReturnType<typeof crearCiclos>;
   respuestas: ReturnType<typeof crearRespuestas>;
   enlaces: ReturnType<typeof crearEnlaces>;
+  ia: ReturnType<typeof crearIA>;
+  planes: ReturnType<typeof crearPlanes>;
+  publicacion: ReturnType<typeof crearPublicacion>;
 }
 
 export function crearDatos(p: PuertoDatos, urlEncuesta: string = configEntorno().urlEncuesta): Datos {
@@ -21,6 +27,9 @@ export function crearDatos(p: PuertoDatos, urlEncuesta: string = configEntorno()
     ciclos: crearCiclos(p),
     respuestas: crearRespuestas(p),
     enlaces: crearEnlaces(p, urlEncuesta),
+    ia: crearIA(p),
+    planes: crearPlanes(p),
+    publicacion: crearPublicacion(p),
   };
 }
 
