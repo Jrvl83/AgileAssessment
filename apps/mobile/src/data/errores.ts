@@ -13,6 +13,8 @@ export type CodigoError =
   | 'permiso'
   | 'no-encontrado'
   | 'validacion'
+  | 'consentimiento-ia'
+  | 'cupo-ia'
   | 'desconocido';
 
 export class ErrorApp extends Error {
