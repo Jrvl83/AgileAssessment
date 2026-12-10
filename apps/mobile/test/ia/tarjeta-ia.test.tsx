@@ -154,6 +154,22 @@ describe('Tarjeta de análisis con IA', () => {
     expect(screen.queryByText('Nuevo resumen')).toBeNull();
   });
 
+  it('si la suscripción emite antes de que responda el callable, manda la suscripción', async () => {
+    const p = await montar(TRES, null);
+    let resolver: (v: unknown) => void = () => {};
+    jest.spyOn(p, 'llamar').mockReturnValue(new Promise((r) => (resolver = r)));
+    await fireEvent.press(screen.getByRole('button', { name: 'Generar análisis' }));
+    await act(async () =>
+      p.emitir('analisis_ia', [{ id: CLAVE, datos: { ...GUARDADO, resumenEjecutivo: 'Desde Firestore' } }]),
+    );
+    await act(async () =>
+      resolver({ data: { ...GUARDADO, resumenEjecutivo: 'Nuevo resumen' }, fromCache: false, uso: { usados: 2, tope: 10 } }),
+    );
+    expect(screen.getByText('Desde Firestore')).toBeTruthy();
+    expect(screen.queryByText('Nuevo resumen')).toBeNull();
+    expect(screen.getByText('Usaste 2 de 10 análisis este mes')).toBeTruthy();
+  });
+
   it('sin tope no muestra el uso', async () => {
     const p = await montar(TRES, null);
     jest.spyOn(p, 'llamar').mockResolvedValue({ data: GUARDADO, fromCache: false, uso: { usados: 3, tope: null } });

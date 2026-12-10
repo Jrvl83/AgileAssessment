@@ -50,6 +50,11 @@ export function useAnalisisIA(
   const clave = `${teamId}|${cicloId ?? ''}`;
   const [local, setLocal] = useState<{ clave: string; data: AnalisisIA } | null>(null);
   useEffect(() => setLocal(null), [vivo.datos]);
+  // Últimos valores, para descartar resultados que llegan tarde (otra emisión u otro ciclo).
+  const vivoActual = useRef(vivo.datos);
+  vivoActual.current = vivo.datos;
+  const claveActual = useRef(clave);
+  claveActual.current = clave;
 
   const [generando, setGenerando] = useState(false);
   const [uso, setUso] = useState<EstadoAnalisisIA['uso']>(null);
@@ -87,15 +92,18 @@ export function useAnalisisIA(
       enCurso.current = true;
       const contextoCoach = contexto?.trim() || undefined;
       const paraClave = clave;
+      const alInicio = vivoActual.current;
       setGenerando(true);
       setErrorGen(null);
       try {
         const r = await ia.generar({ teamId, ciclo: ciclo.nombre, cicloId: ciclo.id, contextoCoach });
-        if (!montado.current) return;
-        setLocal({ clave: paraClave, data: r.data });
+        if (!montado.current || claveActual.current !== paraClave) return;
+        // Si la suscripción ya emitió durante la llamada (o es la caché de lo ya guardado), manda ella.
+        const yaEmitio = vivoActual.current !== alInicio;
+        if (!yaEmitio && !(r.fromCache && alInicio)) setLocal({ clave: paraClave, data: r.data });
         setUso(r.uso);
       } catch (e) {
-        if (!montado.current) return;
+        if (!montado.current || claveActual.current !== paraClave) return;
         const err = aErrorApp(e);
         if (err.codigo === 'consentimiento-ia') {
           pendiente.current = contextoCoach;
