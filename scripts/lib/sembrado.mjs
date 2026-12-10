@@ -1,5 +1,15 @@
 // Parte pura del sembrado de respuestas de prueba (sin Firebase). Ver sembrar-respuestas-dev.mjs.
-import { SECTIONS, calcResults, buildResponseDoc, getLevel } from '@agilelabs/domain';
+import { createRequire } from 'module';
+import { existsSync } from 'fs';
+
+// Bajo Node plano `@agilelabs/domain` resuelve a las fuentes TS: se carga el dominio compilado.
+const dist = new URL('../../packages/domain/dist/index.cjs', import.meta.url);
+if (!existsSync(dist)) {
+  throw new Error('Falta packages/domain/dist. Ejecuta: npm run build -w @agilelabs/domain');
+}
+const { SECTIONS, calcResults, buildResponseDoc, getLevel } = createRequire(import.meta.url)(
+  '../../packages/domain/dist/index.cjs',
+);
 
 // Mismos valores que valida functions/lib/respuesta.js.
 export const ROLES = ['Product Owner', 'Dev Team', 'Scrum Master', 'Otro'];
