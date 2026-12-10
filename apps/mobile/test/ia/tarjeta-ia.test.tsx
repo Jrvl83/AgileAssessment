@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { CONSENTIMIENTO_IA } from '@agilelabs/domain';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { DocLeido } from '../../src/data/datos';
 import { crearDatos, DatosProvider } from '../../src/data/DatosProvider';
@@ -186,14 +187,18 @@ describe('Tarjeta de análisis con IA', () => {
       .mockResolvedValueOnce({})
       .mockResolvedValueOnce({ data: GUARDADO, fromCache: false, uso: { usados: 1, tope: 10 } });
     await fireEvent.press(screen.getByRole('button', { name: 'Generar análisis' }));
+    // Mismo texto que la web (dominio), con la versión y el aviso de que activa la IA de la org.
+    expect(await screen.findByText('Antes de activar la IA')).toBeTruthy();
+    for (const punto of CONSENTIMIENTO_IA.puntos) {
+      expect(screen.getByText(`${punto.etiqueta}: ${punto.texto}`)).toBeTruthy();
+    }
+    expect(screen.getByText(/a Anthropic, proveedor del modelo Claude/)).toBeTruthy();
     expect(
-      await screen.findByText(
-        'Para generar el análisis enviamos los comentarios del equipo, sin nombres, a Claude (Anthropic). Solo se envían cuando tú lo pides.',
-      ),
+      screen.getByText('Al continuar aceptas este uso, versión 2026-12-03. Puedes desactivar la IA cuando quieras.'),
     ).toBeTruthy();
-    expect(screen.getByText('Versión 2026-12-03')).toBeTruthy();
+    expect(screen.getByText('Al aceptar se activa el análisis con IA para tu organización.')).toBeTruthy();
     expect(llamadasA(llamar, 'activarIA')).toBe(0);
-    await fireEvent.press(screen.getByRole('button', { name: 'Aceptar y continuar' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Acepto y activar' }));
     expect(await screen.findByText('Usaste 1 de 10 análisis este mes')).toBeTruthy();
     expect(llamar).toHaveBeenCalledWith('activarIA', { activar: true, versionConsentimiento: '2026-12-03' });
     expect(llamadasA(llamar, 'activarIA')).toBe(1);
@@ -210,12 +215,12 @@ describe('Tarjeta de análisis con IA', () => {
     });
     await fireEvent.press(screen.getByRole('button', { name: 'Generar análisis' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Ahora no' }));
-    expect(screen.queryByRole('button', { name: 'Aceptar y continuar' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Acepto y activar' })).toBeNull();
     expect(llamadasA(llamar, 'activarIA')).toBe(0);
     expect(llamadasA(llamar, 'analyzeTeamWithClaude')).toBe(1);
   });
 
-  it('consentimiento: doble toque en "Aceptar y continuar" llama activarIA una vez', async () => {
+  it('consentimiento: doble toque en "Acepto y activar" llama activarIA una vez', async () => {
     const p = await montar(TRES, null);
     const llamar = jest.spyOn(p, 'llamar');
     let activar: (v: unknown) => void = () => {};
@@ -224,7 +229,7 @@ describe('Tarjeta de análisis con IA', () => {
       .mockReturnValueOnce(new Promise((r) => (activar = r)))
       .mockResolvedValueOnce({ data: GUARDADO, fromCache: false, uso: { usados: 1, tope: 10 } });
     await fireEvent.press(screen.getByRole('button', { name: 'Generar análisis' }));
-    const aceptar = await screen.findByRole('button', { name: 'Aceptar y continuar' });
+    const aceptar = await screen.findByRole('button', { name: 'Acepto y activar' });
     await act(async () => {
       fireEvent.press(aceptar);
       fireEvent.press(aceptar);
