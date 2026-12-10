@@ -14,7 +14,7 @@ import type { Equipo } from '../../data/equipos';
 import { aErrorApp, type ErrorApp } from '../../data/errores';
 import type { Respuesta } from '../../data/respuestas';
 import { useEnVivo } from '../../data/vivo';
-import { Aviso, Boton, Hoja, Pantalla, Tarjeta, Texto, confirmar, useTema } from '../../ui';
+import { Aviso, Boton, Pantalla, Tarjeta, Texto, confirmar, useTema } from '../../ui';
 import { useContextoOrgSiLista } from '../cuenta/useContextoOrg';
 import { CicloActual } from './CicloActual';
 import { HojaEquipo, type ModoHojaEquipo } from './HojaEquipo';
@@ -48,7 +48,6 @@ export default function TusEquipos() {
   const resps = useEnVivo<Respuesta[]>(deLaOrg(datos.respuestas.escucharOrg), [orgId, datos]);
 
   const [hoja, setHoja] = useState<ModoHojaEquipo | null>(null);
-  const [menu, setMenu] = useState<Equipo | null>(null);
   const [verArchivados, setVerArchivados] = useState(false);
   const [errorAccion, setErrorAccion] = useState<string>();
 
@@ -63,6 +62,9 @@ export default function TusEquipos() {
   const activos = (eqs.datos ?? []).filter((e) => e.activo);
   const archivados = (eqs.datos ?? []).filter((e) => !e.activo);
   const cargando = eqs.cargando || cics.cargando || resps.cargando;
+  // Con un error de lectura no hay datos: no se muestran estados vacíos que no son reales.
+  const hayEquipos = eqs.datos !== undefined;
+  const hayCiclos = cics.datos !== undefined && resps.datos !== undefined;
   const errorLectura = eqs.error ?? cics.error ?? resps.error;
 
   async function accion(f: () => Promise<void>) {
@@ -75,7 +77,7 @@ export default function TusEquipos() {
   }
 
   function cambiarActivo(e: Equipo) {
-    setMenu(null);
+    setHoja(null);
     void accion(() => datos.equipos.cambiarActivo(e.id, !e.activo));
   }
 
@@ -84,7 +86,7 @@ export default function TusEquipos() {
     // Modal se está cerrando puede no llegar a mostrarse.
     void accion(async () => {
       const ok = await confirmar(`¿Eliminar «${e.nombre}»?`, MENSAJE_ELIMINAR, { destructivo: true });
-      setMenu(null);
+      setHoja(null);
       if (ok) await datos.equipos.borrar(e.id);
     });
   }
@@ -98,7 +100,7 @@ export default function TusEquipos() {
         archivado={archivado}
         onAbrir={() => router.push(rutas.equipo(e.id))}
         onQr={archivado ? undefined : () => router.push(rutas.qr(e.id))}
-        onMenu={() => setMenu(e)}
+        onMenu={() => setHoja({ tipo: 'menu', equipo: e })}
       />
     );
   }
@@ -136,16 +138,18 @@ export default function TusEquipos() {
         <ActivityIndicator accessibilityLabel="Cargando equipos" color={c.action} style={estilos.cargando} />
       ) : (
         <>
-          <CicloActual
-            ciclo={ciclo}
-            respuestas={delCiclo.length}
-            onNuevo={() => router.push(rutas.nuevoCiclo)}
-            onCerrar={() => {
-              // TODO(Task 9): abrir la hoja de cierre con el resumen (CerrarCiclo).
-            }}
-          />
+          {hayCiclos ? (
+            <CicloActual
+              ciclo={ciclo}
+              respuestas={delCiclo.length}
+              onNuevo={() => router.push(rutas.nuevoCiclo)}
+              onCerrar={() => {
+                // TODO(Task 9): abrir la hoja de cierre con el resumen (CerrarCiclo).
+              }}
+            />
+          ) : null}
 
-          {activos.length === 0 && archivados.length === 0 ? (
+          {hayEquipos && activos.length === 0 && archivados.length === 0 ? (
             <Tarjeta>
               <Texto variante="subtitle">Crea tu primer equipo</Texto>
               <Texto variante="secondary" tono="secundario">
@@ -156,7 +160,7 @@ export default function TusEquipos() {
 
           <View style={estilos.lista}>{activos.map((e) => tarjeta(e, false))}</View>
 
-          <Boton titulo="Nuevo equipo" onPress={() => setHoja({ tipo: 'crear' })} />
+          {hayEquipos ? <Boton titulo="Nuevo equipo" onPress={() => setHoja({ tipo: 'crear' })} /> : null}
 
           {archivados.length ? (
             <View style={estilos.lista}>
@@ -178,28 +182,16 @@ export default function TusEquipos() {
         </>
       )}
 
-      {ctx ? <HojaEquipo modo={hoja} ctx={ctx} onCerrar={() => setHoja(null)} /> : null}
-
-      <Hoja visible={menu !== null} titulo={menu?.nombre ?? ''} onCerrar={() => setMenu(null)}>
-        {menu ? (
-          <>
-            <Boton
-              titulo="Categoría"
-              variante="secundario"
-              onPress={() => {
-                setMenu(null);
-                setHoja({ tipo: 'categoria', equipo: menu });
-              }}
-            />
-            <Boton
-              titulo={menu.activo ? 'Archivar' : 'Activar'}
-              variante="secundario"
-              onPress={() => cambiarActivo(menu)}
-            />
-            <Boton titulo="Eliminar" variante="peligro" onPress={() => eliminar(menu)} />
-          </>
-        ) : null}
-      </Hoja>
+      {ctx ? (
+        <HojaEquipo
+          modo={hoja}
+          ctx={ctx}
+          onCerrar={() => setHoja(null)}
+          onModo={setHoja}
+          onCambiarActivo={cambiarActivo}
+          onEliminar={eliminar}
+        />
+      ) : null}
     </Pantalla>
   );
 }

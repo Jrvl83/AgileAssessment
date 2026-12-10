@@ -8,18 +8,25 @@ import { Aviso, Boton, Campo, Hoja, Texto } from '../../ui';
 
 export const CATEGORIAS: Categoria[] = ['Software', 'Conocimiento', 'Operaciones', 'Otro'];
 
-export type ModoHojaEquipo = { tipo: 'crear' } | { tipo: 'categoria'; equipo: Equipo };
+export type ModoHojaEquipo =
+  | { tipo: 'crear' }
+  | { tipo: 'menu'; equipo: Equipo }
+  | { tipo: 'categoria'; equipo: Equipo };
 
 interface Props {
   /** null = hoja cerrada. */
   modo: ModoHojaEquipo | null;
   ctx: { orgId: string; uid: string };
   onCerrar: () => void;
+  /** Cambia de contenido sin cerrar la hoja (iOS no presenta bien un Modal mientras otro se cierra). */
+  onModo: (m: ModoHojaEquipo) => void;
+  onCambiarActivo: (e: Equipo) => void;
+  onEliminar: (e: Equipo) => void;
 }
 
-// Hoja para crear un equipo (nombre y categoría opcional) o cambiar su categoría.
-// Si la escritura falla, muestra el error y deja la hoja abierta con lo escrito.
-export function HojaEquipo({ modo, ctx, onCerrar }: Props) {
+// Una sola hoja para el equipo: crear (nombre y categoría opcional), menú de opciones y cambio de
+// categoría. Si la escritura falla, muestra el error y deja la hoja abierta con lo escrito.
+export function HojaEquipo({ modo, ctx, onCerrar, onModo, onCambiarActivo, onEliminar }: Props) {
   const { equipos } = useDatos();
   const [nombre, setNombre] = useState('');
   const [categoria, setCategoria] = useState<Categoria | null>(null);
@@ -38,7 +45,7 @@ export function HojaEquipo({ modo, ctx, onCerrar }: Props) {
   const puede = !guardando && (!crear || nombre.trim().length > 0);
 
   async function guardar() {
-    if (!modo || !puede) return;
+    if (!modo || modo.tipo === 'menu' || !puede) return;
     setError(undefined);
     setGuardando(true);
     try {
@@ -52,6 +59,17 @@ export function HojaEquipo({ modo, ctx, onCerrar }: Props) {
       setError(aErrorApp(e).mensaje);
       setGuardando(false);
     }
+  }
+
+  if (modo?.tipo === 'menu') {
+    const e = modo.equipo;
+    return (
+      <Hoja visible titulo={e.nombre} onCerrar={onCerrar}>
+        <Boton titulo="Categoría" variante="secundario" onPress={() => onModo({ tipo: 'categoria', equipo: e })} />
+        <Boton titulo={e.activo ? 'Archivar' : 'Activar'} variante="secundario" onPress={() => onCambiarActivo(e)} />
+        <Boton titulo="Eliminar" variante="peligro" onPress={() => onEliminar(e)} />
+      </Hoja>
+    );
   }
 
   return (

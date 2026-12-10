@@ -224,5 +224,8 @@ describe('Tus equipos', () => {
     const p = await montar(DOS_EQUIPOS);
     await act(async () => p.fallar(fb('permission-denied')));
     expect(screen.getByText(PERMISO)).toBeTruthy();
+    // Sin datos no se finge un estado vacío.
+    expect(screen.queryByText('Crea tu primer equipo')).toBeNull();
+    expect(screen.queryByText('Todavía no tienes ciclos')).toBeNull();
   });
 });
