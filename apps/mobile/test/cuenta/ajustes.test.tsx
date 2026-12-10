@@ -11,9 +11,9 @@ async function enInicio() {
 }
 
 describe('Inicio', () => {
-  it('muestra Tus equipos, el aviso de que pronto podrá crear equipos y el enlace a Ajustes', async () => {
+  it('muestra Tus equipos, el estado vacío y el enlace a Ajustes', async () => {
     const { r } = await enInicio();
-    expect(screen.getByText(/Pronto podrás crear equipos desde la app/)).toBeTruthy();
+    expect(screen.getByText('Crea tu primer equipo')).toBeTruthy();
     await fireEvent.press(screen.getByRole('link', { name: 'Ajustes' }));
     await waitFor(() => expect(r.getPathname()).toBe('/ajustes'));
   });

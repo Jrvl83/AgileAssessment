@@ -11,7 +11,12 @@ export interface DobleDatos extends PuertoDatos {
   activas(): number;
 }
 
-export function dobleDatos(): DobleDatos {
+/**
+ * Con `iniciales`, cada suscripción recibe al instante los últimos documentos de su colección
+ * (o [] si no hay), como la caché de Firestore; `emitir` los actualiza. Sin ellos, solo `emitir` entrega.
+ */
+export function dobleDatos(iniciales?: Record<string, DocLeido[]>): DobleDatos {
+  const ultimos = iniciales ? { ...iniciales } : null;
   const oyentes = new Set<{ col: string; cb: (d: DocLeido[]) => void; error: (e: unknown) => void }>();
   const escrituras: DobleDatos['escrituras'] = [];
   let n = 0;
@@ -19,6 +24,7 @@ export function dobleDatos(): DobleDatos {
     escrituras,
     activas: () => oyentes.size,
     emitir(col, docs) {
+      if (ultimos) ultimos[col] = docs;
       [...oyentes].filter((o) => o.col === col).forEach((o) => o.cb(docs));
     },
     fallar(e) {
@@ -27,6 +33,7 @@ export function dobleDatos(): DobleDatos {
     escuchar(col: string, _filtros: Filtro[], cb, error) {
       const o = { col, cb, error };
       oyentes.add(o);
+      if (ultimos) cb(ultimos[col] ?? []);
       return () => {
         oyentes.delete(o);
       };
