@@ -10,6 +10,9 @@ export type CodigoError =
   | 'sin-red'
   | 'app-check'
   | 'precondicion'
+  | 'permiso'
+  | 'no-encontrado'
+  | 'validacion'
   | 'desconocido';
 
 export class ErrorApp extends Error {
@@ -29,6 +32,11 @@ export const MENSAJES = {
   cuentaDesactivada: `Esta cuenta está desactivada. Escríbenos a ${EMAIL_SOPORTE} si crees que es un error o quieres recuperarla.`,
   emailEnUso: 'Ya existe una cuenta con ese email. Inicia sesión o recupera tu contraseña.',
   passwordDebil: 'La contraseña es demasiado débil. Usa al menos 12 caracteres.',
+  sinConexion: 'Sin conexión. Revisa tu internet e inténtalo de nuevo.',
+  permiso: 'No tienes permiso para hacer esto. Revisa que tu email esté verificado y tu suscripción activa.',
+  noEncontrado: 'No encontramos lo que buscas. Puede que ya no exista.',
+  precondicionFirestore: 'No se pudo completar la operación. Actualiza e inténtalo de nuevo.',
+  demasiadasPeticiones: 'Hay demasiadas peticiones. Espera un momento e inténtalo de nuevo.',
   sinRed: 'No hay conexión. Revisa tu internet e inténtalo de nuevo.',
   appCheck: 'No pudimos verificar tu sesión o la app. Cierra sesión y vuelve a intentarlo; si sigue, actualiza la app.',
   demasiadosIntentos: 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.',
@@ -66,7 +74,9 @@ function codigoCallable(code: string): string {
   return code.startsWith('functions/') ? code.slice('functions/'.length) : code;
 }
 
-export function aErrorApp(e: unknown): ErrorApp {
+// `origen` 'cuenta' (Auth, callables y lecturas de sesión) conserva el texto histórico de sin red;
+// 'datos' (por defecto: Firestore en vivo) usa el mensaje de sin conexión.
+export function aErrorApp(e: unknown, origen: 'datos' | 'cuenta' = 'datos'): ErrorApp {
   if (e instanceof ErrorApp) return e;
   const { code, message } = leer(e);
 
@@ -80,6 +90,12 @@ export function aErrorApp(e: unknown): ErrorApp {
 
   if (!code.startsWith('auth/')) {
     const c = codigoCallable(code);
+    // Códigos de Firestore (sin prefijo).
+    if (code === 'unavailable' && origen === 'datos') return new ErrorApp('sin-red', MENSAJES.sinConexion);
+    if (code === 'permission-denied') return new ErrorApp('permiso', MENSAJES.permiso);
+    if (code === 'not-found') return new ErrorApp('no-encontrado', MENSAJES.noEncontrado);
+    if (code === 'resource-exhausted') return new ErrorApp('desconocido', MENSAJES.demasiadasPeticiones);
+    if (code === 'failed-precondition' && (origen === 'datos' || !message)) return new ErrorApp('precondicion', MENSAJES.precondicionFirestore);
     if (c === 'unavailable' || c === 'deadline-exceeded') return new ErrorApp('sin-red', MENSAJES.sinRed);
     // Sin red el SDK JS de Functions no recibe respuesta (status 0) y lanza internal/'internal';
     // los errores internos del servidor traen su propio mensaje ('Error interno.').
@@ -92,4 +108,13 @@ export function aErrorApp(e: unknown): ErrorApp {
     }
   }
   return new ErrorApp('desconocido', MENSAJES.desconocido);
+}
+
+/** Ejecuta una escritura de datos y rechaza con un ErrorApp en español (un ErrorApp pasa tal cual). */
+export async function traducirDatos<T>(f: () => Promise<T>): Promise<T> {
+  try {
+    return await f();
+  } catch (e) {
+    throw aErrorApp(e, 'datos');
+  }
 }

@@ -11,3 +11,7 @@ export { Aviso } from './Aviso';
 export type { TipoAviso } from './Aviso';
 export { Casilla } from './Casilla';
 export { Enlace } from './Enlace';
+export { Medidor } from './Medidor';
+export { Hoja } from './Hoja';
+export { confirmar } from './confirmar';
+export { IconoQr, IconoMas } from './Iconos';

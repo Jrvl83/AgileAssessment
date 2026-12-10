@@ -3,6 +3,7 @@
 // árbol de proveedores y navegación protegida que app/_layout.tsx.
 import { VERSION_PRIVACIDAD, VERSION_TERMINOS } from '@agilelabs/domain';
 import { act, renderRouter } from 'expo-router/testing-library';
+import { useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { crearCuenta, type PuertoFirebase, type UsuarioAuth } from '../../src/data/cuenta';
 import { NavegacionProtegida } from '../../src/features/cuenta/NavegacionProtegida';
@@ -14,8 +15,10 @@ import Recuperar from '../../src/features/cuenta/pantallas/Recuperar';
 import Registro from '../../src/features/cuenta/pantallas/Registro';
 import Verificacion from '../../src/features/cuenta/pantallas/Verificacion';
 import Ajustes from '../../src/features/cuenta/pantallas/Ajustes';
-import InicioVacio from '../../src/features/inicio/InicioVacio';
+import { crearDatos, DatosProvider } from '../../src/data/DatosProvider';
+import TusEquipos from '../../src/features/equipos/TusEquipos';
 import { Texto, TemaProvider, useTema } from '../../src/ui';
+import { dobleDatos } from '../data/dobles-datos';
 
 export const fb = (code: string, message = 'x') => Object.assign(new Error(message), { code });
 
@@ -101,12 +104,16 @@ function ModoActual() {
   return <Texto>{`modo:${modo}`}</Texto>;
 }
 
+// Inicio real (Tus equipos) sobre una capa de datos doble sin equipos ni ciclos.
+const datosVacios = () => crearDatos(dobleDatos({ equipos: [], ciclos: [], respuestas: [] }));
+
 function Inicio() {
+  const [datos] = useState(datosVacios);
   return (
-    <>
-      <InicioVacio />
+    <DatosProvider datos={datos}>
+      <TusEquipos />
       <ModoActual />
-    </>
+    </DatosProvider>
   );
 }
 

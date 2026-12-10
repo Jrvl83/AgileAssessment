@@ -1,1 +1,1 @@
-export { default } from '../../src/features/inicio/InicioVacio';
+export { default } from '../../src/features/equipos/TusEquipos';

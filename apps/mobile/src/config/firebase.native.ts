@@ -12,7 +12,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import { CustomProvider, initializeAppCheck } from 'firebase/app-check';
 import { getAuth, getReactNativePersistence, initializeAuth } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
+import { getFirestore, initializeFirestore } from 'firebase/firestore';
 import { getFunctions } from 'firebase/functions';
 import { configEntorno } from './env';
 import { expiracionJwtMs } from './jwt';
@@ -61,6 +61,13 @@ export const obtenerFirebase: ObtenerFirebase = () => {
   } catch {
     auth = getAuth(app); // ya inicializado (recarga en caliente)
   }
-  servicios = { auth, db: getFirestore(app), fns: getFunctions(app, REGION_FUNCIONES) };
+  let db;
+  try {
+    // El SDK JS no ofrece caché persistente en React Native: se queda la de memoria (ver docs/entornos.md).
+    db = initializeFirestore(app, {});
+  } catch {
+    db = getFirestore(app); // ya inicializado (recarga en caliente)
+  }
+  servicios = { auth, db, fns: getFunctions(app, REGION_FUNCIONES) };
   return servicios;
 };

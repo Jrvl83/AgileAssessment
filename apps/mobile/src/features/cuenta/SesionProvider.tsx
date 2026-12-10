@@ -13,6 +13,8 @@ export type SesionLista = Extract<EstadoSesion, { tipo: 'lista' }>;
 export interface ValorSesion {
   estado: EstadoApp;
   datos?: SesionLista;
+  /** Organización y uid del usuario cuando la sesión está lista. */
+  contexto?: { orgId: string; uid: string };
   error?: ErrorApp;
   /** Mensaje para mostrar en login (suspendida, fallo al iniciar sesión) o en Completar registro. */
   aviso?: string;
@@ -35,6 +37,7 @@ export interface ValorSesion {
 interface Estado {
   estado: EstadoApp;
   datos?: SesionLista;
+  contexto?: { orgId: string; uid: string };
   error?: ErrorApp;
 }
 
@@ -88,7 +91,13 @@ export function SesionProvider({ cuenta, children }: { cuenta: Cuenta; children:
           salirConAviso(e.mensaje);
           return 'anonimo';
         }
-        fijar(e.tipo === 'lista' ? { estado: 'lista', datos: e } : { estado: e.tipo });
+        const orgDoc = d.usuarioDoc?.orgId;
+        const orgId = d.claims.orgId ?? (typeof orgDoc === 'string' ? orgDoc : undefined);
+        fijar(
+          e.tipo === 'lista'
+            ? { estado: 'lista', datos: e, contexto: orgId ? { orgId, uid: u.uid } : undefined }
+            : { estado: e.tipo },
+        );
         return e.tipo;
       } catch (err) {
         if (id !== generacion.current) return estadoRef.current;
@@ -176,6 +185,7 @@ export function SesionProvider({ cuenta, children }: { cuenta: Cuenta; children:
     () => ({
       estado: s.estado,
       datos: s.datos,
+      contexto: s.contexto,
       error: s.error,
       aviso,
       email: usuario?.email ?? undefined,

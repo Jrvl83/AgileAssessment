@@ -79,6 +79,36 @@ describe('aErrorApp', () => {
     }
   );
 
+  it('permission-denied de Firestore → mensaje de permisos', () => {
+    expect(aErrorApp(fb('permission-denied'))).toMatchObject({
+      codigo: 'permiso',
+      mensaje: 'No tienes permiso para hacer esto. Revisa que tu email esté verificado y tu suscripción activa.',
+    });
+  });
+
+  it('unavailable de Firestore → sin conexión', () => {
+    expect(aErrorApp(fb('unavailable'))).toMatchObject({
+      codigo: 'sin-red',
+      mensaje: 'Sin conexión. Revisa tu internet e inténtalo de nuevo.',
+    });
+  });
+
+  it.each([
+    ['not-found', 'no-encontrado', 'No encontramos lo que buscas. Puede que ya no exista.'],
+    ['failed-precondition', 'precondicion', 'No se pudo completar la operación. Actualiza e inténtalo de nuevo.'],
+    ['resource-exhausted', 'desconocido', 'Hay demasiadas peticiones. Espera un momento e inténtalo de nuevo.'],
+  ])('%s de Firestore → %s', (code, codigo, mensaje) => {
+    expect(aErrorApp(fb(code, ''))).toMatchObject({ codigo, mensaje });
+  });
+
+  it('failed-precondition de Firestore con mensaje real en inglés → texto en español', () => {
+    const e = aErrorApp(fb('failed-precondition', 'The query requires an index. You can create it here: https://x'));
+    expect(e).toMatchObject({
+      codigo: 'precondicion',
+      mensaje: 'No se pudo completar la operación. Actualiza e inténtalo de nuevo.',
+    });
+  });
+
   it('un ErrorApp pasa sin cambios', () => {
     const original = new ErrorApp('sin-red', 'm');
     expect(aErrorApp(original)).toBe(original);
