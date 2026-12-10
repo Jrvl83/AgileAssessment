@@ -47,14 +47,17 @@ async function montar(respuestas: DocLeido[], ciclos: DocLeido[] = CICLOS): Prom
   });
   await render(
     <SafeAreaProvider
-      initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }}
+      initialMetrics={{
+        frame: { x: 0, y: 0, width: 390, height: 844 },
+        insets: { top: 0, left: 0, right: 0, bottom: 0 },
+      }}
     >
       <TemaProvider>
         <DatosProvider datos={crearDatos(p, 'https://x.web.app')}>
           <DetalleEquipo />
         </DatosProvider>
       </TemaProvider>
-    </SafeAreaProvider>,
+    </SafeAreaProvider>
   );
   return p;
 }
@@ -71,12 +74,18 @@ describe('Detalle del equipo · Resultados', () => {
     expect(screen.getByLabelText('Nivel Maduro, 3 de 4')).toBeTruthy();
     expect(
       screen.getByLabelText(
-        'Radar de seis dimensiones: Ceremonias 75 %, Product Backlog 56 %, Dev Team 67 %, Transparencia 83 %, Exc. Técnica 44 %, Orient. Cliente 67 %',
-      ),
+        'Radar de seis dimensiones: Ceremonias 75 %, Product Backlog 56 %, Dev Team 67 %, Transparencia 83 %, Exc. Técnica 44 %, Orient. Cliente 67 %'
+      )
     ).toBeTruthy();
     expect(screen.getByText('75 % · Maduro')).toBeTruthy();
     expect(screen.getByText('Respuestas por rol')).toBeTruthy();
     expect(screen.getByLabelText('Developer: 3')).toBeTruthy();
+  });
+
+  it('"Facilitar sesión" abre la pantalla de facilitación', async () => {
+    await montar(TRES);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Facilitar sesión' }));
+    expect(mockPush).toHaveBeenCalledWith('/equipo/e1/facilitar');
   });
 
   it('actualiza en vivo', async () => {
@@ -96,9 +105,13 @@ describe('Detalle del equipo · Resultados', () => {
   });
 
   it('sin 2 roles con ≥3 respuestas no muestra brechas', async () => {
-    const dos = (id: string, rol: string, eventos: number) =>
-      respuesta(id, 'c1', 60, { rol, scoreEventos: eventos });
-    await montar([dos('a1', 'Developer', 12), dos('a2', 'Developer', 12), dos('b1', 'Scrum Master', 3), dos('b2', 'Scrum Master', 3)]);
+    const dos = (id: string, rol: string, eventos: number) => respuesta(id, 'c1', 60, { rol, scoreEventos: eventos });
+    await montar([
+      dos('a1', 'Developer', 12),
+      dos('a2', 'Developer', 12),
+      dos('b1', 'Scrum Master', 3),
+      dos('b2', 'Scrum Master', 3),
+    ]);
     await screen.findByText('Ciclo 2 · 4 respuestas');
     expect(screen.queryByText(/^Los Developer ven/)).toBeNull();
     expect(screen.queryByText('Alertas')).toBeNull();

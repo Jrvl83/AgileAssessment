@@ -9,13 +9,22 @@ import { aErrorApp } from '../../data/errores';
 import { Aviso, Boton, Campo, Hoja, Texto, useTema } from '../../ui';
 import { useContextoOrgSiLista } from '../cuenta/useContextoOrg';
 
+/** Lo que se acaba de crear (Facilitar lo lista en el cierre). */
+export interface AccionCreada {
+  id: string;
+  iniciativa: string;
+  responsable: string;
+  fechaObjetivo: string;
+  dimension: string;
+}
+
 interface Props {
   equipo: Equipo;
   cicloPorDefecto: string;
   dimensionPorDefecto?: string;
-  onCreada: () => void;
+  onCreada: (accion: AccionCreada) => void;
   /** Cierra la hoja sin crear (tocar el fondo o "atrás"). */
-  onCerrar?: () => void;
+  onCerrar: () => void;
   /** Token del portal del equipo; si falta, el servidor lo completa. */
   portalToken?: string | null;
 }
@@ -27,7 +36,14 @@ const fechaValida = (f: string) => {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === f;
 };
 
-export function HojaAccion({ equipo, cicloPorDefecto, dimensionPorDefecto, onCreada, onCerrar, portalToken = null }: Props) {
+export function HojaAccion({
+  equipo,
+  cicloPorDefecto,
+  dimensionPorDefecto,
+  onCreada,
+  onCerrar,
+  portalToken = null,
+}: Props) {
   const { c } = useTema();
   const datos = useDatos();
   const ctx = useContextoOrgSiLista();
@@ -50,13 +66,13 @@ export function HojaAccion({ equipo, cicloPorDefecto, dimensionPorDefecto, onCre
     setError(null);
     setGuardando(true);
     try {
-      await datos.planes.crear(
+      const id = await datos.planes.crear(
         ctx,
         equipo,
         { iniciativa, responsable, fechaObjetivo: f, dimension, ciclo: cicloPorDefecto },
-        portalToken,
+        portalToken
       );
-      onCreada();
+      onCreada({ id, iniciativa: iniciativa.trim(), responsable: responsable.trim(), fechaObjetivo: f, dimension });
     } catch (e) {
       setError(aErrorApp(e).mensaje);
       setGuardando(false);
@@ -64,7 +80,7 @@ export function HojaAccion({ equipo, cicloPorDefecto, dimensionPorDefecto, onCre
   };
 
   return (
-    <Hoja visible titulo="Nueva acción" onCerrar={onCerrar ?? onCreada}>
+    <Hoja visible titulo="Nueva acción" onCerrar={onCerrar}>
       {error ? (
         <Aviso tipo="error">
           <Texto>{error}</Texto>
@@ -72,13 +88,7 @@ export function HojaAccion({ equipo, cicloPorDefecto, dimensionPorDefecto, onCre
       ) : null}
       <Campo etiqueta="Iniciativa" valor={iniciativa} onCambio={setIniciativa} />
       <Campo etiqueta="Responsable" valor={responsable} onCambio={setResponsable} />
-      <Campo
-        etiqueta="Fecha objetivo"
-        valor={fecha}
-        onCambio={setFecha}
-        placeholder="AAAA-MM-DD"
-        error={errorFecha}
-      />
+      <Campo etiqueta="Fecha objetivo" valor={fecha} onCambio={setFecha} placeholder="AAAA-MM-DD" error={errorFecha} />
       <Texto variante="label" tono="secundario">
         Dimensión
       </Texto>

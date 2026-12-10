@@ -31,11 +31,11 @@ export default function DetalleEquipo() {
 
   const eqs = useEnVivo<Equipo[]>(
     orgId ? (cb, err) => datos.equipos.escuchar(orgId, cb, (e) => err(aErrorApp(e))) : null,
-    [orgId, datos],
+    [orgId, datos]
   );
   const cics = useEnVivo<CicloDoc[]>(
     orgId ? (cb, err) => datos.ciclos.escuchar(orgId, cb, (e) => err(aErrorApp(e))) : null,
-    [orgId, datos],
+    [orgId, datos]
   );
   const equipo = eqs.datos?.find((e) => e.id === id);
   const error = eqs.error ?? cics.error;
@@ -69,6 +69,11 @@ export default function DetalleEquipo() {
         <>
           <Texto variante="title">{equipo.nombre}</Texto>
           {cics.datos ? <BotonPublicar equipoId={equipo.id} ciclos={cics.datos} /> : null}
+          <Boton
+            titulo="Facilitar sesión"
+            variante="secundario"
+            onPress={() => router.push(`/equipo/${id}/facilitar` as Href)}
+          />
           <View accessibilityRole="tablist" style={[estilos.pestanas, { borderColor: c.line }]}>
             {PESTANAS.map((p) => {
               const activa = p.id === pestana;
@@ -93,11 +98,7 @@ export default function DetalleEquipo() {
               <Resultados equipoId={equipo.id} ciclos={cics.datos} onVerQr={verQr} />
             ) : null
           ) : (
-            <Plan
-              equipo={equipo}
-              cicloPorDefecto={cicloObjetivo(cics.datos ?? [])?.nombre ?? ''}
-              portalToken={null}
-            />
+            <Plan equipo={equipo} cicloPorDefecto={cicloObjetivo(cics.datos ?? [])?.nombre ?? ''} portalToken={null} />
           )}
         </>
       ) : eqs.datos ? (
