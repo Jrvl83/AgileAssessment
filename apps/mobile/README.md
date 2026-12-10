@@ -59,3 +59,9 @@ Si falta `APP_ENV`, se asume `development`. Si falta `EXPO_PUBLIC_APP_ENV`, se d
 
 Un build nativo de producción falla a propósito en prebuild hasta que existan las apps nativas y
 los `google-services` de producción (4.5).
+
+## Link y QR de la encuesta
+
+La pantalla de QR de un equipo arma el link con `urlEncuesta` (`src/config/env.ts`). En desarrollo el
+link aún no abre una encuesta: el hosting de dev no existe hasta 4.3. Para tener respuestas en dev usa
+`scripts/sembrar-respuestas-dev.mjs`.

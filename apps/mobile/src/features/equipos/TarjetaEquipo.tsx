@@ -2,7 +2,7 @@ import type { EstadisticasEquipo } from '@agilelabs/domain';
 import { radius, space } from '@agilelabs/tokens';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { Equipo } from '../../data/equipos';
-import { Medidor, Texto, useTema } from '../../ui';
+import { IconoMas, IconoQr, Medidor, Texto, useTema } from '../../ui';
 
 interface Props {
   equipo: Equipo;
@@ -62,9 +62,7 @@ export function TarjetaEquipo({ equipo, stats, archivado = false, onAbrir, onQr,
             onPress={onQr}
             style={({ pressed }) => [estilos.icono, { borderColor: c.line, opacity: pressed ? 0.7 : 1 }]}
           >
-            <Texto variante="label" color={c.ink}>
-              QR
-            </Texto>
+            <IconoQr color={c.ink} />
           </Pressable>
         ) : null}
         <Pressable
@@ -73,9 +71,7 @@ export function TarjetaEquipo({ equipo, stats, archivado = false, onAbrir, onQr,
           onPress={onMenu}
           style={({ pressed }) => [estilos.icono, { borderColor: c.line, opacity: pressed ? 0.7 : 1 }]}
         >
-          <Texto variante="subtitle" color={c.ink}>
-            ⋯
-          </Texto>
+          <IconoMas color={c.ink} />
         </Pressable>
       </View>
     </View>

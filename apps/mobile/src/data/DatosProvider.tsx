@@ -1,8 +1,10 @@
 // Inyección de la capa de datos en las pantallas (como SesionProvider con `cuenta`): la app pasa
 // las instancias reales y las pruebas, las creadas sobre un puerto doble.
 import { createContext, useContext, type ReactNode } from 'react';
+import { configEntorno } from '../config/env';
 import { crearCiclos } from './ciclos';
 import type { PuertoDatos } from './datos';
+import { crearEnlaces } from './enlaces';
 import { crearEquipos } from './equipos';
 import { crearRespuestas } from './respuestas';
 
@@ -10,10 +12,16 @@ export interface Datos {
   equipos: ReturnType<typeof crearEquipos>;
   ciclos: ReturnType<typeof crearCiclos>;
   respuestas: ReturnType<typeof crearRespuestas>;
+  enlaces: ReturnType<typeof crearEnlaces>;
 }
 
-export function crearDatos(p: PuertoDatos): Datos {
-  return { equipos: crearEquipos(p), ciclos: crearCiclos(p), respuestas: crearRespuestas(p) };
+export function crearDatos(p: PuertoDatos, urlEncuesta: string = configEntorno().urlEncuesta): Datos {
+  return {
+    equipos: crearEquipos(p),
+    ciclos: crearCiclos(p),
+    respuestas: crearRespuestas(p),
+    enlaces: crearEnlaces(p, urlEncuesta),
+  };
 }
 
 const DatosContexto = createContext<Datos | null>(null);

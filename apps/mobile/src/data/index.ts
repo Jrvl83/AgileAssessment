@@ -3,6 +3,8 @@ import { crearCuenta } from './cuenta';
 import { puertoDatos } from './puertoDatos';
 import { puertoFirebase } from './puerto';
 import { crearCiclos } from './ciclos';
+import { configEntorno } from '../config/env';
+import { crearEnlaces } from './enlaces';
 import { crearEquipos } from './equipos';
 import { crearRespuestas } from './respuestas';
 
@@ -11,7 +13,8 @@ export { puertoDatos };
 export const equipos = crearEquipos(puertoDatos);
 export const ciclos = crearCiclos(puertoDatos);
 export const respuestas = crearRespuestas(puertoDatos);
-export const datos = { equipos, ciclos, respuestas };
+export const enlaces = crearEnlaces(puertoDatos, configEntorno().urlEncuesta);
+export const datos = { equipos, ciclos, respuestas, enlaces };
 export { crearDatos, DatosProvider, useDatos, type Datos } from './DatosProvider';
 export { sugerirNombreCiclo } from './ciclos';
 export type { Categoria, Equipo } from './equipos';

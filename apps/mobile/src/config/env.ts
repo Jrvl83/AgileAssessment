@@ -21,6 +21,8 @@ export interface ConfigEntorno {
   // Tokens de depuración de App Check (solo builds con EXPO_PUBLIC_APP_ENV=development; valores en
   // .env.local, nunca en git).
   appCheckDebugToken: { web?: string; android?: string; ios?: string };
+  // Base del link público de la encuesta (hosting web de cada entorno).
+  urlEncuesta: string;
   // Las apps nativas de producción aún no están registradas en Firebase (TODO 4.5).
   nativoDisponible: boolean;
 }
@@ -36,6 +38,7 @@ const DEV: Omit<ConfigEntorno, 'appCheckDebugToken'> = {
     appId: '1:275952327883:web:a382aab9bda85688378f4e',
   },
   recaptchaSiteKey: '6LeNh0MuAAAAANRSPx6fT0nlJdpgS14myrvX53gs',
+  urlEncuesta: 'https://agilelabs-dev.web.app',
   nativoDisponible: true,
 };
 
@@ -52,6 +55,7 @@ const PROD: Omit<ConfigEntorno, 'appCheckDebugToken'> = {
   recaptchaSiteKey: '6LfFuD0uAAAAAJRs88Xh2Mf70O6t1xKG9jsm3b9x',
   // TODO(4.5): registrar las apps Android/iOS de producción, añadir sus archivos de configuración
   // en app.config.ts y activar Play Integrity / App Attest. Hasta entonces falla al iniciar.
+  urlEncuesta: 'https://agile-assessment-5a117.web.app',
   nativoDisponible: false,
 };
 

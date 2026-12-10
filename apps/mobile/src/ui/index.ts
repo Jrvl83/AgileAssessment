@@ -14,3 +14,4 @@ export { Enlace } from './Enlace';
 export { Medidor } from './Medidor';
 export { Hoja } from './Hoja';
 export { confirmar } from './confirmar';
+export { IconoQr, IconoMas } from './Iconos';
