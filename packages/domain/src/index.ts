@@ -5,3 +5,4 @@ export * from './legal';
 export * from './suscripcion';
 export * from './sesion';
 export * from './ciclos';
+export * from './resultados';
