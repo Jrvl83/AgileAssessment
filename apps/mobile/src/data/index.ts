@@ -2,10 +2,16 @@
 import { crearCuenta } from './cuenta';
 import { puertoDatos } from './puertoDatos';
 import { puertoFirebase } from './puerto';
+import { crearCiclos } from './ciclos';
+import { crearEquipos } from './equipos';
 
 export const cuenta = crearCuenta(puertoFirebase);
 export { puertoDatos };
-export { HORA_SERVIDOR, type DocLeido, type Filtro, type OpLote, type PuertoDatos } from './datos';
+export const equipos = crearEquipos(puertoDatos);
+export const ciclos = crearCiclos(puertoDatos);
+export { sugerirNombreCiclo } from './ciclos';
+export type { Categoria, Equipo } from './equipos';
+export { BORRAR_CAMPO, HORA_SERVIDOR, type DocLeido, type Filtro, type OpLote, type PuertoDatos } from './datos';
 export { useEnVivo } from './vivo';
 export { MENSAJE_RECUPERACION, type Cuenta, type UsuarioAuth } from './cuenta';
 export { aErrorApp, ErrorApp, MENSAJES, type CodigoError } from './errores';

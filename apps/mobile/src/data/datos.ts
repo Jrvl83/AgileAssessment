@@ -6,6 +6,9 @@ export type Filtro = [campo: string, op: '==', valor: unknown];
 /** Valor centinela: el puerto real lo traduce a serverTimestamp() al escribir. */
 export const HORA_SERVIDOR: unique symbol = Symbol('HORA_SERVIDOR');
 
+/** Valor centinela: el puerto real lo traduce a deleteField() al actualizar. */
+export const BORRAR_CAMPO: unique symbol = Symbol('BORRAR_CAMPO');
+
 export interface DocLeido {
   id: string;
   /** Los Timestamp de primer nivel llegan convertidos a milisegundos. */

@@ -12,6 +12,7 @@ export type CodigoError =
   | 'precondicion'
   | 'permiso'
   | 'no-encontrado'
+  | 'validacion'
   | 'desconocido';
 
 export class ErrorApp extends Error {

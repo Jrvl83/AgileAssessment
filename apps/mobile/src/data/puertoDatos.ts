@@ -3,6 +3,7 @@ import {
   addDoc,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   onSnapshot,
@@ -16,7 +17,7 @@ import {
 } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { obtenerFirebase } from '../config/firebase';
-import { HORA_SERVIDOR, type DocLeido, type PuertoDatos } from './datos';
+import { BORRAR_CAMPO, HORA_SERVIDOR, type DocLeido, type PuertoDatos } from './datos';
 
 /** Convierte los Timestamp de primer nivel a milisegundos. */
 function leerDatos(datos: Record<string, unknown>): Record<string, unknown> {
@@ -29,10 +30,10 @@ function aDoc(s: DocumentSnapshot): DocLeido | null {
   return s.exists() ? { id: s.id, datos: leerDatos(s.data() as Record<string, unknown>) } : null;
 }
 
-/** Traduce el centinela HORA_SERVIDOR (primer nivel) a serverTimestamp(). */
+/** Traduce los centinelas HORA_SERVIDOR y BORRAR_CAMPO (primer nivel). */
 function paraEscribir(datos: Record<string, unknown>): Record<string, unknown> {
   const r: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(datos)) r[k] = v === HORA_SERVIDOR ? serverTimestamp() : v;
+  for (const [k, v] of Object.entries(datos)) r[k] = v === HORA_SERVIDOR ? serverTimestamp() : v === BORRAR_CAMPO ? deleteField() : v;
   return r;
 }
 
