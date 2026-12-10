@@ -3,6 +3,7 @@ import { db, auth, fns, firebase } from '../src/firebase-compat.js';
 import { toast } from './admin-toast.js';
 import { orderCycles, needsFewConfirm } from '../src/lib/publicacion-ui.js';
 import { fechaPE } from '../src/lib/fecha.js';
+import { respuestaEnCiclo } from '../src/lib/ciclo-web.js';
 import * as legal from '@agilelabs/domain';
 import {
   calcDispersion as calcDispersionDominio,
@@ -11,7 +12,6 @@ import {
   brechasEntreRoles,
   comentariosPorSeccion,
   estadisticasEquipo,
-  perteneceAlCiclo,
 } from '@agilelabs/domain';
 import { SECTIONS, DIMS, LEVELS, RECS, RECS_ROLE, CROSS_PATTERNS, DIM_COLORS, HEALTH_QUESTIONS, detectPatterns, getContextNote, getLevel, getRec } from '@agilelabs/domain';
 
@@ -33,13 +33,9 @@ function aDoc(r) {
   };
 }
 
-export function cicloRefPorNombre(nombre) {
-  return { id: state.cycles.find((c) => c.name === nombre)?.id ?? '', nombre };
-}
-
-// Filtro por ciclo de la web: 'Todos' = sin filtro; si no, por cicloId (o nombre en respuestas antiguas).
+// Filtro por ciclo de la web: 'Todos' = sin filtro (ver src/lib/ciclo-web.js).
 export function enCiclo(r, cf) {
-  return !cf || cf === 'Todos' || perteneceAlCiclo(aDoc(r), cicloRefPorNombre(cf));
+  return respuestaEnCiclo(r, cf, state.cycles);
 }
 
 const ALINEACION_CSS = {
@@ -1207,7 +1203,7 @@ export async function fetchPortals() {
 // Cantidad de respuestas de un equipo en un ciclo (por nombre, como el resto del admin)
 export function teamCycleCount(teamId, cycle) {
   if (!cycle) return 0;
-  return state.responses.filter((r) => (r.fields.Equipo || []).includes(teamId) && perteneceAlCiclo(aDoc(r), { id: cycle.id, nombre: cycle.name })).length;
+  return state.responses.filter((r) => (r.fields.Equipo || []).includes(teamId) && enCiclo(r, cycle.name)).length;
 }
 
 function callableMessage(e, fallback) {
@@ -1260,7 +1256,7 @@ export function calcOrgTrend() {
   if (cycleNames.length < 2) return [];
   const points = cycleNames
     .map((ciclo) => {
-      const resps = state.responses.filter((r) => r.fields.Ciclo === ciclo);
+      const resps = state.responses.filter((r) => enCiclo(r, ciclo));
       if (!resps.length) return null;
       const teamSet = new Set(resps.map((r) => (r.fields.Equipo || [])[0]).filter(Boolean));
       const avg = Math.round(resps.reduce((s, r) => s + (r.fields['Score Total %'] || 0), 0) / resps.length);

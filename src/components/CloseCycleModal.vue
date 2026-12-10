@@ -33,13 +33,14 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { state } from '../../assets/admin-state.js';
+import { respuestaEnCiclo } from '../lib/ciclo-web.js';
 import { toggleCycle } from '../../assets/admin-api.js';
 
 const cycleId   = computed(() => state.closeCycleModal?.cycleId);
 const cycleName = computed(() => state.closeCycleModal?.cycleName);
 
 const resps = computed(() =>
-  state.responses.filter(r => r.fields.Ciclo === cycleName.value)
+  state.responses.filter(r => respuestaEnCiclo(r, cycleName.value, state.cycles))
 );
 const teamSet = computed(() =>
   new Set(resps.value.map(r => (r.fields.Equipo || [])[0]).filter(Boolean))

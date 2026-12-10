@@ -387,6 +387,7 @@ import { computed, ref, watch, onUnmounted } from 'vue';
 import Chart from 'chart.js/auto';
 import { chartColors, chartFont, radarScale, useThemedChart, chartAnimation } from '../composables/chartTheme.js';
 import { state } from '../../assets/admin-state.js';
+import { respuestaEnCiclo } from '../lib/ciclo-web.js';
 import { MIN_ROLE_RESPONSES } from '../../assets/admin-state.js';
 import {
   getTeamFilteredStats, getMajorityRole, detectRoleGaps, calcMomentum,
@@ -423,7 +424,7 @@ const teamResps      = computed(() => state.responses.filter((r) => (r.fields.Eq
 const teamAvailRoles = computed(() => [...new Set(teamResps.value.map((r) => r.fields.Rol).filter(Boolean))].sort());
 
 const filteredByCycle = computed(() =>
-  teamResps.value.filter((r) => state.cycleFilter === 'Todos' || r.fields.Ciclo === state.cycleFilter)
+  teamResps.value.filter((r) => respuestaEnCiclo(r, state.cycleFilter, state.cycles))
 );
 const filteredRoleCounts = computed(() => {
   const c = {};
@@ -515,8 +516,8 @@ const activeCycleObj = computed(() => state.cycles.find((c) => c.active) || null
 const prevCycleObj   = computed(() => { const i = state.cycles.findIndex((c) => c.active); return i > 0 ? state.cycles[i - 1] : null; });
 const countBadge     = computed(() => {
   if (!activeCycleObj.value || state.cycleFilter !== 'Todos') return null;
-  const activeCount = teamResps.value.filter((r) => r.fields.Ciclo === activeCycleObj.value.name).length;
-  const prevCount   = prevCycleObj.value ? teamResps.value.filter((r) => r.fields.Ciclo === prevCycleObj.value.name).length : null;
+  const activeCount = teamResps.value.filter((r) => respuestaEnCiclo(r, activeCycleObj.value.name, state.cycles)).length;
+  const prevCount   = prevCycleObj.value ? teamResps.value.filter((r) => respuestaEnCiclo(r, prevCycleObj.value.name, state.cycles)).length : null;
   return { activeCount, prevCount, activeName: activeCycleObj.value.name, prevName: prevCycleObj.value?.name };
 });
 

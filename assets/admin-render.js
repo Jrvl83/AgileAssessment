@@ -1042,9 +1042,9 @@ export function renderAnalysis() {
           const activeCycleIdx = activeCycleName ? state.cycles.findIndex((c) => c.name === activeCycleName) : -1;
           const prevCycleName = activeCycleIdx > 0 ? state.cycles[activeCycleIdx - 1].name : null;
           const activeCount = activeCycleName
-            ? teamResps.filter((r) => r.fields.Ciclo === activeCycleName).length
+            ? teamResps.filter((r) => enCiclo(r, activeCycleName)).length
             : null;
-          const prevCount = prevCycleName ? teamResps.filter((r) => r.fields.Ciclo === prevCycleName).length : null;
+          const prevCount = prevCycleName ? teamResps.filter((r) => enCiclo(r, prevCycleName)).length : null;
           const countBadge =
             activeCount !== null && state.cycleFilter === 'Todos'
               ? prevCount !== null && activeCount < prevCount

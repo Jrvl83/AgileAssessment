@@ -190,6 +190,7 @@
 import { computed, ref, watch, onUnmounted } from 'vue';
 import Chart from 'chart.js/auto';
 import { state } from '../../assets/admin-state.js';
+import { respuestaEnCiclo } from '../lib/ciclo-web.js';
 import { MIN_ROLE_RESPONSES } from '../../assets/admin-state.js';
 import {
   computeGlobalDimAverages, getTeamFilteredStats, calcOrgTrend,
@@ -212,7 +213,7 @@ const withData = computed(() => Object.values(state.teamStats).filter((s) => s.c
 const filtByCycle = computed(() =>
   state.cycleFilter === 'Todos'
     ? state.responses
-    : state.responses.filter((r) => r.fields.Ciclo === state.cycleFilter)
+    : state.responses.filter((r) => respuestaEnCiclo(r, state.cycleFilter, state.cycles))
 );
 
 const otroCount = computed(() => filtByCycle.value.filter((r) => r.fields.Rol === 'Otro').length);
