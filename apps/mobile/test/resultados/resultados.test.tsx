@@ -157,11 +157,11 @@ describe('Detalle del equipo · Resultados', () => {
     expect(mockPush).toHaveBeenCalledWith('/equipo/e1/qr');
   });
 
-  it('la pestaña Plan muestra Pronto', async () => {
+  it('la pestaña Plan muestra el plan del equipo', async () => {
     await montar(TRES);
     await screen.findByText('Ciclo 2 · 3 respuestas');
     await fireEvent.press(screen.getByRole('tab', { name: 'Plan' }));
-    expect(screen.getByText('Pronto')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: '+ Acción' })).toBeTruthy();
     expect(screen.queryByText('Ciclo 2 · 3 respuestas')).toBeNull();
   });
 });

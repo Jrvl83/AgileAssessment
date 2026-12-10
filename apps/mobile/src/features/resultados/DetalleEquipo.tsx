@@ -1,5 +1,5 @@
 // Detalle de un equipo: cabecera (volver, nombre, QR) y pestañas Resultados · Plan.
-import type { CicloDoc } from '@agilelabs/domain';
+import { cicloObjetivo, type CicloDoc } from '@agilelabs/domain';
 import { radius, space } from '@agilelabs/tokens';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
@@ -8,8 +8,9 @@ import { useDatos } from '../../data/DatosProvider';
 import type { Equipo } from '../../data/equipos';
 import { aErrorApp } from '../../data/errores';
 import { useEnVivo } from '../../data/vivo';
-import { Aviso, Boton, IconoQr, Pantalla, Tarjeta, Texto, useTema } from '../../ui';
+import { Aviso, Boton, IconoQr, Pantalla, Texto, useTema } from '../../ui';
 import { useContextoOrgSiLista } from '../cuenta/useContextoOrg';
+import { Plan } from '../plan/Plan';
 import { Resultados } from './Resultados';
 
 type Pestana = 'resultados' | 'plan';
@@ -90,13 +91,11 @@ export default function DetalleEquipo() {
               <Resultados equipoId={equipo.id} ciclos={cics.datos} onVerQr={verQr} />
             ) : null
           ) : (
-            // TODO(Task 16): plan de acción del equipo.
-            <Tarjeta>
-              <Texto variante="subtitle">Pronto</Texto>
-              <Texto variante="secondary" tono="secundario">
-                Aquí vas a armar el plan de acción del equipo.
-              </Texto>
-            </Tarjeta>
+            <Plan
+              equipo={equipo}
+              cicloPorDefecto={cicloObjetivo(cics.datos ?? [])?.nombre ?? ''}
+              portalToken={null}
+            />
           )}
         </>
       ) : eqs.datos ? (

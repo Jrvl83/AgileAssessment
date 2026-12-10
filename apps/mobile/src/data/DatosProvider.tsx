@@ -7,6 +7,7 @@ import type { PuertoDatos } from './datos';
 import { crearEnlaces } from './enlaces';
 import { crearEquipos } from './equipos';
 import { crearIA } from './ia';
+import { crearPlanes } from './planes';
 import { crearRespuestas } from './respuestas';
 
 export interface Datos {
@@ -15,6 +16,7 @@ export interface Datos {
   respuestas: ReturnType<typeof crearRespuestas>;
   enlaces: ReturnType<typeof crearEnlaces>;
   ia: ReturnType<typeof crearIA>;
+  planes: ReturnType<typeof crearPlanes>;
 }
 
 export function crearDatos(p: PuertoDatos, urlEncuesta: string = configEntorno().urlEncuesta): Datos {
@@ -24,6 +26,7 @@ export function crearDatos(p: PuertoDatos, urlEncuesta: string = configEntorno()
     respuestas: crearRespuestas(p),
     enlaces: crearEnlaces(p, urlEncuesta),
     ia: crearIA(p),
+    planes: crearPlanes(p),
   };
 }
 
