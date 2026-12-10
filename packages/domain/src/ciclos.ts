@@ -40,7 +40,7 @@ export interface RespuestaCiclo {
 /** Una respuesta pertenece al ciclo por cicloId; si no lo tiene, por nombre. */
 export function perteneceAlCiclo(r: RespuestaCiclo, c: CicloRef): boolean {
   if (r.cicloId) return r.cicloId === c.id;
-  return r.ciclo === c.nombre;
+  return !!r.ciclo && r.ciclo === c.nombre; // un nombre vacío nunca coincide
 }
 
 export function respuestasDelCiclo<T extends RespuestaCiclo>(rs: T[], c: CicloRef): T[] {

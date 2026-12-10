@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { topeIA, consentimientoVigente, consumirCupoIA, devolverCupoIA, usoIA, activarIA, ejecutarConCupo } = require('../functions/lib/ia.js');
+const { topeIA, consentimientoVigente, consumirCupoIA, devolverCupoIA, usoIA, activarIA, ejecutarConCupo, decidirCache } = require('../functions/lib/ia.js');
 const { claveIA } = require('../functions/lib/limites.js');
 
 function fakeDb(store = {}) {
@@ -172,5 +172,39 @@ describe('ejecutarConCupo', () => {
     const r = await ejecutarConCupo(db, { ...opts, tope: null }, { llamar: async () => 'ok' });
     expect(r).toEqual({ resultado: 'ok', fromCache: false, usados: 1 });
     expect(await usoIA(db, 'o1', ENERO)).toBe(1);
+  });
+});
+
+describe('decidirCache', () => {
+  const T = Date.parse('2026-06-10T12:00:00.000Z');
+  const resp = (ms) => ({ fecha: { toDate: () => new Date(ms), toMillis: () => ms } });
+  const cached = { generadoEn: new Date(T).toISOString(), contextoCoach: 'viejo' };
+
+  it('sin caché: no usa y no hay nuevas', () => {
+    expect(decidirCache(null, [resp(T - 1000)], null)).toEqual({ usar: false, nuevas: 0 });
+  });
+  it('respuestas anteriores a la generación: usa la caché', () => {
+    expect(decidirCache(cached, [resp(T - 1000)], null)).toEqual({ usar: true, nuevas: 0 });
+  });
+  it('una respuesta posterior: regenera y cuenta 1', () => {
+    expect(decidirCache(cached, [resp(T - 1000), resp(T + 1000)], null)).toEqual({ usar: false, nuevas: 1 });
+  });
+  it('contexto distinto al guardado: regenera', () => {
+    expect(decidirCache(cached, [resp(T - 1000)], 'nuevo').usar).toBe(false);
+  });
+  it('contexto igual al guardado: usa la caché', () => {
+    expect(decidirCache(cached, [resp(T - 1000)], 'viejo').usar).toBe(true);
+  });
+  it('sin contexto con guardado: usa la caché', () => {
+    expect(decidirCache(cached, [resp(T - 1000)], null).usar).toBe(true);
+  });
+});
+
+describe('R5: etiqueta de nivel del servidor = dominio', () => {
+  const { getLevel } = require('../functions/domain');
+  // Mapeo que tenía el servidor antes de usar el dominio.
+  const viejo = (pct) => (pct <= 40 ? 'Inicial' : pct <= 65 ? 'En desarrollo' : pct <= 82 ? 'Maduro' : 'Avanzado');
+  it('coincide para todo entero 0..100', () => {
+    for (let pct = 0; pct <= 100; pct++) expect(getLevel(pct).label).toBe(viejo(pct));
   });
 });

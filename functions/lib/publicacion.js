@@ -2,57 +2,16 @@
 // Lógica pura (sin I/O) de "Publicar al equipo".
 const { estadoEfectivo, esEscribible } = require('./suscripcion');
 
-function getLevel(pct) {
-  if (pct <= 40) return 'Inicial';
-  if (pct <= 65) return 'En desarrollo';
-  if (pct <= 82) return 'Maduro';
-  return 'Avanzado';
-}
+// Reglas de ciclos y agregación: viven en el dominio compartido (misma salida que antes).
+const {
+  ordenarCiclos: orderCycles,
+  respuestasDelCiclo,
+  agregarParaPublicar,
+} = require('../domain');
 
-function orderCycles(cycles) {
-  const sinFecha = cycles
-    .filter((c) => c.creadoEn == null)
-    .sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
-  const conFecha = cycles.filter((c) => c.creadoEn != null).sort((a, b) => a.creadoEn - b.creadoEn);
-  return [...sinFecha, ...conFecha];
-}
-
-function responsesForCycle(responses, cycle) {
-  return responses.filter(
-    (r) => r.cicloId === cycle.id || (!r.cicloId && !!r.ciclo && r.ciclo === cycle.nombre)
-  );
-}
-
-function aggregateResponses(responses, dims) {
-  if (!responses.length) return null;
-  const n = responses.length;
-  const sums = {};
-  dims.forEach((d) => {
-    sums[d.key] = 0;
-  });
-  let total = 0;
-  responses.forEach((r) => {
-    dims.forEach((d) => {
-      sums[d.key] += r[d.storeKey] || 0;
-    });
-    total += r.scoreTotalPct || 0;
-  });
-  const avgTotal = Math.round(total / n);
-  const avgDims = {};
-  dims.forEach((d) => {
-    const avg = sums[d.key] / n;
-    avgDims[d.key] = { score: +avg.toFixed(1), pct: Math.round((avg / d.max) * 100) };
-  });
-  return {
-    participantes: n,
-    avgTotal,
-    level: getLevel(avgTotal),
-    avgDims,
-    dims: dims.map((d) => ({ key: d.key, label: d.label, max: d.max })),
-    radarValues: dims.map((d) => avgDims[d.key].pct),
-    radarLabels: dims.map((d) => d.label),
-  };
-}
+const responsesForCycle = (responses, cycle) =>
+  respuestasDelCiclo(responses, { id: cycle.id, nombre: cycle.nombre });
+const aggregateResponses = (responses, dims) => agregarParaPublicar(responses, dims);
 
 // El resultado publicado se congela al publicar: cada entrada de `publicaciones` guarda su
 // `snapshot` (el agregado de aggregateResponses). Solo las entradas sin snapshot se calculan
@@ -208,7 +167,6 @@ function planChangeAffectsFicha(before, after) {
 }
 
 module.exports = {
-  getLevel,
   orderCycles,
   responsesForCycle,
   aggregateResponses,

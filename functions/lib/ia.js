@@ -2,7 +2,7 @@
 // Consentimiento de IA y cupo mensual de análisis por organización.
 const functions = require('firebase-functions/v1');
 const { FieldValue } = require('firebase-admin/firestore');
-const { VERSION_CONSENTIMIENTO_IA, topeIAPorDefecto } = require('../domain');
+const { VERSION_CONSENTIMIENTO_IA, topeIAPorDefecto, respuestasNuevasDesde } = require('../domain');
 const { claveIA } = require('./limites');
 
 // null = sin tope (solo super_admin: el llamador pasa estado = null).
@@ -42,6 +42,15 @@ async function devolverCupoIA(db, orgId, ahoraMs) {
 async function usoIA(db, orgId, ahoraMs) {
   const snap = await refCupo(db, orgId, ahoraMs).get();
   return snap.exists ? snap.data().n || 0 : 0;
+}
+
+// Decide si el análisis guardado sirve: no hay caché, hay respuestas posteriores a su
+// generación, o el coach cambió el contexto (uno vacío no invalida).
+function decidirCache(cached, respsCiclo, contextoCoach) {
+  if (!cached || !cached.generadoEn) return { usar: false, nuevas: 0 };
+  const nuevas = respuestasNuevasDesde(respsCiclo, cached.generadoEn);
+  const contextoCambio = !!contextoCoach && contextoCoach !== cached.contextoCoach;
+  return { usar: nuevas === 0 && !contextoCambio, nuevas };
 }
 
 // Orquesta caché, cupo y llamada a Claude:
@@ -96,4 +105,4 @@ async function activarIA(db, { orgId, uid, activar, version }) {
   await batch.commit();
 }
 
-module.exports = { topeIA, consentimientoVigente, consumirCupoIA, devolverCupoIA, usoIA, ejecutarConCupo, activarIA };
+module.exports = { topeIA, consentimientoVigente, consumirCupoIA, devolverCupoIA, usoIA, ejecutarConCupo, activarIA, decidirCache };

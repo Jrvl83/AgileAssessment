@@ -28,9 +28,7 @@ async function writeAudit({ accion, realizadoPor, detalles, severity }) {
   }
 }
 
-const { DIMS: DIMS_CFG, SECTIONS: SECTIONS_CFG } = require('./domain');
-
-const { getLevel } = require('./lib/publicacion');
+const { DIMS: DIMS_CFG, SECTIONS: SECTIONS_CFG, getLevel, perteneceAlCiclo, claveAnalisisIA } = require('./domain');
 const { claimsPara, crearOrganizacion, contextoOrg, assertTeamInOrg, sincronizarAccesoMiembros } = require('./lib/org'); // eslint-disable-line no-unused-vars
 const { nuevaSuscripcion, estadoEfectivo } = require('./lib/suscripcion');
 const ia = require('./lib/ia');
@@ -469,9 +467,10 @@ exports.onPlanUpdatedByTeam = functions.firestore.document('planes/{planId}').on
 // ── buildTeamPrompt ───────────────────────────────────────────────
 // Agrega los datos del equipo y construye el prompt para Claude.
 // allResps: todos los documentos de la colección respuestas de este equipo.
-function buildTeamPrompt(teamId, ciclo, allResps, contextoCoach, documentoContexto) {
+// cicloResps (opcional): las respuestas ya filtradas por el llamador, para que prompt y conteo coincidan.
+function buildTeamPrompt(teamId, ciclo, allResps, contextoCoach, documentoContexto, cicloResps) {
   const isAllCycles = !ciclo || ciclo === 'Todos';
-  const cycleResps = isAllCycles ? allResps : allResps.filter((r) => r.ciclo === ciclo);
+  const cycleResps = cicloResps || (isAllCycles ? allResps : allResps.filter((r) => r.ciclo === ciclo));
   if (!cycleResps.length) return null;
 
   // Perfil del equipo (moda por campo)
@@ -497,7 +496,7 @@ function buildTeamPrompt(teamId, ciclo, allResps, contextoCoach, documentoContex
     dimScores[d.key] = Math.round((avg / d.max) * 100);
   });
   const totalPct = Math.round(cycleResps.reduce((s, r) => s + (r.scoreTotalPct || 0), 0) / cycleResps.length);
-  const level = getLevel(totalPct);
+  const level = getLevel(totalPct).label;
 
   // Brechas de percepción entre roles (umbral ≥ 25pp, mín 3 resp por rol)
   const MIN_ROLE = 3;
@@ -623,7 +622,8 @@ Solo con el JSON. Sin explicaciones adicionales.`;
 
 // ── analyzeTeamWithClaude ─────────────────────────────────────────
 // CF callable. Analiza un equipo con Claude y cachea el resultado.
-// Input: { teamId, ciclo }   ciclo puede ser null/'Todos' o un nombre de ciclo.
+// Input: { teamId, ciclo, cicloId? }   ciclo puede ser null/'Todos' o un nombre de ciclo;
+// cicloId (opcional) filtra por id con respaldo por nombre (misma regla que el dominio).
 // Output: { data, fromCache, newResponsesCount }
 exports.analyzeTeamWithClaude = functions
   .runWith({ secrets: ['ANTHROPIC_API_KEY'], timeoutSeconds: 300, memory: '512MB' })
@@ -632,6 +632,7 @@ exports.analyzeTeamWithClaude = functions
       const ownerId = context.auth && context.auth.uid;
       const teamId = (data.teamId || '').trim();
       const ciclo = (data.ciclo || '').trim() || null;
+      const cicloId = (data.cicloId || '').trim() || null;
       const contextoCoach = (data.contextoCoach || '').trim() || null;
       const documentoContexto = (data.documentoContexto || '').trim() || null;
       const images = Array.isArray(data.images) ? data.images : null;
@@ -672,7 +673,11 @@ exports.analyzeTeamWithClaude = functions
       const respsSnap = await db.collection('respuestas').where('equipoId', '==', teamId).get();
       const allResps = respsSnap.docs.map((d) => d.data());
       const isAllCycles = !ciclo || ciclo === 'Todos';
-      const cycleResps = isAllCycles ? allResps : allResps.filter((r) => r.ciclo === ciclo);
+      const cycleResps = cicloId
+        ? allResps.filter((r) => perteneceAlCiclo(r, { id: cicloId, nombre: ciclo }))
+        : isAllCycles
+          ? allResps
+          : allResps.filter((r) => r.ciclo === ciclo);
 
       if (cycleResps.length < 3) {
         throw new functions.https.HttpsError(
@@ -682,27 +687,24 @@ exports.analyzeTeamWithClaude = functions
       }
 
       // Clave de caché: teamId + ciclo (sanitizado para Firestore)
-      const cacheKey = `${teamId}_${(ciclo || 'Todos').replace(/[^a-zA-Z0-9\-]/g, '_')}`;
+      const cacheKey = claveAnalisisIA(teamId, ciclo);
 
       // Verificar caché existente
       const cacheRef = db.collection('analisis_ia').doc(cacheKey);
+      let nuevasRespuestas = 0;
       const desdeCache = async () => {
         const cacheDoc = await cacheRef.get();
         if (!cacheDoc.exists) return null;
         const cached = cacheDoc.data();
-        const cachedAt = cached.generadoEn ? new Date(cached.generadoEn) : null;
-        if (!cachedAt) return null;
-        const newResponsesCount = cycleResps.filter((r) => {
-          const fecha = r.fecha ? r.fecha.toDate() : null;
-          return fecha && fecha > cachedAt;
-        }).length;
-        // Hay respuestas nuevas: regenerar
-        return newResponsesCount === 0 ? cached : null;
+        // Regenera si hay respuestas nuevas o si el coach cambió el contexto
+        const decision = ia.decidirCache(cached, cycleResps, contextoCoach);
+        nuevasRespuestas = decision.nuevas;
+        return decision.usar ? cached : null;
       };
 
       // Llamar a Claude (solo la llamada: si lanza, no hubo respuesta y el cupo se devuelve)
       const llamar = async () => {
-        const built = buildTeamPrompt(teamId, ciclo, allResps, contextoCoach, documentoContexto);
+        const built = buildTeamPrompt(teamId, ciclo, allResps, contextoCoach, documentoContexto, cycleResps);
         if (!built) {
           throw new functions.https.HttpsError('not-found', 'Sin datos para analizar.');
         }
@@ -767,9 +769,9 @@ exports.analyzeTeamWithClaude = functions
         await writeAudit({
           accion: 'ai.analyzed',
           realizadoPor: ownerId,
-          detalles: { teamId, ciclo, fromCache: true, newResponsesCount: 0 },
+          detalles: { teamId, ciclo, fromCache: true, newResponsesCount: nuevasRespuestas },
         });
-        return { data: res.resultado, fromCache: true, newResponsesCount: 0, uso: { usados, tope } };
+        return { data: res.resultado, fromCache: true, newResponsesCount: nuevasRespuestas, uso: { usados, tope } };
       }
       const parsed = res.resultado;
 
