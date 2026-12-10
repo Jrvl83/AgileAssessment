@@ -3,6 +3,7 @@ import { Share } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { DocLeido } from '../../src/data/datos';
 import { crearDatos, DatosProvider } from '../../src/data/DatosProvider';
+import { aErrorApp } from '../../src/data/errores';
 import DetalleEquipo from '../../src/features/resultados/DetalleEquipo';
 import { TemaProvider } from '../../src/ui';
 import { confirmar } from '../../src/ui/confirmar';
@@ -26,7 +27,7 @@ const resp = (id: string): DocLeido => ({
 });
 const llamadas = (p: DobleDatos) => p.escrituras.filter((e) => e.op === 'llamar');
 
-async function montar(n: number, publicado = false): Promise<DobleDatos> {
+async function montar(n: number, publicado = false, antes?: (p: DobleDatos) => void): Promise<DobleDatos> {
   const p = dobleDatos({
     equipos: [{ id: 't1', datos: { nombre: 'Orión', activo: true, ownerId: 'u1', orgId: 'o1' } }],
     ciclos: [{ id: 'c1', datos: { nombre: 'Ciclo 2', activo: true, ownerId: 'u1', orgId: 'o1', creadoEn: 200 } }],
@@ -38,6 +39,7 @@ async function montar(n: number, publicado = false): Promise<DobleDatos> {
       },
     ],
   });
+  antes?.(p);
   await render(
     <SafeAreaProvider
       initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }}
@@ -121,6 +123,32 @@ describe('Publicar · guardas', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     confirmarMock.mockResolvedValue(true);
+  });
+
+  it('con 0 respuestas avisa y no pide confirmación ni llama al callable', async () => {
+    const p = await montar(0);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Publicar al equipo' }));
+    expect(await screen.findByText('Aún no hay respuestas en este ciclo.')).toBeTruthy();
+    expect(confirmarMock).not.toHaveBeenCalled();
+    expect(llamadas(p)).toEqual([]);
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('si falla leer el portal muestra el error y no ofrece publicar', async () => {
+    const fallo = { code: 'permission-denied', message: 'Missing or insufficient permissions.' };
+    const p = await montar(3, false, (d) => {
+      const escuchar = d.escuchar.bind(d);
+      d.escuchar = (col, filtros, cb, error) => {
+        if (col !== 'portales') return escuchar(col, filtros, cb, error);
+        error(fallo);
+        return () => undefined;
+      };
+    });
+    expect(await screen.findByText(aErrorApp(fallo).mensaje)).toBeTruthy();
+    const boton = screen.getByRole('button', { name: 'Publicar al equipo' });
+    expect(boton.props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.press(boton);
+    expect(llamadas(p)).toEqual([]);
   });
 
   it('con 1 respuesta usa el singular', async () => {

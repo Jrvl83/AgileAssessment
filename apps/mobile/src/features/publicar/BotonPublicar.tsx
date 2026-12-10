@@ -37,6 +37,7 @@ export function BotonPublicar({ equipoId, ciclos }: Props) {
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string>();
   const [aviso, setAviso] = useState<string>();
+  const [info, setInfo] = useState<string>();
 
   if (!ciclo) return null;
   const cicloId = ciclo.id;
@@ -49,6 +50,7 @@ export function BotonPublicar({ equipoId, ciclos }: Props) {
     setOcupado(true);
     setError(undefined);
     setAviso(undefined);
+    setInfo(undefined);
     try {
       await accion();
     } catch (e) {
@@ -62,6 +64,10 @@ export function BotonPublicar({ equipoId, ciclos }: Props) {
   const publicar = () =>
     conGuarda(async () => {
       const n = respuestas.length;
+      if (n === 0) {
+        setInfo('Aún no hay respuestas en este ciclo.');
+        return;
+      }
       if (n < MINIMO_ANONIMATO) {
         const solo = n === 1 ? 'Solo hay 1 respuesta.' : `Solo hay ${n} respuestas.`;
         const ok = await confirmar(
@@ -110,7 +116,7 @@ export function BotonPublicar({ equipoId, ciclos }: Props) {
           <Boton
             titulo={publicado ? 'Republicar' : 'Publicar al equipo'}
             onPress={() => void publicar()}
-            deshabilitado={ocupado || portal.cargando || cargando}
+            deshabilitado={ocupado || portal.cargando || cargando || !!portal.error}
           />
         </View>
         <Pressable
@@ -122,9 +128,15 @@ export function BotonPublicar({ equipoId, ciclos }: Props) {
           <IconoMas color={c.ink} />
         </Pressable>
       </View>
-      {error ? (
+      {error || portal.error ? (
         <Aviso tipo="error">
-          <Texto>{error}</Texto>
+          {/* Sin el portal no se sabe si el ciclo ya está publicado: se avisa en vez de ofrecer "Publicar". */}
+          <Texto>{error ?? portal.error?.mensaje}</Texto>
+        </Aviso>
+      ) : null}
+      {info ? (
+        <Aviso tipo="info">
+          <Texto>{info}</Texto>
         </Aviso>
       ) : null}
       {aviso ? (
