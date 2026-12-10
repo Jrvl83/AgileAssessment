@@ -6,3 +6,4 @@ export * from './suscripcion';
 export * from './sesion';
 export * from './ciclos';
 export * from './resultados';
+export * from './cierre';

@@ -16,6 +16,7 @@ import type { Respuesta } from '../../data/respuestas';
 import { useEnVivo } from '../../data/vivo';
 import { Aviso, Boton, Pantalla, Tarjeta, Texto, confirmar, useTema } from '../../ui';
 import { useContextoOrgSiLista } from '../cuenta/useContextoOrg';
+import { CerrarCiclo } from '../ciclos/CerrarCiclo';
 import { CicloActual } from './CicloActual';
 import { HojaEquipo, type ModoHojaEquipo } from './HojaEquipo';
 import { TarjetaEquipo } from './TarjetaEquipo';
@@ -50,6 +51,7 @@ export default function TusEquipos() {
   const [hoja, setHoja] = useState<ModoHojaEquipo | null>(null);
   const [verArchivados, setVerArchivados] = useState(false);
   const [errorAccion, setErrorAccion] = useState<string>();
+  const [cerrando, setCerrando] = useState(false);
 
   const ciclo = useMemo(() => cicloObjetivo(cics.datos ?? []), [cics.datos]);
   const delCiclo = useMemo(() => (ciclo ? respuestasDelCiclo(resps.datos ?? [], ciclo) : []), [ciclo, resps.datos]);
@@ -143,9 +145,7 @@ export default function TusEquipos() {
               ciclo={ciclo}
               respuestas={delCiclo.length}
               onNuevo={() => router.push(rutas.nuevoCiclo)}
-              onCerrar={() => {
-                // TODO(Task 9): abrir la hoja de cierre con el resumen (CerrarCiclo).
-              }}
+              onCerrar={() => setCerrando(true)}
             />
           ) : null}
 
@@ -181,6 +181,16 @@ export default function TusEquipos() {
           ) : null}
         </>
       )}
+
+      {ciclo?.activo ? (
+        <CerrarCiclo
+          visible={cerrando}
+          ciclo={ciclo}
+          equipos={eqs.datos ?? []}
+          respuestas={resps.datos ?? []}
+          onCerrar={() => setCerrando(false)}
+        />
+      ) : null}
 
       {ctx ? (
         <HojaEquipo
