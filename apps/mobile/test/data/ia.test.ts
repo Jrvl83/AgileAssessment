@@ -3,26 +3,47 @@ import { crearIA } from '../../src/data/ia';
 import { ErrorApp } from '../../src/data/errores';
 
 describe('ia', () => {
-  it('escucharGuardado escucha analisis_ia/{clave} y no llama al callable', () => {
+  it('escucharGuardado lista por orgId y teamId, elige el doc por clave y no llama al callable', () => {
     const p = dobleDatos();
-    const escucharDoc = jest.spyOn(p, 'escucharDoc');
+    const escuchar = jest.spyOn(p, 'escuchar');
     const llamar = jest.spyOn(p, 'llamar');
     const cb = jest.fn();
-    const baja = crearIA(p).escucharGuardado('t1', 'Q1 2026', cb, jest.fn());
-    expect(escucharDoc).toHaveBeenCalledWith('analisis_ia', 't1_Q1_2026', expect.any(Function), expect.any(Function));
-    p.emitir('analisis_ia', [{ id: 't1_Q1_2026', datos: { narrativa: 'Hola', generadoEn: '2026-12-01T00:00:00Z' } }]);
-    expect(cb).toHaveBeenCalledWith({ narrativa: 'Hola', generadoEn: '2026-12-01T00:00:00Z' });
+    const baja = crearIA(p).escucharGuardado('o1', 't1', 'Q1 2026', cb, jest.fn());
+    expect(escuchar).toHaveBeenCalledWith(
+      'analisis_ia',
+      [['orgId', '==', 'o1'], ['teamId', '==', 't1']],
+      expect.any(Function),
+      expect.any(Function),
+    );
+    p.emitir('analisis_ia', [
+      { id: 't1_Q2', datos: { narrativa: 'Otro' } },
+      { id: 't1_Q1_2026', datos: { narrativa: 'Hola', generadoEn: '2026-12-01T00:00:00Z' } },
+    ]);
+    expect(cb).toHaveBeenLastCalledWith({ narrativa: 'Hola', generadoEn: '2026-12-01T00:00:00Z' });
     expect(llamar).not.toHaveBeenCalled();
     baja();
     expect(p.activas()).toBe(0);
   });
 
-  it('escucharGuardado entrega null si no existe', () => {
+  it('escucharGuardado entrega null si no hay doc de ese ciclo', () => {
     const p = dobleDatos();
     const cb = jest.fn();
-    crearIA(p).escucharGuardado('t1', 'Q1', cb, jest.fn());
+    crearIA(p).escucharGuardado('o1', 't1', 'Q1', cb, jest.fn());
     p.emitir('analisis_ia', []);
-    expect(cb).toHaveBeenCalledWith(null);
+    expect(cb).toHaveBeenLastCalledWith(null);
+    p.emitir('analisis_ia', [{ id: 't1_Q2', datos: {} }]);
+    expect(cb).toHaveBeenLastCalledWith(null);
+  });
+
+  it('IA no activada en el workspace se traduce a consentimiento-ia', async () => {
+    const p = dobleDatos();
+    jest.spyOn(p, 'llamar').mockRejectedValueOnce({
+      code: 'functions/failed-precondition',
+      message: 'La IA no está activada para este workspace.',
+    });
+    await expect(crearIA(p).generar({ teamId: 't1', ciclo: 'Q1', cicloId: 'c1' })).rejects.toMatchObject({
+      codigo: 'consentimiento-ia',
+    });
   });
 
   it('generar envía exactamente teamId, ciclo, cicloId y contextoCoach', async () => {
