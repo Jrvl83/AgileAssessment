@@ -1,5 +1,5 @@
 import { dobleDatos } from './dobles-datos';
-import { crearIA } from '../../src/data/ia';
+import { aAnalisis, crearIA } from '../../src/data/ia';
 import { ErrorApp } from '../../src/data/errores';
 
 describe('ia', () => {
@@ -79,5 +79,71 @@ describe('ia', () => {
     const llamar = jest.spyOn(p, 'llamar');
     await crearIA(p).aceptarConsentimiento();
     expect(llamar).toHaveBeenCalledWith('activarIA', { activar: true, versionConsentimiento: '2026-12-03' });
+  });
+
+  it('aAnalisis: documento malformado no lanza y conserva solo lo bien formado', () => {
+    expect(aAnalisis(undefined)).toEqual({});
+    expect(aAnalisis(null)).toEqual({});
+    expect(aAnalisis('x')).toEqual({});
+    expect(aAnalisis([1, 2])).toEqual({});
+    const r = aAnalisis({
+      narrativa: { texto: 'no' },
+      resumenEjecutivo: 'Resumen',
+      agendaSesion: 3,
+      generadoEn: '2026-12-01T00:00:00Z',
+      contextoCoach: 'ctx',
+      focusSesion: { dimension: 'eventos', razon: 'r', prioridad: 1 },
+      alertas: 'Brecha entre roles',
+      sintesisComentarios: { eventos: 'ok', backlog: 5, devteam: null },
+    });
+    expect(r).toEqual({
+      resumenEjecutivo: 'Resumen',
+      generadoEn: '2026-12-01T00:00:00Z',
+      contextoCoach: 'ctx',
+      alertas: ['Brecha entre roles'],
+      sintesisComentarios: { eventos: 'ok' },
+    });
+  });
+
+  it('aAnalisis: filtra focos y alertas mal formados', () => {
+    const r = aAnalisis({
+      focusSesion: [
+        { dimension: 'backlog', razon: 'Historias', prioridad: 1, extra: true },
+        { dimension: 'eventos', razon: 'Sin prioridad' },
+        { dimension: 'eventos', razon: 'Prioridad texto', prioridad: '1' },
+        null,
+        'texto',
+      ],
+      alertas: ['Una', 2, null, 'Dos'],
+      sintesisComentarios: ['no es mapa'],
+    });
+    expect(r).toEqual({
+      focusSesion: [{ dimension: 'backlog', razon: 'Historias', prioridad: 1 }],
+      alertas: ['Una', 'Dos'],
+    });
+  });
+
+  it('escucharGuardado y generar entregan el análisis ya validado', async () => {
+    const p = dobleDatos();
+    const cb = jest.fn();
+    crearIA(p).escucharGuardado('o1', 't1', 'Q1', cb, jest.fn());
+    p.emitir('analisis_ia', [{ id: 't1_Q1', datos: { narrativa: ['x'], alertas: 'A', focusSesion: {} } }]);
+    expect(cb).toHaveBeenLastCalledWith({ alertas: ['A'] });
+    jest.spyOn(p, 'llamar').mockResolvedValueOnce({ data: { focusSesion: 'x', narrativa: 'Hola' }, fromCache: false });
+    const r = await crearIA(p).generar({ teamId: 't1', ciclo: 'Q1', cicloId: 'c1' });
+    expect(r.data).toEqual({ narrativa: 'Hola' });
+    expect(r.fromCache).toBe(false);
+  });
+
+  it('escucharEquipo entrega los análisis del equipo por clave en una sola suscripción', () => {
+    const p = dobleDatos();
+    const cb = jest.fn();
+    crearIA(p).escucharEquipo('o1', 't1', cb, jest.fn());
+    p.emitir('analisis_ia', [
+      { id: 't1_Q1', datos: { narrativa: 'Uno' } },
+      { id: 't1_Q2', datos: { narrativa: 'Dos' } },
+    ]);
+    expect(cb).toHaveBeenLastCalledWith({ t1_Q1: { narrativa: 'Uno' }, t1_Q2: { narrativa: 'Dos' } });
+    expect(p.activas()).toBe(1);
   });
 });

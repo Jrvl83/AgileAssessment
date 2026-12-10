@@ -1,6 +1,6 @@
 // Estado del análisis con IA de un equipo en un ciclo. Al montar solo escucha el análisis guardado:
 // el callable (que gasta cupo) se llama únicamente cuando el coach pulsa generar.
-import { respuestasNuevasDesde, type CicloRef, type RespuestaCiclo } from '@agilelabs/domain';
+import { claveAnalisisIA, respuestasNuevasDesde, type CicloRef, type RespuestaCiclo } from '@agilelabs/domain';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDatos } from '../../data/DatosProvider';
 import { aErrorApp, type ErrorApp } from '../../data/errores';
@@ -21,6 +21,8 @@ export interface EstadoAnalisisIA {
   puedeGenerar: boolean;
   generar(contexto?: string): Promise<void>;
   generando: boolean;
+  /** true si el último generar devolvió la caché: el análisis guardado ya estaba al día. */
+  alDia: boolean;
   uso: { usados: number; tope: number | null } | null;
   error: ErrorApp | null;
   pedirConsentimiento: boolean;
@@ -43,12 +45,12 @@ export function useAnalisisIA(
   const nombre = ciclo?.nombre ?? null;
   const cicloId = ciclo?.id ?? null;
 
-  const vivo = useEnVivo<AnalisisIA | null>(
-    orgId && teamId && nombre
-      ? (cb, err) => ia.escucharGuardado(orgId, teamId, nombre, cb, (e) => err(aErrorApp(e)))
-      : null,
-    [ia, orgId, teamId, nombre],
+  // Una suscripción por equipo (la consulta no depende del ciclo); el ciclo elige el documento.
+  const vivo = useEnVivo<Record<string, AnalisisIA>>(
+    orgId && teamId ? (cb, err) => ia.escucharEquipo(orgId, teamId, cb, (e) => err(aErrorApp(e))) : null,
+    [ia, orgId, teamId],
   );
+  const delCiclo = nombre && vivo.datos ? (vivo.datos[claveAnalisisIA(teamId, nombre)] ?? null) : null;
 
   // Lo que devolvió el último generar, hasta que la suscripción vuelva a emitir.
   const clave = `${teamId}|${cicloId ?? ''}`;
@@ -59,8 +61,11 @@ export function useAnalisisIA(
   vivoActual.current = vivo.datos;
   const claveActual = useRef(clave);
   claveActual.current = clave;
+  const delCicloActual = useRef(delCiclo);
+  delCicloActual.current = delCiclo;
 
   const [generando, setGenerando] = useState(false);
+  const [alDia, setAlDia] = useState(false);
   const [uso, setUso] = useState<EstadoAnalisisIA['uso']>(null);
   const [errorGen, setErrorGen] = useState<ErrorApp | null>(null);
   const [pedirConsentimiento, setPedirConsentimiento] = useState(false);
@@ -77,11 +82,12 @@ export function useAnalisisIA(
   // Cambiar de equipo o de ciclo descarta el estado de la generación anterior.
   useEffect(() => {
     setUso(null);
+    setAlDia(false);
     setErrorGen(null);
     setPedirConsentimiento(false);
   }, [clave]);
 
-  const guardado = (local && local.clave === clave ? local.data : null) ?? vivo.datos ?? null;
+  const guardado = (local && local.clave === clave ? local.data : null) ?? delCiclo;
   const generadoEn = guardado?.generadoEn;
   const nuevas = useMemo(
     () => (generadoEn ? respuestasNuevasDesde(respuestasCiclo, generadoEn) : 0),
@@ -97,14 +103,17 @@ export function useAnalisisIA(
       const contextoCoach = contexto?.trim() || undefined;
       const paraClave = clave;
       const alInicio = vivoActual.current;
+      const habiaGuardado = !!delCicloActual.current;
       setGenerando(true);
+      setAlDia(false);
       setErrorGen(null);
       try {
         const r = await ia.generar({ teamId, ciclo: ciclo.nombre, cicloId: ciclo.id, contextoCoach });
         if (!montado.current || claveActual.current !== paraClave) return;
         // Si la suscripción ya emitió durante la llamada (o es la caché de lo ya guardado), manda ella.
         const yaEmitio = vivoActual.current !== alInicio;
-        if (!yaEmitio && !(r.fromCache && alInicio)) setLocal({ clave: paraClave, data: r.data });
+        if (!yaEmitio && !(r.fromCache && habiaGuardado)) setLocal({ clave: paraClave, data: r.data });
+        setAlDia(r.fromCache);
         setUso(r.uso);
       } catch (e) {
         if (!montado.current || claveActual.current !== paraClave) return;
@@ -153,6 +162,7 @@ export function useAnalisisIA(
     puedeGenerar,
     generar,
     generando,
+    alDia,
     uso,
     error: errorGen ?? vivo.error,
     pedirConsentimiento,

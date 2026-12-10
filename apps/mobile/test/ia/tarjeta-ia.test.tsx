@@ -171,6 +171,57 @@ describe('Tarjeta de análisis con IA', () => {
     expect(screen.getByText('Usaste 2 de 10 análisis este mes')).toBeTruthy();
   });
 
+  it('documento malformado no rompe la tarjeta y muestra lo bien formado', async () => {
+    await montar(TRES, {
+      resumenEjecutivo: 'Resumen válido',
+      narrativa: { texto: 'objeto' },
+      focusSesion: { dimension: 'backlog' },
+      alertas: 'Brecha entre roles',
+      sintesisComentarios: { eventos: 3 },
+      generadoEn: '2026-12-05T12:00:00Z',
+    });
+    expect(screen.getByText('Resumen válido')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Narrativa' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Foco de la sesión' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Alertas' }));
+    expect(screen.getByText('• Brecha entre roles')).toBeTruthy();
+  });
+
+  it('si generar devuelve la caché avisa que el análisis ya está al día', async () => {
+    const p = await montar(TRES, GUARDADO);
+    jest.spyOn(p, 'llamar').mockResolvedValue({ data: GUARDADO, fromCache: true, uso: { usados: 1, tope: 10 } });
+    expect(screen.queryByText('El análisis ya está al día.')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Actualizar análisis' }));
+    expect(await screen.findByText('El análisis ya está al día.')).toBeTruthy();
+  });
+
+  it('un análisis nuevo (no caché) no muestra "ya está al día"', async () => {
+    const p = await montar(TRES, null);
+    jest.spyOn(p, 'llamar').mockResolvedValue({ data: GUARDADO, fromCache: false, uso: { usados: 1, tope: 10 } });
+    await fireEvent.press(screen.getByRole('button', { name: 'Generar análisis' }));
+    expect(await screen.findByText('Usaste 1 de 10 análisis este mes')).toBeTruthy();
+    expect(screen.queryByText('El análisis ya está al día.')).toBeNull();
+  });
+
+  it('cambiar de ciclo vacía el contexto para la IA', async () => {
+    const p = await montar(TRES, null);
+    await fireEvent.changeText(screen.getByLabelText('Contexto para la IA (opcional)'), 'Sprint difícil');
+    expect(screen.getByLabelText('Contexto para la IA (opcional)').props.value).toBe('Sprint difícil');
+    await act(async () =>
+      p.emitir('ciclos', [
+        { id: 'c1', datos: { nombre: 'Ciclo 2', activo: false, ownerId: 'u1', orgId: 'o1', creadoEn: 200 } },
+        { id: 'c2', datos: { nombre: 'Ciclo 3', activo: true, ownerId: 'u1', orgId: 'o1', creadoEn: 300 } },
+      ]),
+    );
+    await act(async () =>
+      p.emitir(
+        'respuestas',
+        TRES.map((r) => ({ id: `${r.id}b`, datos: { ...r.datos, cicloId: 'c2' } })),
+      ),
+    );
+    expect((await screen.findByLabelText('Contexto para la IA (opcional)')).props.value).toBe('');
+  });
+
   it('sin tope no muestra el uso', async () => {
     const p = await montar(TRES, null);
     jest.spyOn(p, 'llamar').mockResolvedValue({ data: GUARDADO, fromCache: false, uso: { usados: 3, tope: null } });

@@ -2,7 +2,7 @@
 // guardado; generar o actualizar llama al callable cuando el coach lo pide.
 import type { CicloRef, RespuestaCiclo } from '@agilelabs/domain';
 import { space } from '@agilelabs/tokens';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet } from 'react-native';
 import { Aviso, Boton, Campo, Tarjeta, TemaFijo, Texto, useTema } from '../../ui';
 import { HojaConsentimiento } from './HojaConsentimiento';
@@ -21,9 +21,13 @@ export const textoFaltan = (n: number) => (n === 1 ? 'Falta 1 respuesta' : `Falt
 export const textoNuevas = (n: number) =>
   n === 1 ? 'Hay 1 respuesta nueva desde este análisis' : `Hay ${n} respuestas nuevas desde este análisis`;
 
+export const TEXTO_AL_DIA = 'El análisis ya está al día.';
+
 export function TarjetaIA({ teamId, ciclo, respuestas, cargando = false }: Props) {
   const ia = useAnalisisIA(teamId, ciclo, respuestas, cargando);
   const [contexto, setContexto] = useState('');
+  // El contexto es de un equipo y ciclo: cambiar de cualquiera de los dos lo vacía.
+  useEffect(() => setContexto(''), [teamId, ciclo.id]);
 
   return (
     <>
@@ -101,6 +105,12 @@ function Cuerpo({
         deshabilitado={!ia.puedeGenerar || ia.cargandoGuardado}
         cargando={ia.generando}
       />
+
+      {ia.alDia ? (
+        <Texto variante="secondary" tono="secundario">
+          {TEXTO_AL_DIA}
+        </Texto>
+      ) : null}
 
       {ia.uso && ia.uso.tope !== null ? (
         <Texto variante="label" tono="terciario">

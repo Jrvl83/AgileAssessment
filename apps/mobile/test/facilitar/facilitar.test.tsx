@@ -142,6 +142,21 @@ describe('Facilitar sesión', () => {
     expect(screen.getByText('Brecha en eventos entre roles')).toBeTruthy();
   });
 
+  it('análisis malformado no rompe la sesión: foco que no es lista y narrativa objeto no agregan pasos', async () => {
+    await montar(390, {
+      narrativa: { texto: 'objeto' },
+      focusSesion: { dimension: 'eventos', razon: 'x', prioridad: 1 },
+      alertas: 'Brecha en eventos entre roles',
+      generadoEn: '2026-12-05T12:00:00Z',
+    });
+    expect(screen.getByText('Paso 1 de 8')).toBeTruthy();
+    await siguiente();
+    expect(screen.getByText('Ceremonias y ritmo del equipo')).toBeTruthy();
+    expect(screen.getByText('Brecha en eventos entre roles')).toBeTruthy();
+    for (let i = 0; i < 6; i++) await siguiente();
+    expect(screen.getByText('Paso 8 de 8')).toBeTruthy();
+  });
+
   it('al montar no llama a analyzeTeamWithClaude', async () => {
     const p = await montar(390);
     expect(llamadasIA(p)).toEqual([]);
