@@ -3,7 +3,7 @@
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 import { getAuth } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
+import { initializeFirestore, persistentLocalCache } from 'firebase/firestore';
 import { getFunctions } from 'firebase/functions';
 import { configEntorno } from './env';
 import { REGION_FUNCIONES, type ObtenerFirebase, type ServiciosFirebase } from './tipos';
@@ -29,7 +29,8 @@ export const obtenerFirebase: ObtenerFirebase = () => {
   }
   servicios = {
     auth: getAuth(app), // persistencia del navegador (IndexedDB) por defecto
-    db: getFirestore(app),
+    // Caché persistente (IndexedDB): lecturas y escrituras sin conexión. Se inicializa una sola vez.
+    db: initializeFirestore(app, { localCache: persistentLocalCache() }),
     fns: getFunctions(app, REGION_FUNCIONES),
   };
   return servicios;

@@ -86,6 +86,10 @@ En web, App Check del SDK JS con `ReCaptchaEnterpriseProvider`.
 - `development`: proveedor de depuración. Web en `localhost` usa `EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN_WEB`;
   Android usa `EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN_ANDROID` (iOS: `..._IOS`, opcional). Ver
   `apps/mobile/.env.example`.
+- Firestore sin conexión: en web se usa `persistentLocalCache()` (IndexedDB). En Android/iOS el SDK JS no
+  ofrece caché persistente en React Native, así que queda la caché en memoria: sin red se ven los datos ya
+  cargados mientras la app siga abierta, pero no sobreviven a cerrarla. Firestore se inicializa una sola vez
+  con `initializeFirestore` en `obtenerFirebase()`.
 - `production`: el código ya elige Play Integrity / App Attest (con DeviceCheck de respaldo), pero
   las apps nativas de producción no están registradas: un build nativo con `APP_ENV=production`
   debería fallar en prebuild (el plugin de `@react-native-firebase/app` lanza si falta
