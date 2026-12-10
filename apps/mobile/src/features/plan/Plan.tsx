@@ -20,7 +20,7 @@ interface Props {
 
 const ORDEN: EstadoPlan[] = ['pendiente', 'en-curso', 'completado'];
 const TITULO: Record<EstadoPlan, string> = { pendiente: 'Pendiente', 'en-curso': 'En curso', completado: 'Completado' };
-const siguiente = (e: EstadoPlan): EstadoPlan => ORDEN[(ORDEN.indexOf(e) + 1) % ORDEN.length];
+const siguiente = (e: EstadoPlan): EstadoPlan => ORDEN[(ORDEN.indexOf(e) + 1) % ORDEN.length] ?? 'pendiente';
 const dimension = (k: string) => DIMS.find((d) => d.key === k)?.label ?? k;
 
 export function Plan({ equipo, cicloPorDefecto, portalToken }: Props) {

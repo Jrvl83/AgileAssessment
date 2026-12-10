@@ -40,7 +40,7 @@ describe('planes', () => {
   it('crear incluye portalToken solo si existe', async () => {
     const p = dobleDatos();
     await crearPlanes(p).crear(ctx, equipo, { iniciativa: 'X', ciclo: 'Ciclo 2' }, 'tok1');
-    const datos = p.escrituras[0].datos as Record<string, unknown>;
+    const datos = p.escrituras[0]?.datos as Record<string, unknown>;
     expect(datos.portalToken).toBe('tok1');
     expect(datos.responsable).toBe('');
     expect(datos.fechaObjetivo).toBe('');
