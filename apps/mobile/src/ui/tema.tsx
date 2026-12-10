@@ -55,3 +55,13 @@ export function useTema(): ValorTema {
   if (!v) throw new Error('useTema requiere <TemaProvider>');
   return v;
 }
+
+/**
+ * Fija el esquema de una zona (p. ej. la tarjeta oscura de IA) sin tocar la preferencia del usuario:
+ * los componentes del kit dentro usan la paleta de `esquema`.
+ */
+export function TemaFijo({ esquema, children }: { esquema: Tema; children: ReactNode }) {
+  const padre = useTema();
+  const valor = useMemo<ValorTema>(() => ({ ...padre, esquema, c: color[esquema] }), [padre, esquema]);
+  return <TemaContexto.Provider value={valor}>{children}</TemaContexto.Provider>;
+}

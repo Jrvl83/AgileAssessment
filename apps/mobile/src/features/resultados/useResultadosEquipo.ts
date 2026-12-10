@@ -58,5 +58,7 @@ export function useResultadosEquipo(equipoId: string, ciclo: CicloRef | null): R
     [respuestas],
   );
 
-  return { ...calculado, respuestas, cargando: vivo.cargando, error: vivo.error };
+  // Sin orgId (sesión aún no lista) o sin equipo no hay suscripción: es carga, no un ciclo vacío.
+  const sinFuente = !orgId || !equipoId;
+  return { ...calculado, respuestas, cargando: sinFuente || vivo.cargando, error: vivo.error };
 }

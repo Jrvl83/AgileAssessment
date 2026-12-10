@@ -1,9 +1,10 @@
 // Pestaña Resultados del detalle del equipo: números del ciclo elegido, en vivo.
-import { cicloObjetivo, DIMS, type CicloDoc } from '@agilelabs/domain';
+import { cicloObjetivo, DIMS, type CicloDoc, type RespuestaCiclo } from '@agilelabs/domain';
 import { space } from '@agilelabs/tokens';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Aviso, Boton, Medidor, Tarjeta, Texto, useTema } from '../../ui';
+import { TarjetaIA } from '../ia/TarjetaIA';
 import { Alertas } from './Alertas';
 import { BarrasDimensiones } from './BarrasDimensiones';
 import { Comentarios } from './Comentarios';
@@ -94,7 +95,12 @@ export function Resultados({ equipoId, ciclos, onVerQr }: Props) {
 
               <Comentarios grupos={comentarios} />
 
-              {/* TODO(Task 14): tarjeta de análisis con IA (TarjetaIA) va aquí. */}
+              <TarjetaIA
+                teamId={equipoId}
+                ciclo={ciclo}
+                respuestas={respuestas as RespuestaCiclo[]}
+                cargando={cargando}
+              />
             </>
           )}
         </>
