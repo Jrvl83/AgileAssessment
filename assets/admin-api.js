@@ -4,33 +4,64 @@ import { toast } from './admin-toast.js';
 import { orderCycles, needsFewConfirm } from '../src/lib/publicacion-ui.js';
 import { fechaPE } from '../src/lib/fecha.js';
 import * as legal from '@agilelabs/domain';
+import {
+  calcDispersion as calcDispersionDominio,
+  estaPolarizada,
+  rolMayoritario,
+  brechasEntreRoles,
+  comentariosPorSeccion,
+  estadisticasEquipo,
+  perteneceAlCiclo,
+} from '@agilelabs/domain';
 import { SECTIONS, DIMS, LEVELS, RECS, RECS_ROLE, CROSS_PATTERNS, DIM_COLORS, HEALTH_QUESTIONS, detectPatterns, getContextNote, getLevel, getRec } from '@agilelabs/domain';
 
 // ── Helpers ──────────────────────────────────────────────────────
 
+// Adapta una respuesta con forma heredada (r.fields) a la forma del documento que usa el dominio.
+function aDoc(r) {
+  const f = r.fields;
+  return {
+    id: r.id,
+    equipoId: (f.Equipo || [])[0],
+    rol: f.Rol,
+    ciclo: f.Ciclo,
+    cicloId: f.CicloId,
+    scoreTotalPct: f['Score Total %'] || 0,
+    answers: f.Answers || {},
+    comments: f.Comments || {},
+    ...Object.fromEntries(DIMS.map((d) => [d.storeKey, f[d.field] || 0])),
+  };
+}
+
+export function cicloRefPorNombre(nombre) {
+  return { id: state.cycles.find((c) => c.name === nombre)?.id ?? '', nombre };
+}
+
+// Filtro por ciclo de la web: 'Todos' = sin filtro; si no, por cicloId (o nombre en respuestas antiguas).
+export function enCiclo(r, cf) {
+  return !cf || cf === 'Todos' || perteneceAlCiclo(aDoc(r), cicloRefPorNombre(cf));
+}
+
+const ALINEACION_CSS = {
+  Alta: { label: 'Alta', color: 'var(--al-data-strong)', bg: 'var(--al-data-soft)' },
+  Media: { label: 'Media', color: 'var(--al-on-action-soft)', bg: 'var(--al-action-soft)' },
+  Baja: { label: 'Baja', color: 'var(--al-on-action-soft)', bg: 'var(--al-action-soft)' },
+};
+
+function conAlign(d) {
+  if (!d) return null;
+  const { alineacion, ...resto } = d;
+  return { ...resto, align: ALINEACION_CSS[alineacion] };
+}
+
 export function calcDispersion(pctArr) {
-  if (pctArr.length < 2) return null;
-  const mean = pctArr.reduce((a, b) => a + b, 0) / pctArr.length;
-  const sd = Math.round(Math.sqrt(pctArr.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / pctArr.length));
-  const min = Math.min(...pctArr);
-  const max = Math.max(...pctArr);
-  const align =
-    sd < 15
-      ? { label: 'Alta', color: 'var(--al-data-strong)', bg: 'var(--al-data-soft)' }
-      : sd < 25
-        ? { label: 'Media', color: 'var(--al-on-action-soft)', bg: 'var(--al-action-soft)' }
-        : { label: 'Baja', color: 'var(--al-on-action-soft)', bg: 'var(--al-action-soft)' };
-  return { sd, min, max, align };
+  return conAlign(calcDispersionDominio(pctArr));
 }
 
 // Detecta preguntas polarizadas: respuestas concentradas en ambos extremos (0 y 3)
 // counts = [c0, c1, c2, c3] — frecuencia de cada valor de respuesta
-// Requiere que cada extremo represente al menos el 20% del total para evitar
-// falsos positivos cuando hay un solo outlier en un extremo.
 export function isPolarized(counts) {
-  const total = counts.reduce((a, b) => a + b, 0);
-  if (total < 3) return false;
-  return counts[0] / total >= 0.2 && counts[3] / total >= 0.2 && (counts[0] + counts[3]) / total >= 0.5;
+  return estaPolarizada(counts);
 }
 
 // Detecta brechas de percepción entre roles por dimensión
@@ -40,67 +71,25 @@ export function detectRoleGaps(tid, cycleFilter, threshold) {
   const thresh = threshold !== undefined ? threshold : 25;
   const minResp = typeof MIN_ROLE_RESPONSES !== 'undefined' ? MIN_ROLE_RESPONSES : 3;
   const cf = cycleFilter || 'Todos';
-  const teamResps = state.responses.filter(
-    (r) => (r.fields.Equipo || []).includes(tid) && (cf === 'Todos' || r.fields.Ciclo === cf)
-  );
-
-  const roleGroups = {};
-  teamResps.forEach((r) => {
-    const rol = r.fields.Rol;
-    if (!rol) return;
-    if (!roleGroups[rol]) roleGroups[rol] = [];
-    roleGroups[rol].push(r);
-  });
-
-  const validRoles = Object.entries(roleGroups)
-    .filter(([, rs]) => rs.length >= minResp)
-    .map(([role, rs]) => ({ role, rs }));
-
-  if (validRoles.length < 2) return [];
-
-  const roleAvgs = {};
-  validRoles.forEach(({ role, rs }) => {
-    roleAvgs[role] = {};
-    DIMS.forEach((d) => {
-      const sum = rs.reduce((a, r) => a + (r.fields[d.field] || 0), 0);
-      roleAvgs[role][d.key] = Math.round((sum / rs.length / d.max) * 100);
-    });
-  });
-
-  const gaps = [];
-  DIMS.forEach((d) => {
-    const byRole = validRoles.map(({ role }) => ({ role, pct: roleAvgs[role][d.key] }));
-    const maxPct = Math.max(...byRole.map((r) => r.pct));
-    const minPct = Math.min(...byRole.map((r) => r.pct));
-    const diff = maxPct - minPct;
-    if (diff >= thresh) {
-      gaps.push({
-        dimKey: d.key,
-        dimLabel: d.label,
-        dimColor: DIM_COLORS[d.key],
-        roleHigh: byRole.find((r) => r.pct === maxPct).role,
-        pctHigh: maxPct,
-        roleLow: byRole.find((r) => r.pct === minPct).role,
-        pctLow: minPct,
-        diff,
-      });
-    }
-  });
-
-  return gaps.sort((a, b) => b.diff - a.diff);
+  const teamResps = state.responses.filter((r) => (r.fields.Equipo || []).includes(tid) && enCiclo(r, cf));
+  return brechasEntreRoles(teamResps.map(aDoc), { umbral: thresh, minPorRol: minResp }).map((g) => ({
+    ...g,
+    dimColor: DIM_COLORS[g.dimKey],
+  }));
 }
 
 // Agrupa comentarios por sección, incluyendo el rol del autor
 // Retorna array de { secId, secTitle, secColor, comments:[{text,rol}] } (solo secciones con comentarios)
 export function groupCommentsBySection(teamResps) {
-  return SECTIONS.map((sec) => {
-    const dim = DIMS.find((d) => d.key === sec.id);
-    const secColor = dim ? DIM_COLORS[dim.key] : '#6B7080';
-    const comments = teamResps
-      .map((r) => ({ text: ((r.fields.Comments || {})[sec.id] || '').trim(), rol: r.fields.Rol || '' }))
-      .filter((c) => c.text.length > 0);
-    return { secId: sec.id, secTitle: sec.title, secColor, comments };
-  }).filter((s) => s.comments.length > 0);
+  return comentariosPorSeccion(teamResps.map(aDoc)).map((g) => {
+    const dim = DIMS.find((d) => d.key === g.secId);
+    return {
+      secId: g.secId,
+      secTitle: g.secTitle,
+      secColor: dim ? DIM_COLORS[dim.key] : '#6B7080',
+      comments: g.comentarios.map((c) => ({ text: c.texto, rol: c.rol })),
+    };
+  });
 }
 
 // Detecta inconsistencias score-comentario: sección con score alto pero comentarios con términos de riesgo
@@ -177,14 +166,7 @@ export function computeGlobalDimAverages(cFilter, excludeOtro) {
 }
 
 export function getMajorityRole(resps) {
-  const counts = {};
-  resps.forEach((r) => {
-    const rol = r.fields.Rol;
-    if (rol && rol !== 'Otro') counts[rol] = (counts[rol] || 0) + 1;
-  });
-  const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-  if (!entries.length || (entries.length > 1 && entries[0][1] === entries[1][1])) return null;
-  return entries[0][0];
+  return rolMayoritario(resps.map(aDoc));
 }
 
 export function getTeamFilteredStats(tid, roleFilter, cFilter, excludeOtro) {
@@ -194,61 +176,37 @@ export function getTeamFilteredStats(tid, roleFilter, cFilter, excludeOtro) {
       (r.fields.Equipo || []).includes(tid) &&
       (roleFilter === 'Todos' || r.fields.Rol === roleFilter) &&
       (roleFilter !== 'Todos' || !excludeOtro || r.fields.Rol !== 'Otro') &&
-      (cf === 'Todos' || r.fields.Ciclo === cf)
+      enCiclo(r, cf)
   );
-  if (!filtered.length) return null;
-  const dimSums = {};
-  DIMS.forEach((d) => {
-    dimSums[d.key] = 0;
-  });
-  let totalPct = 0;
-  filtered.forEach((r) => {
-    DIMS.forEach((d) => {
-      dimSums[d.key] += r.fields[d.field] || 0;
-    });
-    totalPct += r.fields['Score Total %'] || 0;
-  });
-  const avgTotal = Math.round(totalPct / filtered.length);
-  const avgDims = {};
-  DIMS.forEach((d) => {
-    const avg = dimSums[d.key] / filtered.length;
-    avgDims[d.key] = { score: +avg.toFixed(1), pct: Math.round((avg / d.max) * 100) };
-  });
+  const base = estadisticasEquipo(filtered.map(aDoc), DIMS);
+  if (!base) return null;
   const dispersion = {};
-  DIMS.forEach((d) => {
-    const pcts = filtered.map((r) => Math.round(((r.fields[d.field] || 0) / d.max) * 100));
-    dispersion[d.key] = calcDispersion(pcts);
+  Object.entries(base.dispersion).forEach(([k, v]) => {
+    dispersion[k] = conAlign(v);
   });
-  dispersion.overall = calcDispersion(filtered.map((r) => r.fields['Score Total %'] || 0));
-  const tamanoCount = {},
-    scrumTimeCount = {};
-  const teamAgeCount = {},
-    teamSizeCount = {},
-    dedicatedPOCount = {},
-    workModeCount = {};
-  filtered.forEach((r) => {
-    const t = r.fields['Tamaño Equipo'],
-      s = r.fields['Tiempo Scrum'];
-    if (t) tamanoCount[t] = (tamanoCount[t] || 0) + 1;
-    if (s) scrumTimeCount[s] = (scrumTimeCount[s] || 0) + 1;
-    const ta = r.fields['Team Age'],
-      ts = r.fields['Team Size'];
-    const dp = r.fields['Dedicated PO'],
-      wm = r.fields['Work Mode'];
-    if (ta) teamAgeCount[ta] = (teamAgeCount[ta] || 0) + 1;
-    if (ts) teamSizeCount[ts] = (teamSizeCount[ts] || 0) + 1;
-    if (dp) dedicatedPOCount[dp] = (dedicatedPOCount[dp] || 0) + 1;
-    if (wm) workModeCount[wm] = (workModeCount[wm] || 0) + 1;
-  });
-  const tamano = Object.entries(tamanoCount).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
-  const tiempoScrum = Object.entries(scrumTimeCount).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
-  const ctx = {
-    teamAge: Object.entries(teamAgeCount).sort((a, b) => b[1] - a[1])[0]?.[0] || null,
-    teamSize: Object.entries(teamSizeCount).sort((a, b) => b[1] - a[1])[0]?.[0] || null,
-    dedicatedPO: Object.entries(dedicatedPOCount).sort((a, b) => b[1] - a[1])[0]?.[0] || null,
-    workMode: Object.entries(workModeCount).sort((a, b) => b[1] - a[1])[0]?.[0] || null,
+  const moda = (campo) => {
+    const conteo = {};
+    filtered.forEach((r) => {
+      const v = r.fields[campo];
+      if (v) conteo[v] = (conteo[v] || 0) + 1;
+    });
+    return Object.entries(conteo).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
   };
-  return { count: filtered.length, avgTotal, avgDims, level: getLevel(avgTotal), dispersion, tamano, tiempoScrum, ctx };
+  return {
+    count: base.count,
+    avgTotal: base.avgTotal,
+    avgDims: base.avgDims,
+    level: base.level,
+    dispersion,
+    tamano: moda('Tamaño Equipo'),
+    tiempoScrum: moda('Tiempo Scrum'),
+    ctx: {
+      teamAge: moda('Team Age'),
+      teamSize: moda('Team Size'),
+      dedicatedPO: moda('Dedicated PO'),
+      workMode: moda('Work Mode'),
+    },
+  };
 }
 
 export function computeStats() {
@@ -374,6 +332,7 @@ export async function fetchAllData() {
             Participante: r.participante,
             Rol: r.rol,
             Ciclo: r.ciclo || '',
+            CicloId: r.cicloId || '',
             ...Object.fromEntries(DIMS.map((d) => [d.field, r[d.storeKey] || 0])),
             'Score Total %': r.scoreTotalPct || 0,
             Nivel: r.nivel || '',
@@ -804,7 +763,7 @@ export async function generateReport(teamId, cycleFilter) {
 
   const teamResps = state.responses
     .filter((r) => (r.fields.Equipo || []).includes(teamId))
-    .filter((r) => cf === 'Todos' || r.fields.Ciclo === cf);
+    .filter((r) => enCiclo(r, cf));
 
   const availRoles = [...new Set(teamResps.map((r) => r.fields.Rol).filter(Boolean))].sort();
   const roleStats = availRoles
@@ -1030,6 +989,7 @@ export function startLiveResponseCount() {
             Participante: r.participante,
             Rol: r.rol,
             Ciclo: r.ciclo || '',
+            CicloId: r.cicloId || '',
             ...Object.fromEntries(DIMS.map((d) => [d.field, r[d.storeKey] || 0])),
             'Score Total %': r.scoreTotalPct || 0,
             Nivel: r.nivel || '',
@@ -1247,7 +1207,7 @@ export async function fetchPortals() {
 // Cantidad de respuestas de un equipo en un ciclo (por nombre, como el resto del admin)
 export function teamCycleCount(teamId, cycle) {
   if (!cycle) return 0;
-  return state.responses.filter((r) => (r.fields.Equipo || []).includes(teamId) && r.fields.Ciclo === cycle.name).length;
+  return state.responses.filter((r) => (r.fields.Equipo || []).includes(teamId) && perteneceAlCiclo(aDoc(r), { id: cycle.id, nombre: cycle.name })).length;
 }
 
 function callableMessage(e, fallback) {

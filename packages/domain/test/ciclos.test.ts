@@ -71,6 +71,13 @@ describe('cicloObjetivo', () => {
     ];
     expect(cicloObjetivo(cs)?.id).toBe('b');
   });
+  it('con varios abiertos devuelve el primero en el orden recibido', () => {
+    const cs = [
+      { id: 'a', nombre: 'A', activo: true, creadoEn: 5 },
+      { id: 'b', nombre: 'B', activo: true, creadoEn: 9 },
+    ];
+    expect(cicloObjetivo(cs)?.id).toBe('a');
+  });
   it('sin abiertos devuelve el último ordenado', () => {
     const cs = [
       { id: 'b', nombre: 'B', activo: false, creadoEn: 2 },

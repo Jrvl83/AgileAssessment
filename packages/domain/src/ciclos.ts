@@ -59,11 +59,12 @@ export function ordenarCiclos<T extends { nombre: string; creadoEn?: Marca }>(cs
   });
 }
 
-/** El ciclo abierto; si no hay, el último según el orden. */
-export function cicloObjetivo<T extends CicloDoc>(cs: T[]): T | null {
+/** El primer ciclo abierto (en el orden recibido); si no hay, el último según el orden. */
+export function cicloObjetivo<T extends { nombre: string; activo: boolean; creadoEn?: Marca }>(cs: T[]): T | null {
+  const abierto = cs.find((c) => c.activo);
+  if (abierto) return abierto;
   const ordenados = ordenarCiclos(cs);
-  const abiertos = ordenados.filter((c) => c.activo);
-  return abiertos.at(-1) ?? ordenados.at(-1) ?? null;
+  return ordenados.at(-1) ?? null;
 }
 
 /** Clave del documento de análisis IA (misma regla que las Cloud Functions). */

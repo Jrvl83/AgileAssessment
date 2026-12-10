@@ -10,7 +10,7 @@ import {
 import {
   calcDispersion, isPolarized, detectRoleGaps, groupCommentsBySection, detectCommentRisk,
   calcMomentum, computeGlobalDimAverages, getMajorityRole, getTeamFilteredStats,
-  computeStats, getEvolutionData, generateDebriefGuide, calcOrgTrend, toggleCycle,
+  computeStats, enCiclo, getEvolutionData, generateDebriefGuide, calcOrgTrend, toggleCycle,
 } from './admin-api.js';
 
 // ── Helpers de UI ────────────────────────────────────────────────
@@ -398,7 +398,7 @@ export function renderAIPanel(tid) {
 export function renderCommentsPanel(tid, cycleFilter) {
   const cf = cycleFilter || 'Todos';
   const teamResps = state.responses.filter(
-    (r) => (r.fields.Equipo || []).includes(tid) && (cf === 'Todos' || r.fields.Ciclo === cf)
+    (r) => (r.fields.Equipo || []).includes(tid) && enCiclo(r, cf)
   );
   const grouped = groupCommentsBySection(teamResps);
   if (!grouped.length)
@@ -439,7 +439,7 @@ export function toggleTeamGaps(tid) {
 export function renderQuestionDetail(tid, selectedRole) {
   const teamResps = state.responses
     .filter((r) => (r.fields.Equipo || []).includes(tid))
-    .filter((r) => state.cycleFilter === 'Todos' || r.fields.Ciclo === state.cycleFilter)
+    .filter((r) => enCiclo(r, state.cycleFilter))
     .filter((r) => selectedRole === 'Todos' || r.fields.Rol === selectedRole);
 
   if (!teamResps.length) {
@@ -626,7 +626,7 @@ export function renderParticipationPanel(tid, cycleFilter) {
   const cf = cycleFilter || 'Todos';
   const ROLES_ORDER = ['Dev Team', 'Product Owner', 'Scrum Master', 'Otro'];
   const teamResps = state.responses.filter(
-    (r) => (r.fields.Equipo || []).includes(tid) && (cf === 'Todos' || r.fields.Ciclo === cf)
+    (r) => (r.fields.Equipo || []).includes(tid) && enCiclo(r, cf)
   );
   const total = teamResps.length;
   if (total === 0) return '';
@@ -720,7 +720,7 @@ export function renderAnalysis() {
   const filtByCycle =
     state.cycleFilter === 'Todos'
       ? state.responses
-      : state.responses.filter((r) => r.fields.Ciclo === state.cycleFilter);
+      : state.responses.filter((r) => enCiclo(r, state.cycleFilter));
   const otroCount = filtByCycle.filter((r) => r.fields.Rol === 'Otro').length;
 
   const exOtro = state.excludeOtro && state.orgRoleFilter === 'Todos';
@@ -898,7 +898,7 @@ export function renderAnalysis() {
           const teamResps = state.responses.filter((r) => (r.fields.Equipo || []).includes(tid));
           const teamAvailRoles = [...new Set(teamResps.map((r) => r.fields.Rol).filter(Boolean))].sort();
           const filteredByCycle = teamResps.filter(
-            (r) => state.cycleFilter === 'Todos' || r.fields.Ciclo === state.cycleFilter
+            (r) => enCiclo(r, state.cycleFilter)
           );
           const filteredRoleCounts = {};
           filteredByCycle.forEach((r) => {
@@ -1206,7 +1206,7 @@ export function renderAnalysis() {
                     const cf = state.cycleFilter || 'Todos';
                     const aiKey = `${tid}__${cf}`;
                     const aiEntry = state.aiAnalysis[aiKey];
-                    const aiCount = teamResps.filter((r) => cf === 'Todos' || r.fields.Ciclo === cf).length;
+                    const aiCount = teamResps.filter((r) => enCiclo(r, cf)).length;
                     const canAnalyze = aiCount >= 3;
                     const isLoading = !!(aiEntry && aiEntry.loading);
                     const hasData = !!(aiEntry && aiEntry.data);

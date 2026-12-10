@@ -1,13 +1,13 @@
 // Lógica de presentación de "Publicar al equipo".
-// orderCycles duplica functions/lib/publicacion.js (frontera CJS/ESM): mantener idéntico.
-const nameOf = (c) => c.nombre ?? c.name;
+// orderCycles/targetCycle delegan en el dominio (ordenarCiclos/cicloObjetivo).
+import { ordenarCiclos, cicloObjetivo } from '@agilelabs/domain';
+
+// Los ciclos de la web usan name/active (y a veces nombre/activo); se mapean al dominio
+// y se devuelven los objetos originales.
+const aDominio = (c) => ({ nombre: c.nombre ?? c.name, activo: !!(c.activo ?? c.active), creadoEn: c.creadoEn, orig: c });
 
 export function orderCycles(cycles) {
-  const sinFecha = cycles
-    .filter((c) => c.creadoEn == null)
-    .sort((a, b) => String(nameOf(a)).localeCompare(String(nameOf(b)), 'es'));
-  const conFecha = cycles.filter((c) => c.creadoEn != null).sort((a, b) => a.creadoEn - b.creadoEn);
-  return [...sinFecha, ...conFecha];
+  return ordenarCiclos(cycles.map(aDominio)).map((c) => c.orig);
 }
 
 // Ciclos del dueño del equipo (super_admin ve los ciclos de todos los coaches).
@@ -18,10 +18,7 @@ export function cyclesForTeam(cycles, team) {
 
 // El ciclo abierto; si no hay, el último cerrado según el orden.
 export function targetCycle(cycles) {
-  const open = cycles.find((c) => c.active ?? c.activo);
-  if (open) return open;
-  const ordered = orderCycles(cycles);
-  return ordered.length ? ordered[ordered.length - 1] : null;
+  return cicloObjetivo(cycles.map(aDominio))?.orig ?? null;
 }
 
 export function publicationLabel(publicacion, count) {
